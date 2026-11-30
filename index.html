@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DRAG // Precision Instrument</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --color-void: #08090a;
+      --color-carbon: #0f1011;
+      --color-obsidian: #161718;
+      --color-graphite: #23252a;
+      --color-smoke: #383b3f;
+      --color-ash: #62666d;
+      --color-fog: #8a8f98;
+      --color-mist: #d0d6e0;
+      --color-paper: #ffffff;
+      --color-acid-lime: #e4f222;
+      --color-pulse-green: #27a644;
+      --color-coral-red: #eb5757;
+
+      --font-ui: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--color-void);
+      color: var(--color-mist);
+      font-family: var(--font-ui);
+      font-feature-settings: "cv01" on, "ss03" on, "zero" on;
+      overflow: hidden;
+    }
+
+    #app {
+      width: 100%;
+      height: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: var(--color-void);
+    }
+
+    /* TOP TELEMETRY BAR (как на скрине гаража) */
+    .topbar {
+      height: 48px;
+      padding: 0 12px;
+      background: var(--color-carbon);
+      border-bottom: 1px solid var(--color-graphite);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--color-graphite);
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--color-mist);
+      letter-spacing: -0.013em;
+    }
+
+    .stat-pill span {
+      color: var(--color-fog);
+      font-size: 11px;
+    }
+
+    /* STAGE (Canvas для Гаража / Дино / Заезда) */
+    .stage-wrap {
+      position: relative;
+      flex: 1;
+      background: var(--color-void);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas#stage {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Стрелки выбора тачки в гараже */
+    .car-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 36px;
+      height: 36px;
+      border-radius: 6px;
+      background: var(--color-carbon);
+      border: 1px solid var(--color-graphite);
+      color: var(--color-mist);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 10;
+    }
+    .car-nav.prev { left: 12px; }
+    .car-nav.next { right: 12px; }
+    .car-nav:active { background: var(--color-obsidian); }
+
+    .car-meta-overlay {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+    }
+
+    .car-title {
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--color-paper);
+      letter-spacing: -0.012em;
+      line-height: 1.2;
+    }
+
+    .car-sub {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--color-fog);
+      margin-top: 2px;
+    }
+
+    .race-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--color-carbon);
+      border: 1px solid var(--color-graphite);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--color-paper);
+      display: none;
+      z-index: 20;
+    }
+
+    /* BOTTOM DOCK — ГАРАЖ */
+    .garage-dock {
+      background: var(--color-carbon);
+      border-top: 1px solid var(--color-graphite);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .nav-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn {
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: -0.011em;
+      border-radius: 6px;
+      padding: 10px 12px;
+      cursor: pointer;
+      border: 1px solid var(--color-graphite);
+      background: transparent;
+      color: var(--color-mist);
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .btn:active { background: var(--color-obsidian); }
+
+    /* Единственный хроматический CTA из DESIGN.md */
+    .btn-primary {
+      background: var(--color-acid-lime);
+      color: var(--color-void);
+      border-color: var(--color-acid-lime);
+    }
+    .btn-primary:active { opacity: 0.9; background: var(--color-acid-lime); }
+
+    /* ПАНЕЛЬ НАСТРОЙКИ (КПП / УЛУЧШИТЬ) */
+    .drawer {
+      background: var(--color-obsidian);
+      border: 1px solid var(--color-graphite);
+      border-radius: 12px;
+      padding: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .drawer.open { display: flex; }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .row-mono {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--color-fog);
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--color-acid-lime);
+    }
+
+    /* COCKPIT (Приборка + Лепестки + Педали как на скринах 1 и 2) */
+    .cockpit {
+      display: none;
+      background: var(--color-carbon);
+      border-top: 1px solid var(--color-graphite);
+      padding: 10px 12px 14px;
+      grid-template-columns: 64px 44px 1fr 44px 68px;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .cockpit.active { display: grid; }
+
+    .pedal {
+      height: 84px;
+      border-radius: 6px;
+      background: var(--color-obsidian);
+      border: 1px solid var(--color-smoke);
+      color: var(--color-fog);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .pedal.pressed {
+      background: var(--color-graphite);
+      border-color: var(--color-mist);
+      color: var(--color-paper);
+    }
+    .pedal-gas.pressed {
+      border-color: var(--color-acid-lime);
+      color: var(--color-acid-lime);
+    }
+
+    .paddle {
+      height: 72px;
+      border-radius: 6px;
+      background: var(--color-obsidian);
+      border: 1px solid var(--color-graphite);
+      color: var(--color-paper);
+      font-family: var(--font-mono);
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .paddle:active {
+      background: var(--color-graphite);
+      border-color: var(--color-mist);
+    }
+
+    .cluster {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      background: var(--color-void);
+      border: 1px solid var(--color-graphite);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+
+    .gauge-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 72px;
+    }
+
+    .gauge-val {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      color: var(--color-paper);
+      line-height: 1.1;
+    }
+
+    .gauge-lbl {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--color-ash);
+      margin-top: 2px;
+    }
+
+    .rpm-strip {
+      width: 100%;
+      height: 4px;
+      background: var(--color-graphite);
+      border-radius: 2px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+    .rpm-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--color-mist);
+    }
+
+    .shift-led {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: var(--color-graphite);
+      margin-bottom: 4px;
+    }
+    .shift-led.perfect { background: var(--color-pulse-green); }
+    .shift-led.redline { background: var(--color-coral-red); }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <!-- TOP TELEMETRY -->
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="stat-pill" id="stat-hpt">934 <span>ЛС/Т</span></div>
+      <div class="stat-pill" id="stat-fuel">75/75 <span>ТОПЛ</span></div>
+    </div>
+    <div class="brand-group">
+      <div class="stat-pill" id="stat-cash">$54,640</div>
+      <button class="btn hidden" id="btn-back" style="padding:4px 10px;font-size:12px;">НАЗАД</button>
+    </div>
+  </header>
+
+  <!-- CANVAS STAGE -->
+  <main class="stage-wrap">
+    <canvas id="stage"></canvas>
+
+    <div class="car-meta-overlay" id="garage-meta">
+      <div>
+        <div class="car-title" id="car-name">Nissan Skyline GT-R R34</div>
+        <div class="car-sub" id="car-specs">CLASS S · AWD · 1380 КГ · 6-МКПП</div>
+      </div>
+      <div class="stat-pill" id="car-hp">1289 <span>ЛС</span></div>
+    </div>
+
+    <div class="race-banner" id="race-banner">ГОТОВЬСЯ К СТАРТУ</div>
+
+    <button class="car-nav prev" id="btn-prev">‹</button>
+    <button class="car-nav next" id="btn-next">›</button>
+  </main>
+
+  <!-- GARAGE CONTROLS -->
+  <section class="garage-dock" id="garage-dock">
+    <div class="drawer" id="drawer-gear">
+      <div class="row">
+        <span>Главная пара КПП</span>
+        <span class="row-mono" id="val-final">3.70</span>
+      </div>
+      <div class="row">
+        <span class="row-mono">РАЗГОН</span>
+        <input type="range" id="slider-final" min="2.80" max="4.60" step="0.05" value="3.70">
+        <span class="row-mono">МАКС.СК</span>
+      </div>
+    </div>
+
+    <div class="drawer" id="drawer-upgrade">
+      <div class="row">
+        <span>Двигатель · Ур. <b id="lvl-eng">1</b></span>
+        <button class="btn" id="buy-eng" style="padding:5px 10px;font-size:12px;">+$1,500</button>
+      </div>
+      <div class="row">
+        <span>Турбина · Ур. <b id="lvl-trb">1</b></span>
+        <button class="btn" id="buy-trb" style="padding:5px 10px;font-size:12px;">+$2,000</button>
+      </div>
+      <div class="row">
+        <span>Слики / Зацеп · Ур. <b id="lvl-tir">1</b></span>
+        <button class="btn" id="buy-tir" style="padding:5px 10px;font-size:12px;">+$1,200</button>
+      </div>
+    </div>
+
+    <div class="nav-grid">
+      <button class="btn btn-primary" id="btn-race">ГОНКА</button>
+      <button class="btn" id="btn-dyno">ДИНО</button>
+      <button class="btn" id="btn-gear">КПП</button>
+      <button class="btn" id="btn-upgrade">УЛУЧШИТЬ</button>
+    </div>
+  </section>
+
+  <!-- COCKPIT (ЗАЕЗД / ДИНО) -->
+  <section class="cockpit" id="cockpit">
+    <div class="pedal" id="pedal-clutch">СЦЕПЛ</div>
+    <div class="paddle" id="paddle-down">−</div>
+
+    <div class="cluster">
+      <div class="gauge-box">
+        <div class="shift-led" id="shift-led"></div>
+        <div class="gauge-val" id="g-rpm">1.0</div>
+        <div class="gauge-lbl">RPM x1000</div>
+        <div class="rpm-strip"><div class="rpm-fill" id="rpm-fill"></div></div>
+      </div>
+
+      <div class="gauge-box" style="min-width:40px;">
+        <div class="gauge-val" id="g-gear" style="color:var(--color-acid-lime)">N</div>
+        <div class="gauge-lbl">GEAR</div>
+      </div>
+
+      <div class="gauge-box">
+        <div class="gauge-val" id="g-spd">0</div>
+        <div class="gauge-lbl">KM/H</div>
+      </div>
+    </div>
+
+    <div class="paddle" id="paddle-up">+</div>
+    <div class="pedal pedal-gas" id="pedal-gas">ГАЗ</div>
+  </section>
+</div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+/*
+ * КОНФИГ РЕАЛЬНЫХ МОДЕЛЕЙ
+ * Чтобы подключить фотореалистичные спрайты с прозрачным фоном:
+ * положи PNG в папку /assets/ и укажи путь в bodyImg / wheelImg.
+ */
+const CARS = [
+  {
+    id: 'r34',
+    name: 'Nissan Skyline GT-R R34',
+    cls: 'S', drive: 'AWD', weight: 1380, baseHp: 680, maxRpm: 8800,
+    gears: [3.82, 2.36, 1.68, 1.31, 1.00, 0.79],
+    finalDrive: 3.70,
+    bodyImg: 'assets/r34.png',
+    wheelImg: 'assets/wheel.png',
+    wheelPos: { rearX: 0.23, frontX: 0.78, y: 0.78, r: 22 }
+  },
+  {
+    id: 'evo10',
+    name: 'Mitsubishi Lancer Evo X',
+    cls: 'A', drive: 'AWD', weight: 1420, baseHp: 440, maxRpm: 8000,
+    gears: [3.65, 2.37, 1.75, 1.32, 0.98],
+    finalDrive: 3.90,
+    bodyImg: 'assets/evo10.png',
+    wheelImg: 'assets/wheel.png',
+    wheelPos: { rearX: 0.22, frontX: 0.77, y: 0.78, r: 21 }
+  },
+  {
+    id: 'golf4',
+    name: 'VW Golf Mk4 R32',
+    cls: 'B', drive: 'AWD', weight: 1290, baseHp: 320, maxRpm: 7600,
+    gears: [3.45, 2.12, 1.48, 1.12, 0.88],
+    finalDrive: 3.80,
+    bodyImg: 'assets/golf4.png',
+    wheelImg: 'assets/wheel.png',
+    wheelPos: { rearX: 0.24, frontX: 0.76, y: 0.78, r: 20 }
+  },
+  {
+    id: 'vaz2106',
+    name: 'ВАЗ 2106 Турбо',
+    cls: 'C', drive: 'RWD', weight: 980, baseHp: 210, maxRpm: 7400,
+    gears: [3.67, 2.10, 1.36, 1.00, 0.82],
+    finalDrive: 4.10,
+    bodyImg: 'assets/vaz2106.png',
+    wheelImg: 'assets/wheel.png',
+    wheelPos: { rearX: 0.23, frontX: 0.77, y: 0.78, r: 19 }
+  }
+];
+
+const state = {
+  mode: 'garage', // 'garage' | 'dyno' | 'race'
+  carIdx: 0,
+  cash: 54640,
+  fuel: 75,
+  upgrades: { eng: 1, trb: 1, tir: 1 },
+  // Физика игрока
+  rpm: 1000,
+  speed: 0, // м/с
+  dist: 0,  // метры
+  gear: 0,  // 0 = N, 1..N
+  wheelAngle: 0,
+  squat: 0, // просадка подвески при разгоне
+  gas: false,
+  clutch: false,
+  // Соперник
+  oppDist: 0,
+  oppSpeed: 0,
+  raceTime: 0,
+  racePhase: 'idle', // 'countdown' | 'go' | 'finish'
+  countdown: 3.0
+};
+
+// Загрузчик спрайтов с fallback на технический силуэт
+const spriteCache = {};
+function loadImage(src) {
+  if (!src) return null;
+  if (spriteCache[src]) return spriteCache[src];
+  const img = new Image();
+  img._loaded = false;
+  img.onload = () => { img._loaded = true; };
+  img.src = src;
+  spriteCache[src] = img;
+  return img;
+}
+CARS.forEach(c => { loadImage(c.bodyImg); loadImage(c.wheelImg); });
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = canvas.clientWidth * dpr;
+  canvas.height = canvas.clientHeight * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function currentCar() { return CARS[state.carIdx]; }
+function totalHp() {
+  const c = currentCar();
+  return Math.round(c.baseHp * (1 + (state.upgrades.eng - 1) * 0.14 + (state.upgrades.trb - 1) * 0.18));
+}
+function hpPerTon() {
+  return Math.round((totalHp() / currentCar().weight) * 1000);
+}
+
+function syncGarageUI() {
+  const c = currentCar();
+  document.getElementById('car-name').textContent = c.name;
+  document.getElementById('car-specs').textContent = `CLASS ${c.cls} · ${c.drive} · ${c.weight} КГ · ${c.gears.length}-МКПП`;
+  document.getElementById('car-hp').innerHTML = `${totalHp()} <span>ЛС</span>`;
+  document.getElementById('stat-hpt').innerHTML = `${hpPerTon()} <span>ЛС/Т</span>`;
+  document.getElementById('stat-cash').textContent = `$${state.cash.toLocaleString('en-US')}`;
+  document.getElementById('stat-fuel').innerHTML = `${state.fuel}/75 <span>ТОПЛ</span>`;
+  document.getElementById('slider-final').value = c.finalDrive;
+  document.getElementById('val-final').textContent = c.finalDrive.toFixed(2);
+  document.getElementById('lvl-eng').textContent = state.upgrades.eng;
+  document.getElementById('lvl-trb').textContent = state.upgrades.trb;
+  document.getElementById('lvl-tir').textContent = state.upgrades.tir;
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  state.rpm = 1000;
+  state.speed = 0;
+  state.dist = 0;
+  state.gear = mode === 'race' ? 1 : 0;
+  state.oppDist = 0;
+  state.oppSpeed = 0;
+  state.raceTime = 0;
+  state.gas = false;
+  state.clutch = false;
+
+  const isGarage = mode === 'garage';
+  document.getElementById('garage-dock').classList.toggle('hidden', !isGarage);
+  document.getElementById('garage-meta').classList.toggle('hidden', !isGarage);
+  document.getElementById('btn-prev').classList.toggle('hidden', !isGarage);
+  document.getElementById('btn-next').classList.toggle('hidden', !isGarage);
+  document.getElementById('cockpit').classList.toggle('active', !isGarage);
+  document.getElementById('btn-back').classList.toggle('hidden', isGarage);
+
+  const banner = document.getElementById('race-banner');
+  if (mode === 'race') {
+    state.racePhase = 'countdown';
+    state.countdown = 3.0;
+    banner.style.display = 'block';
+    banner.textContent = 'СТАРТ ЧЕРЕЗ 3.0';
+  } else if (mode === 'dyno') {
+    banner.style.display = 'block';
+    banner.textContent = 'ДИНО-СТЕНД · ПРОВЕРКА КПП';
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
+// Навигация
+document.getElementById('btn-prev').onclick = () => {
+  state.carIdx = (state.carIdx - 1 + CARS.length) % CARS.length;
+  syncGarageUI();
+};
+document.getElementById('btn-next').onclick = () => {
+  state.carIdx = (state.carIdx + 1) % CARS.length;
+  syncGarageUI();
+};
+document.getElementById('btn-race').onclick = () => setMode('race');
+document.getElementById('btn-dyno').onclick = () => setMode('dyno');
+document.getElementById('btn-back').onclick = () => setMode('garage');
+
+document.getElementById('btn-gear').onclick = () => {
+  document.getElementById('drawer-upgrade').classList.remove('open');
+  document.getElementById('drawer-gear').classList.toggle('open');
+};
+document.getElementById('btn-upgrade').onclick = () => {
+  document.getElementById('drawer-gear').classList.remove('open');
+  document.getElementById('drawer-upgrade').classList.toggle('open');
+};
+
+document.getElementById('slider-final').oninput = (e) => {
+  currentCar().finalDrive = parseFloat(e.target.value);
+  document.getElementById('val-final').textContent = currentCar().finalDrive.toFixed(2);
+};
+
+function buyUpgrade(key, cost) {
+  if (state.cash < cost || state.upgrades[key] >= 5) return;
+  state.cash -= cost;
+  state.upgrades[key]++;
+  syncGarageUI();
+}
+document.getElementById('buy-eng').onclick = () => buyUpgrade('eng', 1500);
+document.getElementById('buy-trb').onclick = () => buyUpgrade('trb', 2000);
+document.getElementById('buy-tir').onclick = () => buyUpgrade('tir', 1200);
+
+// Педали и лепестки
+function bindHold(el, key) {
+  const on = (e) => { e.preventDefault(); state[key] = true; el.classList.add('pressed'); };
+  const off = (e) => { e.preventDefault(); state[key] = false; el.classList.remove('pressed'); };
+  el.addEventListener('pointerdown', on);
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointerleave', off);
+  el.addEventListener('pointercancel', off);
+}
+bindHold(document.getElementById('pedal-gas'), 'gas');
+bindHold(document.getElementById('pedal-clutch'), 'clutch');
+
+document.getElementById('paddle-up').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  const c = currentCar();
+  if (state.gear < c.gears.length) {
+    const ratio = state.rpm / c.maxRpm;
+    state.gear++;
+    state.rpm = Math.max(2200, state.rpm * 0.65);
+    if (state.mode === 'race' && state.racePhase === 'go' && ratio >= 0.80 && ratio <= 0.92) {
+      state.speed += 3.2; // Бонус идеального переключения
+      tg?.HapticFeedback?.impactOccurred('medium');
+    }
+  }
+});
+
+document.getElementById('paddle-down').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (state.gear > 0) {
+    state.gear--;
+    state.rpm = Math.min(currentCar().maxRpm, state.rpm * 1.28);
+  }
+});
+
+// Рендер машины (PNG-спрайт или строгий чертёж-силуэт)
+function drawCar(x, y, scale, car, wheelRot, squat, isOpponent = false) {
+  const w = 240 * scale;
+  const h = 84 * scale;
+  const body = spriteCache[car.bodyImg];
+  const wheel = spriteCache[car.wheelImg];
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-squat * 0.03); // Лёгкий крен назад при разгоне
+
+  if (body && body._loaded) {
+    ctx.drawImage(body, -w / 2, -h, w, h);
+  } else {
+    // Строгий технический чертёж-профиль (пока не загружены PNG)
+    ctx.fillStyle = isOpponent ? '#161718' : '#0f1011';
+    ctx.strokeStyle = isOpponent ? '#383b3f' : '#d0d6e0';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.48, -h * 0.22);
+    ctx.lineTo(-w * 0.44, -h * 0.52);
+    ctx.lineTo(-w * 0.22, -h * 0.56);
+    ctx.lineTo(-w * 0.06, -h * 0.86);
+    ctx.lineTo(w * 0.22, -h * 0.86);
+    ctx.lineTo(w * 0.36, -h * 0.52);
+    ctx.lineTo(w * 0.49, -h * 0.44);
+    ctx.lineTo(w * 0.49, -h * 0.20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Линия остекления
+    ctx.strokeStyle = '#62666d';
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.16, -h * 0.54);
+    ctx.lineTo(-w * 0.04, -h * 0.80);
+    ctx.lineTo(w * 0.19, -h * 0.80);
+    ctx.lineTo(w * 0.30, -h * 0.54);
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  // Колёса
+  const r = car.wheelPos.r * scale;
+  const wx1 = -w / 2 + w * car.wheelPos.rearX;
+  const wx2 = -w / 2 + w * car.wheelPos.frontX;
+  const wy = -h + h * car.wheelPos.y;
+
+  [wx1, wx2].forEach(wx => {
+    ctx.save();
+    ctx.translate(wx, wy);
+    ctx.rotate(wheelRot);
+    if (wheel && wheel._loaded) {
+      ctx.drawImage(wheel, -r, -r, r * 2, r * 2);
+    } else {
+      ctx.fillStyle = '#08090a';
+      ctx.strokeStyle = '#8a8f98';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#383b3f';
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * r * 0.75, Math.sin(a) * r * 0.75);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  });
+
+  ctx.restore();
+}
+
+let lastT = performance.now();
+function tick(now) {
+  const dt = Math.min((now - lastT) / 1000, 0.05);
+  lastT = now;
+
+  const c = currentCar();
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+
+  // Физика для Дино и Заезда
+  if (state.mode === 'dyno' || state.mode === 'race') {
+    const canMove = state.mode === 'dyno' || state.racePhase === 'go';
+
+    if (state.mode === 'race' && state.racePhase === 'countdown') {
+      state.countdown -= dt;
+      document.getElementById('race-banner').textContent = `СТАРТ ЧЕРЕЗ ${Math.max(0, state.countdown).toFixed(1)}`;
+      if (state.countdown <= 0) {
+        state.racePhase = 'go';
+        document.getElementById('race-banner').textContent = 'GO // 402 М';
+      }
+    }
+
+    if (state.gas) {
+      if (state.gear === 0 || state.clutch || !canMove) {
+        state.rpm = Math.min(c.maxRpm, state.rpm + 5600 * dt);
+      } else {
+        const gRatio = c.gears[state.gear - 1] * c.finalDrive;
+        const grip = 1 + (state.upgrades.tir - 1) * 0.1;
+        const accel = (hpPerTon() / 115) * (gRatio / 4.2) * grip;
+        if (state.rpm < c.maxRpm) {
+          state.speed += accel * dt;
+          state.rpm += (2400 * (gRatio / 4.0)) * dt;
+          state.squat = Math.min(1, state.squat + 5 * dt);
+        } else {
+          state.rpm = c.maxRpm - Math.random() * 140;
+          state.squat *= 0.9;
+        }
+      }
+    } else {
+      state.rpm = Math.max(1000, state.rpm - 4200 * dt);
+      state.speed = Math.max(0, state.speed - 5.5 * dt);
+      state.squat = Math.max(0, state.squat - 6 * dt);
+    }
+
+    state.speed = Math.max(0, state.speed - state.speed * state.speed * 0.0005 * dt);
+    state.wheelAngle += (state.speed * dt) / 0.32;
+
+    if (state.mode === 'race' && state.racePhase === 'go') {
+      state.raceTime += dt;
+      state.dist += state.speed * dt;
+
+      // Соперник
+      state.oppSpeed = Math.min(72, state.oppSpeed + 13.5 * dt);
+      state.oppDist += state.oppSpeed * dt;
+
+      document.getElementById('race-banner').textContent =
+        `${Math.floor(state.dist)} / 402 М · ${state.raceTime.toFixed(2)} С`;
+
+      if (state.dist >= 402) {
+        state.racePhase = 'finish';
+        const win = state.dist >= state.oppDist;
+        if (win) state.cash += 2500;
+        syncGarageUI();
+        document.getElementById('race-banner').textContent =
+          `${win ? 'ПОБЕДА +$2,500' : 'ПОРАЖЕНИЕ'} · ${state.raceTime.toFixed(2)} С`;
+      }
+    }
+
+    // Обновление приборки
+    document.getElementById('g-rpm').textContent = (state.rpm / 1000).toFixed(1);
+    document.getElementById('g-gear').textContent = state.gear === 0 ? 'N' : state.gear;
+    document.getElementById('g-spd').textContent = Math.round(state.speed * 3.6);
+    const pct = Math.min(100, (state.rpm / c.maxRpm) * 100);
+    document.getElementById('rpm-fill').style.width = `${pct}%`;
+
+    const led = document.getElementById('shift-led');
+    led.className = 'shift-led' + (pct > 92 ? ' redline' : pct >= 80 ? ' perfect' : '');
+  }
+
+  // ОТРИСОВКА СЦЕНЫ
+  ctx.clearRect(0, 0, w, h);
+
+  if (state.mode === 'garage' || state.mode === 'dyno') {
+    // Пол гаража / дино-подъёмник
+    const floorY = h * 0.72;
+    ctx.strokeStyle = '#23252a';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, floorY);
+    ctx.lineTo(w, floorY);
+    ctx.stroke();
+
+    if (state.mode === 'dyno') {
+      ctx.fillStyle = '#161718';
+      ctx.fillRect(w * 0.15, floorY, w * 0.70, 12);
+      ctx.strokeRect(w * 0.15, floorY, w * 0.70, 12);
+    }
+
+    drawCar(w * 0.5, floorY, Math.min(1.25, w / 340), c, state.wheelAngle, state.squat);
+  } else {
+    // ТРАССА (вид сбоку)
+    const trackTop = h * 0.34;
+    const lane1Y = h * 0.56;
+    const lane2Y = h * 0.76;
+
+    // Отбойник
+    const offset = (state.dist * 18) % 40;
+    for (let x = -40; x < w + 40; x += 20) {
+      ctx.fillStyle = ((Math.floor((x + offset) / 20)) % 2 === 0) ? '#23252a' : '#383b3f';
+      ctx.fillRect(x - offset, trackTop - 10, 20, 10);
+    }
+
+    // Полосы асфальта
+    ctx.fillStyle = '#0f1011';
+    ctx.fillRect(0, trackTop, w, h - trackTop);
+    ctx.strokeStyle = '#23252a';
+    ctx.setLineDash([14, 14]);
+    ctx.beginPath();
+    ctx.moveTo(-offset, (lane1Y + lane2Y) / 2 - 18);
+    ctx.lineTo(w, (lane1Y + lane2Y) / 2 - 18);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Машина соперника и игрока
+    const oppDeltaX = (state.oppDist - state.dist) * 8;
+    drawCar(w * 0.32 + oppDeltaX, lane1Y, 0.78, CARS[1], state.wheelAngle, 0.2, true);
+    drawCar(w * 0.32, lane2Y, 0.85, c, state.wheelAngle, state.squat, false);
+  }
+
+  requestAnimationFrame(tick);
+}
+
+syncGarageUI();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
