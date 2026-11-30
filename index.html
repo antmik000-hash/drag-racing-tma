@@ -17,15 +17,12 @@
       --color-ash: #62666d;
       --color-fog: #8a8f98;
       --color-mist: #d0d6e0;
-      --color-bone: #e5e5e6;
       --color-paper: #ffffff;
       --color-acid-lime: #e4f222;
       --color-pulse-green: #27a644;
       --color-coral-red: #eb5757;
       --color-signal-teal: #02b8cc;
-      --color-iris-violet: #6366f1;
 
-      --shadow-sm: rgba(0, 0, 0, 0.4) 0px 2px 4px 0px;
       --shadow-subtle: rgb(35, 37, 42) 0px 0px 0px 1px inset;
       --shadow-subtle-3: rgba(0, 0, 0, 0.08) 0px 4px 8px 0px, rgba(255, 255, 255, 0.25) 0px 1px 0px 0px inset;
       --shadow-subtle-4: rgba(255, 255, 255, 0.04) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.5) 0px 2px 4px 0px;
@@ -120,18 +117,14 @@
       font-size: 11px;
       padding: 5px 10px;
       cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
     }
-    .btn-ghost-sm:active {
-      background: var(--color-obsidian);
-      border-color: var(--color-smoke);
-    }
+    .btn-ghost-sm:active { background: var(--color-obsidian); border-color: var(--color-smoke); }
 
     /* STAGE */
     .stage-wrap {
       position: relative;
       flex: 1;
-      min-height: 190px;
+      min-height: 210px;
       background: var(--color-void);
       overflow: hidden;
     }
@@ -155,7 +148,7 @@
     }
 
     .car-name {
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 500;
       color: var(--color-paper);
       letter-spacing: -0.012em;
@@ -176,7 +169,17 @@
       gap: 5px;
     }
 
-    /* CAR SELECT ARROWS */
+    /* VIEW FLIP & ARROWS */
+    .view-toggle {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 6px;
+      z-index: 15;
+    }
+
     .nav-arrow {
       position: absolute;
       top: 52%;
@@ -193,16 +196,11 @@
       justify-content: center;
       cursor: pointer;
       z-index: 15;
-      transition: border-color 0.15s, transform 0.1s;
     }
     .nav-arrow.prev { left: 10px; }
     .nav-arrow.next { right: 10px; }
-    .nav-arrow:active {
-      border-color: var(--color-mist);
-      transform: translateY(-50%) scale(0.96);
-    }
+    .nav-arrow:active { border-color: var(--color-mist); transform: translateY(-50%) scale(0.96); }
 
-    /* DYNO TOP BAR */
     .dyno-bar {
       position: absolute;
       top: 10px;
@@ -216,7 +214,6 @@
     }
     .dyno-bar.active { display: flex; }
 
-    /* RACE HUD */
     .race-hud {
       position: absolute;
       top: 10px;
@@ -285,7 +282,7 @@
     }
     .shift-toast.show { opacity: 1; }
 
-    /* GARAGE DOCK & MACHINED BUTTONS (Linear DESIGN.md) */
+    /* GARAGE DOCK */
     .dock {
       background: var(--color-carbon);
       border-top: 1px solid var(--color-graphite);
@@ -330,36 +327,19 @@
       stroke-width: 1.7;
       flex-shrink: 0;
     }
-    .btn:active {
-      background: var(--color-obsidian);
-      border-color: var(--color-smoke);
-      transform: translateY(1px);
-    }
-    .btn.active-tab {
-      background: var(--color-obsidian);
-      border-color: var(--color-mist);
-      color: var(--color-paper);
-    }
-    .btn:disabled {
-      opacity: 0.42;
-      cursor: default;
-      transform: none;
-    }
+    .btn:active { background: var(--color-obsidian); border-color: var(--color-smoke); transform: translateY(1px); }
+    .btn.active-tab { background: var(--color-obsidian); border-color: var(--color-mist); color: var(--color-paper); }
+    .btn:disabled { opacity: 0.42; cursor: default; transform: none; }
 
-    /* ЕДИНСТВЕННАЯ ХРОМАТИЧЕСКАЯ КНОПКА В СИСТЕМЕ (#e4f222) */
     .btn-acid {
       background: var(--color-acid-lime);
       color: var(--color-void);
       border-color: var(--color-acid-lime);
       box-shadow: var(--shadow-subtle-3);
     }
-    .btn-acid:active {
-      background: #d5e31c;
-      border-color: #d5e31c;
-      transform: translateY(1px);
-    }
+    .btn-acid:active { background: #d5e31c; border-color: #d5e31c; transform: translateY(1px); }
 
-    /* DRAWER PANELS */
+    /* PANELS */
     .panel {
       background: var(--color-obsidian);
       border: 1px solid var(--color-graphite);
@@ -385,10 +365,27 @@
       padding-bottom: 8px;
     }
 
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--color-graphite);
+      background: rgba(255,255,255,0.02);
+      color: var(--color-mist);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .chip.selected {
+      border-color: var(--color-acid-lime);
+      color: var(--color-paper);
+      background: rgba(228, 242, 34, 0.08);
     }
 
     .card-sub {
@@ -422,25 +419,7 @@
       font-family: var(--font-mono);
       font-size: 11px;
     }
-    .slider-row input[type="range"] {
-      flex: 1;
-      accent-color: var(--color-acid-lime);
-      height: 4px;
-    }
-
-    .swatch-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .swatch {
-      width: 26px;
-      height: 26px;
-      border-radius: 6px;
-      border: 1px solid var(--color-smoke);
-      cursor: pointer;
-    }
-    .swatch.selected { outline: 2px solid var(--color-acid-lime); outline-offset: 2px; }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--color-acid-lime); height: 4px; }
 
     .text-input {
       width: 100%;
@@ -453,7 +432,7 @@
       font-size: 11px;
     }
 
-    /* COCKPIT (Приборка, лепестки, педали) */
+    /* COCKPIT */
     .cockpit {
       display: none;
       background: var(--color-carbon);
@@ -482,29 +461,16 @@
       justify-content: space-between;
       padding: 8px 5px;
       touch-action: none;
-      transition: transform 0.06s, border-color 0.1s;
     }
     .pedal-ribs {
       width: 74%;
       height: 50px;
-      background: repeating-linear-gradient(
-        to bottom,
-        #2b2e34 0px, #2b2e34 4px,
-        #0c0d0f 4px, #0c0d0f 8px
-      );
+      background: repeating-linear-gradient(to bottom, #2b2e34 0px, #2b2e34 4px, #0c0d0f 4px, #0c0d0f 8px);
       border-radius: 2px;
       border: 1px solid #23252a;
     }
-    .pedal.pressed {
-      background: #1f2227;
-      border-color: var(--color-paper);
-      color: var(--color-paper);
-      transform: scale(0.96) translateY(2px);
-    }
-    .pedal-gas.pressed {
-      border-color: var(--color-acid-lime);
-      color: var(--color-acid-lime);
-    }
+    .pedal.pressed { background: #1f2227; border-color: var(--color-paper); color: var(--color-paper); transform: scale(0.96) translateY(2px); }
+    .pedal-gas.pressed { border-color: var(--color-acid-lime); color: var(--color-acid-lime); }
 
     .paddle {
       height: 80px;
@@ -520,11 +486,7 @@
       justify-content: center;
       touch-action: none;
     }
-    .paddle:active {
-      background: var(--color-graphite);
-      border-color: var(--color-mist);
-      transform: scale(0.95);
-    }
+    .paddle:active { background: var(--color-graphite); border-color: var(--color-mist); transform: scale(0.95); }
 
     .cluster {
       background: var(--color-void);
@@ -538,11 +500,7 @@
       gap: 6px;
     }
 
-    canvas#gauges {
-      width: 100%;
-      height: 82px;
-      display: block;
-    }
+    canvas#gauges { width: 100%; height: 82px; display: block; }
 
     .n2o-btn {
       writing-mode: vertical-rl;
@@ -557,16 +515,10 @@
       font-size: 10px;
       cursor: pointer;
     }
-    .n2o-btn.ready {
-      border-color: var(--color-signal-teal);
-      color: var(--color-signal-teal);
-    }
-    .n2o-btn.firing {
-      background: var(--color-signal-teal);
-      color: var(--color-void);
-    }
+    .n2o-btn.ready { border-color: var(--color-signal-teal); color: var(--color-signal-teal); }
+    .n2o-btn.firing { background: var(--color-signal-teal); color: var(--color-void); }
 
-    /* POST-RACE MODAL */
+    /* MODAL */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -620,12 +572,18 @@
     <div class="car-header" id="garage-header">
       <div>
         <div class="car-name" id="car-title">Nissan Skyline GT-R R34</div>
-        <div class="car-meta" id="car-subtitle">CLASS S+ · AWD · 1380 КГ · RB26DETT</div>
+        <div class="car-meta" id="car-subtitle">CLASS S · AWD · 1380 КГ · RB26DETT</div>
       </div>
       <div class="car-stats-right">
         <div class="pill pill-highlight" id="car-hp-badge">740 <span>ЛС</span></div>
         <div class="pill" id="car-best-et">1/4 MI: <span>—</span></div>
       </div>
+    </div>
+
+    <!-- CAMERA FLIP IN GARAGE/DYNO -->
+    <div class="view-toggle" id="view-toggle">
+      <button class="btn-ghost-sm" id="btn-flip-view">РАКУРС: СПЕРЕДИ</button>
+      <button class="btn-ghost-sm hidden" id="btn-lights">ФАРЫ: ВЫКЛ</button>
     </div>
 
     <button class="nav-arrow prev" id="btn-prev-car">
@@ -671,13 +629,13 @@
       </div>
       <div class="grid-2">
         <div class="card-sub">
-          <div class="card-sub-head"><span>Уличный заезд</span><span class="mono-muted">+$2,500</span></div>
+          <div class="card-sub-head"><span>Уличный заезд</span><span class="mono-muted">+$2,800</span></div>
           <div class="mono-muted">Соперник по классу ЛС/Т</div>
           <button class="btn btn-acid" id="start-street" style="margin-top:4px;">СТАРТ ЗАЕЗДА</button>
         </div>
         <div class="card-sub">
-          <div class="card-sub-head"><span>Босс района <b id="boss-idx">1/5</b></span><span class="mono-muted" id="boss-reward">+$6,000</span></div>
-          <div class="mono-muted" id="boss-desc">Артём · ВАЗ-2106 Turbo (340 ЛС/Т)</div>
+          <div class="card-sub-head"><span>Босс района <b id="boss-idx">1/6</b></span><span class="mono-muted" id="boss-reward">+$6,500</span></div>
+          <div class="mono-muted" id="boss-desc">Артём · Clio V6 Sport (320 ЛС/Т)</div>
           <button class="btn" id="start-boss" style="margin-top:4px;">ВЫЗОВ БОССУ</button>
         </div>
       </div>
@@ -696,7 +654,7 @@
     <div class="panel" id="panel-upgrade">
       <div class="panel-title">
         <span>ТЮНИНГ УЗЛОВ</span>
-        <span class="mono-muted" id="upg-summary">STAGE 1</span>
+        <span class="mono-muted" id="upg-summary">УР. ДЕТАЛЕЙ</span>
       </div>
       <div class="grid-2" id="upgrade-list"></div>
     </div>
@@ -711,21 +669,13 @@
       <div id="kpp-sliders" style="display:flex;flex-direction:column;gap:6px;"></div>
     </div>
 
-    <!-- PANEL: PAINT -->
+    <!-- PANEL: STYLE / BODYKITS / BUMPERS / SPOILERS -->
     <div class="panel" id="panel-paint">
       <div class="panel-title">
-        <span>ПОКРАСКА И ПОДВЕСКА</span>
-        <span class="mono-muted">КУЗОВ / ДИСКИ</span>
+        <span>СТАЙЛИНГ И ОБВЕСЫ</span>
+        <span class="mono-muted" id="style-sub">РЕАЛЬНЫЕ СПРАЙТЫ</span>
       </div>
-      <div class="mono-muted">Цвет кузова</div>
-      <div class="swatch-row" id="body-swatches"></div>
-      <div class="mono-muted">Цвет дисков</div>
-      <div class="swatch-row" id="rim-swatches"></div>
-      <div class="slider-row">
-        <span style="width:90px;">КЛИРЕНС</span>
-        <input type="range" id="stance-slider" min="-6" max="4" step="1" value="0">
-        <span id="stance-val" style="width:36px;text-align:right;">0 мм</span>
-      </div>
+      <div id="style-controls" style="display:flex;flex-direction:column;gap:10px;"></div>
     </div>
 
     <!-- BUY BAR -->
@@ -737,7 +687,7 @@
       <button class="btn btn-acid" id="btn-buy-car" style="padding:8px 16px;">КУПИТЬ АВТО</button>
     </div>
 
-    <!-- MAIN 5 TABS WITH ICONS -->
+    <!-- MAIN 5 TABS -->
     <div class="tab-row">
       <button class="btn btn-acid" id="tab-race">
         <svg viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
@@ -788,7 +738,7 @@
   <div class="modal-card">
     <div class="panel-title">
       <span id="res-title" style="font-size:16px;">ФИНИШ ЗАЕЗДА</span>
-      <span class="pill pill-highlight" id="res-prize">+$2,500</span>
+      <span class="pill pill-highlight" id="res-prize">+$2,800</span>
     </div>
     <div class="grid-2">
       <div class="card-sub">
@@ -818,67 +768,266 @@ if (tg) {
   if (tg.setBackgroundColor) tg.setBackgroundColor('#08090a');
 }
 
-/* ==================== МОДЕЛИ АВТОМОБИЛЕЙ ==================== */
+/* ==================== ЗАГРУЗЧИК РЕАЛЬНЫХ СПРАЙТОВ ==================== */
+function assetUrl(relPath) {
+  return 'assets/' + relPath.split('/').map(encodeURIComponent).join('/');
+}
+
+const imgCache = {};
+function getSprite(relPath) {
+  if (!relPath) return null;
+  if (imgCache[relPath]) return imgCache[relPath];
+  const img = new Image();
+  img._ok = false;
+  img._err = false;
+  img.onload = () => { img._ok = true; };
+  img.onerror = () => { img._err = true; };
+  img.src = assetUrl(relPath);
+  imgCache[relPath] = img;
+  return img;
+}
+
+const FX_FLAMES = [
+  'psce_9313/Effects/Flames/Frame 1.png',
+  'psce_9313/Effects/Flames/Frame 2.png',
+  'psce_9313/Effects/Flames/Frame 3.png',
+  'psce_9313/Effects/Flames/Frame 4.png'
+];
+const FX_SMOKE = [
+  'psce_9313/Effects/Smoke (New)/Frame 1.png',
+  'psce_9313/Effects/Smoke (New)/Frame 2.png',
+  'psce_9313/Effects/Smoke (New)/Frame 3.png',
+  'psce_9313/Effects/Smoke (New)/Frame 4.png',
+  'psce_9313/Effects/Smoke (New)/Frame 5.png'
+];
+const JDM_SEATS = [
+  { name: 'Красные', front: 'JDM 90s pack/seats/Red Seat Front.png', rear: 'JDM 90s pack/seats/Red Seat Rear.png' },
+  { name: 'Чёрные',  front: 'JDM 90s pack/seats/Blackt Seat Front.png', rear: 'JDM 90s pack/seats/Black Seat Rear.png' },
+  { name: 'Синие',   front: 'JDM 90s pack/seats/Blue Seat Front.png', rear: 'JDM 90s pack/seats/Blue Seat Rear.png' }
+];
+FX_FLAMES.forEach(getSprite);
+FX_SMOKE.forEach(getSprite);
+
+/* ==================== БАЗА ВСЕХ 13 РЕАЛЬНЫХ МОДЕЛЕЙ ИЗ ТВОИХ ПАКОВ ==================== */
 const CAR_MODELS = [
   {
-    id: 'vaz2106',
-    name: 'ВАЗ-2106 «Жигули» Turbo',
-    engine: '1.6L 16V Turbo',
+    id: 'clio_v6',
+    name: 'Renault Clio V6',
+    engine: '3.0L V6 Mid-Engine',
     cls: 'C', drive: 'RWD', price: 0,
-    baseHp: 215, baseWeight: 980, maxRpm: 7600,
-    defaultGears: [3.67, 2.10, 1.36, 1.00, 0.82],
-    defaultFinal: 4.10,
-    wheelR: 18.5, rearX: -0.285, frontX: 0.285
+    baseHp: 255, baseWeight: 1335, maxRpm: 7400,
+    defaultGears: [3.42, 2.05, 1.44, 1.10, 0.89, 0.74], defaultFinal: 4.05,
+    type: 'kits',
+    kits: [
+      { name: 'Stock', front: 'Rnut_Cln_v6/Stock/Front View.png', rear: 'Rnut_Cln_v6/Stock/Rear View.png' },
+      { name: 'Sport', front: 'Rnut_Cln_v6/Sport/Front View.png', rear: 'Rnut_Cln_v6/Sport/Rear View.png' },
+      { name: 'Tuner', front: 'Rnut_Cln_v6/Tuner/Front View.png', rear: 'Rnut_Cln_v6/Tuner/Rear View.png' }
+    ]
   },
   {
-    id: 'golf4',
-    name: 'VW Golf Mk4 R32',
-    engine: '3.2L VR6 Twin-Scroll',
-    cls: 'B', drive: 'AWD', price: 14000,
-    baseHp: 325, baseWeight: 1290, maxRpm: 7800,
-    defaultGears: [3.45, 2.12, 1.48, 1.12, 0.88, 0.72],
-    defaultFinal: 3.85,
-    wheelR: 20.5, rearX: -0.285, frontX: 0.280
+    id: 'eclize',
+    name: 'Mitsubishi Eclipse GSX',
+    engine: '2.0L 4G63T Turbo',
+    cls: 'C+', drive: 'AWD', price: 12000,
+    baseHp: 280, baseWeight: 1320, maxRpm: 7600,
+    defaultGears: [3.31, 2.02, 1.38, 1.03, 0.79], defaultFinal: 4.15,
+    type: 'jdm',
+    jdm: {
+      frontBase: 'JDM 90s pack/Eclize/Front View.png',
+      rearBase: 'JDM 90s pack/Eclize/Rear View.png',
+      frontWin: 'JDM 90s pack/Eclize/Front Window.png',
+      rearWin: 'JDM 90s pack/Eclize/Rear Window.png',
+      frontInt: 'JDM 90s pack/Eclize/Interior Front.png',
+      rearInt: 'JDM 90s pack/Eclize/Interior Rear view.png',
+      frontBumpers: [null, 'JDM 90s pack/Eclize/Front Bumper (1).png', 'JDM 90s pack/Eclize/Front Bumper (2).png'],
+      rearBumpers: [null, 'JDM 90s pack/Eclize/Rear Bumper 1.png', 'JDM 90s pack/Eclize/Rear Bumper 2.png', 'JDM 90s pack/Eclize/Rear Bumper 3.png'],
+      spoilers: [null, 'JDM 90s pack/Eclize/Spoiler (1).png', 'JDM 90s pack/Eclize/Spoiler (2).png']
+    }
   },
   {
-    id: 'evo10',
-    name: 'Mitsubishi Lancer Evolution X',
-    engine: '2.0L 4B11T MIVEC',
-    cls: 'A', drive: 'AWD', price: 28000,
-    baseHp: 440, baseWeight: 1420, maxRpm: 8200,
-    defaultGears: [3.65, 2.37, 1.75, 1.32, 0.98, 0.76],
-    defaultFinal: 3.90,
-    wheelR: 21, rearX: -0.295, frontX: 0.290
+    id: 'lancia_037',
+    name: 'Lancia 037 Stradale',
+    engine: '2.0L Supercharged I4',
+    cls: 'B', drive: 'RWD', price: 24000,
+    baseHp: 325, baseWeight: 980, maxRpm: 8000,
+    defaultGears: [3.45, 2.15, 1.52, 1.15, 0.90], defaultFinal: 4.00,
+    type: 'kits',
+    kits: [
+      { name: 'Stock', front: 'afrm_03-7/Stock/Front View.png', rear: 'afrm_03-7/Stock/Rear View.png' },
+      { name: 'Corsa', front: 'afrm_03-7/Corsa/Front View.png', rear: 'afrm_03-7/Corsa/Rear View.png' },
+      { name: 'Pista', front: 'afrm_03-7/Pista/Front View.png', rear: 'afrm_03-7/Pista/Rear View.png' },
+      { name: 'Rally Group B', front: 'afrm_03-7/Rally Group B/Front View.png', rear: 'afrm_03-7/Rally Group B/Rear View.png' }
+    ]
   },
   {
-    id: 'm3e46',
+    id: 'zx7',
+    name: 'Mazda RX-7 FD3S',
+    engine: '1.3L 13B-REW Twin-Turbo',
+    cls: 'B+', drive: 'RWD', price: 32000,
+    baseHp: 375, baseWeight: 1260, maxRpm: 8600,
+    defaultGears: [3.48, 2.01, 1.39, 1.00, 0.76], defaultFinal: 4.10,
+    type: 'jdm',
+    jdm: {
+      frontBase: 'JDM 90s pack/ZX-7/Front View.png',
+      frontLights: 'JDM 90s pack/ZX-7/FR Light On.png',
+      rearBase: 'JDM 90s pack/ZX-7/Rear View.png',
+      frontWin: 'JDM 90s pack/ZX-7/Front Window.png',
+      rearWin: 'JDM 90s pack/ZX-7/Window Rear.png',
+      frontInt: 'JDM 90s pack/ZX-7/Interior Front view.png',
+      rearInt: 'JDM 90s pack/ZX-7/Interior rear view.png',
+      frontBumpers: [null, 'JDM 90s pack/ZX-7/Front Bumper 1.png', 'JDM 90s pack/ZX-7/Front Bumper 2.png', 'JDM 90s pack/ZX-7/Front Bumper 3.png'],
+      rearBumpers: [null, 'JDM 90s pack/ZX-7/Rear Bumper.png', 'JDM 90s pack/ZX-7/Rear Bumper 2.png', 'JDM 90s pack/ZX-7/Rear Bumper 3.png'],
+      spoilers: [null]
+    }
+  },
+  {
+    id: 'msx',
+    name: 'Honda NSX (NA1)',
+    engine: '3.2L C32B V6 VTEC',
+    cls: 'A', drive: 'RWD', price: 42000,
+    baseHp: 430, baseWeight: 1340, maxRpm: 8400,
+    defaultGears: [3.55, 2.18, 1.54, 1.18, 0.94, 0.77], defaultFinal: 3.95,
+    type: 'jdm',
+    jdm: {
+      frontBase: 'JDM 90s pack/MS-X/Front Car.png',
+      frontLights: 'JDM 90s pack/MS-X/Front Car (Ligth on).png',
+      rearBase: 'JDM 90s pack/MS-X/Rear Car.png',
+      frontWin: 'JDM 90s pack/MS-X/Window Front.png',
+      rearWin: 'JDM 90s pack/MS-X/Rear Window.png',
+      frontInt: 'JDM 90s pack/MS-X/Interior Front.png',
+      rearInt: 'JDM 90s pack/MS-X/Rear Interior.png',
+      frontBumpers: [null, 'JDM 90s pack/MS-X/Front Bumper 1.png', 'JDM 90s pack/MS-X/Front Bumper 2.png', 'JDM 90s pack/MS-X/Front Bumper 3.png', 'JDM 90s pack/MS-X/Front Bumper 4.png', 'JDM 90s pack/MS-X/Front Bumper 5.png', 'JDM 90s pack/MS-X/Front Bumper 6.png'],
+      rearBumpers: [null, 'JDM 90s pack/MS-X/Rear Bumper 1.png', 'JDM 90s pack/MS-X/Rear Bumper 2.png', 'JDM 90s pack/MS-X/Rear Bumper 3.png', 'JDM 90s pack/MS-X/Rear Bumper 4.png', 'JDM 90s pack/MS-X/Rear Bumper 5.png', 'JDM 90s pack/MS-X/Rear Bumper 6.png'],
+      spoilers: [null, 'JDM 90s pack/MS-X/spoilers (9).png', 'JDM 90s pack/MS-X/spoilers (10).png']
+    }
+  },
+  {
+    id: 'm3_e46',
     name: 'BMW M3 E46 GTR',
     engine: '4.0L P60B40 V8',
-    cls: 'A+', drive: 'RWD', price: 42000,
-    baseHp: 520, baseWeight: 1350, maxRpm: 8500,
-    defaultGears: [3.72, 2.28, 1.61, 1.23, 1.00, 0.81],
-    defaultFinal: 3.62,
-    wheelR: 21, rearX: -0.295, frontX: 0.295
+    cls: 'A', drive: 'RWD', price: 48000,
+    baseHp: 490, baseWeight: 1350, maxRpm: 8500,
+    defaultGears: [3.72, 2.28, 1.61, 1.23, 1.00, 0.81], defaultFinal: 3.62,
+    type: 'kits',
+    kits: [
+      { name: 'Stock', front: 'bw_m3_46e/Stock/Front View.png', rear: 'bw_m3_46e/Stock/Rear View.png' },
+      { name: 'Tuner', front: 'bw_m3_46e/Tuner/Front View.png', rear: 'bw_m3_46e/Tuner/Rear View.png' },
+      { name: 'GTR',   front: 'bw_m3_46e/GTR/Front View.png',   rear: 'bw_m3_46e/GTR/Rear View.png' }
+    ]
   },
   {
-    id: 'supra',
+    id: 'f360',
+    name: 'Ferrari 360 Modena',
+    engine: '3.6L F131 V8',
+    cls: 'A+', drive: 'RWD', price: 58000,
+    baseHp: 530, baseWeight: 1390, maxRpm: 8700,
+    defaultGears: [3.50, 2.24, 1.62, 1.24, 0.99, 0.81], defaultFinal: 3.80,
+    type: 'kits',
+    kits: [
+      { name: 'Stock', front: 'frri_630/Stock/Front View.png', rear: 'frri_630/Stock/Rear View.png' },
+      { name: 'Challenge', front: 'frri_630/Challenge/Front View.png', rear: 'frri_630/Challenge/Rear View.png' },
+      { name: 'Pocket Buddy', front: 'frri_630/Pocket Buddy/Front View.png', rear: 'frri_630/Pocket Buddy/Rear View.png' }
+    ]
+  },
+  {
+    id: 'supra_mk4',
     name: 'Toyota Supra MK4 (A80)',
     engine: '3.0L 2JZ-GTE Single Turbo',
-    cls: 'S', drive: 'RWD', price: 65000,
-    baseHp: 650, baseWeight: 1410, maxRpm: 8600,
-    defaultGears: [3.82, 2.36, 1.68, 1.31, 1.00, 0.79],
-    defaultFinal: 3.55,
-    wheelR: 21.5, rearX: -0.295, frontX: 0.295
+    cls: 'S', drive: 'RWD', price: 66000,
+    baseHp: 640, baseWeight: 1410, maxRpm: 8600,
+    defaultGears: [3.82, 2.36, 1.68, 1.31, 1.00, 0.79], defaultFinal: 3.55,
+    type: 'jdm',
+    jdm: {
+      frontBase: 'JDM 90s pack/ZPA MKIV/Front View.png',
+      rearBase: 'JDM 90s pack/ZPA MKIV/Rear View.png',
+      kitFront: 'JDM 90s pack/ZPA MKIV/KIT front view.png',
+      kitRear: 'JDM 90s pack/ZPA MKIV/Kit rear view.png',
+      frontWin: 'JDM 90s pack/ZPA MKIV/Front Window.png',
+      rearWin: 'JDM 90s pack/ZPA MKIV/Rear Window View.png',
+      frontInt: 'JDM 90s pack/ZPA MKIV/Dashboard front.png',
+      rearInt: 'JDM 90s pack/ZPA MKIV/Rear View Interior.png',
+      frontBumpers: [null, 'JDM 90s pack/ZPA MKIV/Front Bumper 1.png', 'JDM 90s pack/ZPA MKIV/Front Bumper 2.png', 'JDM 90s pack/ZPA MKIV/Front Bumper 3.png', 'JDM 90s pack/ZPA MKIV/Front Bumper 4.png'],
+      rearBumpers: [null, 'JDM 90s pack/ZPA MKIV/Rear Bumper 1.png', 'JDM 90s pack/ZPA MKIV/Rear Bumper 2.png', 'JDM 90s pack/ZPA MKIV/Rear Bumper 3.png'],
+      spoilers: [null, 'JDM 90s pack/ZPA MKIV/spoilers (1).png', 'JDM 90s pack/ZPA MKIV/spoilers (2).png', 'JDM 90s pack/ZPA MKIV/spoilers (3).png']
+    }
   },
   {
-    id: 'r34',
+    id: 'gtr_r34',
     name: 'Nissan Skyline GT-R R34',
     engine: '2.6L RB26DETT Twin-Turbo',
-    cls: 'S+', drive: 'AWD', price: 85000,
-    baseHp: 740, baseWeight: 1380, maxRpm: 9000,
-    defaultGears: [3.82, 2.36, 1.68, 1.31, 1.00, 0.79],
-    defaultFinal: 3.70,
-    wheelR: 21.5, rearX: -0.290, frontX: 0.295
+    cls: 'S', drive: 'AWD', price: 78000,
+    baseHp: 710, baseWeight: 1380, maxRpm: 9000,
+    defaultGears: [3.82, 2.36, 1.68, 1.31, 1.00, 0.79], defaultFinal: 3.70,
+    type: 'jdm',
+    jdm: {
+      frontBase: 'JDM 90s pack/JTR-34/Front View.png',
+      rearBase: 'JDM 90s pack/JTR-34/Rear View.png',
+      frontWin: 'JDM 90s pack/JTR-34/Front window.png',
+      rearWin: 'JDM 90s pack/JTR-34/Rear window.png',
+      frontInt: 'JDM 90s pack/JTR-34/Front view dashboard .png',
+      rearInt: 'JDM 90s pack/JTR-34/Interior Rear View.png',
+      frontBumpers: [null, 'JDM 90s pack/JTR-34/Front Bumper 1.png', 'JDM 90s pack/JTR-34/Front Bumper 2.png', 'JDM 90s pack/JTR-34/Front Bumper 3.png', 'JDM 90s pack/JTR-34/Front Bumper 4.png', 'JDM 90s pack/JTR-34/Front Bumper 5.png'],
+      rearBumpers: [null, 'JDM 90s pack/JTR-34/Rear Bumper 1.png', 'JDM 90s pack/JTR-34/Rear Bumper 2.png', 'JDM 90s pack/JTR-34/Rear Bumper 3.png', 'JDM 90s pack/JTR-34/Rear Bumper 4.png', 'JDM 90s pack/JTR-34/Rear Bumper 5.png'],
+      spoilers: [null, 'JDM 90s pack/JTR-34/spoilers (4).png', 'JDM 90s pack/JTR-34/spoilers (5).png', 'JDM 90s pack/JTR-34/spoilers (6).png', 'JDM 90s pack/JTR-34/spoilers (7).png', 'JDM 90s pack/JTR-34/spoilers (8).png']
+    }
+  },
+  {
+    id: 'porsche_930',
+    name: 'Porsche 911 Turbo (930)',
+    engine: '3.6L Flat-6 Twin-Turbo',
+    cls: 'S', drive: 'RWD', price: 88000,
+    baseHp: 740, baseWeight: 1270, maxRpm: 8400,
+    defaultGears: [3.60, 2.25, 1.58, 1.21, 0.96, 0.78], defaultFinal: 3.55,
+    type: 'kits',
+    kits: [
+      { name: 'Stock', front: 'psce_9313/Psce_93 (Stock Versión)/Front View.png', rear: 'psce_9313/Psce_93 (Stock Versión)/Rear View.png' },
+      { name: 'KSP',   front: 'psce_9313/Psce_93 (Ksp)/Front View.png',           rear: 'psce_9313/Psce_93 (Ksp)/Rear View.png' },
+      { name: 'GT',    front: 'psce_9313/Psce_93 (GT versión)/Front View.png',    rear: 'psce_9313/Psce_93 (GT versión)/Reat View.png' },
+      { name: 'RBV',   front: 'psce_9313/Psce_93 (RBV versión)/Front View.png',   rear: 'psce_9313/Psce_93 (RBV versión)/Rear View.png' },
+      { name: 'EV LM', front: 'psce_9313/Psce_93 (EV LM)/Front View.png',         rear: 'psce_9313/Psce_93 (EV LM)/Rear View.png' }
+    ]
+  },
+  {
+    id: 'alfa_33',
+    name: 'Alfa Romeo 33 Stradale',
+    engine: '3.0L V6 Twin-Turbo',
+    cls: 'S+', drive: 'RWD', price: 105000,
+    baseHp: 790, baseWeight: 1180, maxRpm: 8800,
+    defaultGears: [3.55, 2.24, 1.60, 1.22, 0.96, 0.77], defaultFinal: 3.50,
+    type: 'kits',
+    kits: [
+      { name: 'Stock',       front: 'afrm_33 Patreon/33_Stock/Front View.png',       rear: 'afrm_33 Patreon/33_Stock/Rear View.png' },
+      { name: 'Tano',        front: 'afrm_33 Patreon/33_Tano/Front View.png',        rear: 'afrm_33 Patreon/33_Tano/Rear View.png' },
+      { name: 'GT Pista',    front: 'afrm_33 Patreon/33_GT Pista/Front View.png',    rear: 'afrm_33 Patreon/33_GT Pista/Rear View.png' },
+      { name: 'Time Attack', front: 'afrm_33 Patreon/33_time_attack/Front View.png', rear: 'afrm_33 Patreon/33_time_attack/Rear View.png' }
+    ]
+  },
+  {
+    id: 'f458',
+    name: 'Ferrari 458 Italia',
+    engine: '4.5L F136 V8',
+    cls: 'S+', drive: 'RWD', price: 120000,
+    baseHp: 830, baseWeight: 1340, maxRpm: 9000,
+    defaultGears: [3.40, 2.25, 1.65, 1.28, 1.01, 0.82], defaultFinal: 3.65,
+    type: 'kits',
+    kits: [
+      { name: 'Stock', front: 'frie_584/Front View.png', rear: 'frie_584/Rear View.png' }
+    ]
+  },
+  {
+    id: 'f40',
+    name: 'Ferrari F40 Competizione',
+    engine: '2.9L Tipo F120A Twin-Turbo V8',
+    cls: 'X', drive: 'RWD', price: 155000,
+    baseHp: 940, baseWeight: 1120, maxRpm: 8900,
+    defaultGears: [3.50, 2.22, 1.56, 1.19, 0.93, 0.74], defaultFinal: 3.45,
+    type: 'kits',
+    kits: [
+      { name: 'Stock',      front: 'Frri_4OCTA/Stock/Front View.png',      rear: 'Frri_4OCTA/Stock/Rear View.png' },
+      { name: 'LM',         front: 'Frri_4OCTA/LM/Front View.png',         rear: 'Frri_4OCTA/LM/Rear View.png' },
+      { name: 'Hill Climb', front: 'Frri_4OCTA/Hill Climb/Front View.png', rear: 'Frri_4OCTA/Hill Climb/Rear View.png' },
+      { name: 'Dragster',   front: 'Frri_4OCTA/Dragster/Front View.png',   rear: 'Frri_4OCTA/Dragster/Rear View.png' }
+    ]
   }
 ];
 
@@ -893,33 +1042,44 @@ const UPGRADE_DEFS = [
 ];
 
 const BOSSES = [
-  { name: 'Артём · ВАЗ-2106 Turbo', hpt: 340, prize: 6000, carIdx: 0 },
-  { name: 'Макс · Golf R32 Stage 2', hpt: 460, prize: 12000, carIdx: 1 },
-  { name: 'Кай · Lancer Evo X FQ-400', hpt: 610, prize: 22000, carIdx: 2 },
-  { name: 'Рей · Supra 2JZ 1000HP', hpt: 780, prize: 38000, carIdx: 4 },
-  { name: 'Король Улиц · GT-R R34 Nismo', hpt: 960, prize: 65000, carIdx: 5 }
+  { name: 'Артём · Clio V6 Sport', hpt: 280, prize: 6500, carId: 'clio_v6', kitIdx: 1 },
+  { name: 'Влад · Lancia 037 Group B', hpt: 410, prize: 13000, carId: 'lancia_037', kitIdx: 3 },
+  { name: 'Кай · BMW M3 E46 GTR', hpt: 540, prize: 22000, carId: 'm3_e46', kitIdx: 2 },
+  { name: 'Рей · Porsche 930 RBV', hpt: 710, prize: 36000, carId: 'porsche_930', kitIdx: 3 },
+  { name: 'Даня · Alfa 33 Time Attack', hpt: 860, prize: 55000, carId: 'alfa_33', kitIdx: 3 },
+  { name: 'Король Стрита · Ferrari F40 Dragster', hpt: 1080, prize: 95000, carId: 'f40', kitIdx: 3 }
 ];
 
-const BODY_COLORS = ['#d0d6e0', '#1c1e22', '#e4f222', '#eb5757', '#02b8cc', '#6366f1', '#27a644', '#f59e0b'];
-const RIM_COLORS = ['#9ca3af', '#18191c', '#e4f222', '#eb5757', '#ffffff'];
+const HUE_PRESETS = [
+  { name: 'Сток', hue: 0 },
+  { name: '+45°', hue: 45 },
+  { name: '+95°', hue: 95 },
+  { name: '+165°', hue: 165 },
+  { name: '+220°', hue: 220 },
+  { name: '+290°', hue: 290 }
+];
 
 /* ==================== СОХРАНЕНИЕ ==================== */
-const SAVE_KEY = 'drag_tma_real_v3';
+const SAVE_KEY = 'drag_tma_sprites_v4';
 function defaultSave() {
   const cars = {};
-  CAR_MODELS.forEach((m, idx) => {
+  CAR_MODELS.forEach((m) => {
     cars[m.id] = {
-      owned: idx === 0 || idx === 5,
-      upgrades: { engine: 1, turbo: 1, ecu: 1, gearbox: 1, tires: 1, weight: 1, nitro: idx === 5 ? 1 : 0 },
+      owned: m.id === 'clio_v6' || m.id === 'gtr_r34' || m.id === 'm3_e46',
+      upgrades: { engine: 1, turbo: 1, ecu: 1, gearbox: 1, tires: 1, weight: 1, nitro: m.id === 'gtr_r34' ? 1 : 0 },
       gears: [...m.defaultGears],
       finalDrive: m.defaultFinal,
-      bodyColor: idx === 5 ? '#6366f1' : '#eb5757',
-      rimColor: '#d0d6e0',
-      stance: 0,
+      kitIdx: 0,
+      frontBumper: 0,
+      rearBumper: 0,
+      spoiler: m.id === 'gtr_r34' ? 1 : 0,
+      seatIdx: 0,
+      useWideKit: false,
+      hue: 0,
       best402: null
     };
   });
-  return { cash: 54640, trophies: 901, fuel: 75, bossLevel: 0, selectedCarId: 'r34', cars };
+  return { cash: 65000, trophies: 901, fuel: 75, bossLevel: 0, selectedCarId: 'gtr_r34', cars };
 }
 
 let save = defaultSave();
@@ -927,41 +1087,23 @@ try {
   const raw = localStorage.getItem(SAVE_KEY);
   if (raw) {
     const parsed = JSON.parse(raw);
-    save = { ...save, ...parsed, cars: { ...save.cars, ...(parsed.cars || {}) } };
+    const mergedCars = { ...save.cars };
+    if (parsed.cars) {
+      Object.keys(mergedCars).forEach(id => {
+        if (parsed.cars[id]) mergedCars[id] = { ...mergedCars[id], ...parsed.cars[id] };
+      });
+    }
+    save = { ...save, ...parsed, cars: mergedCars };
   }
 } catch (e) {}
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
-
-/* ==================== ПРОЦЕДУРНАЯ ТЕКСТУРА АСФАЛЬТА ==================== */
-const asphaltCanvas = document.createElement('canvas');
-asphaltCanvas.width = 256;
-asphaltCanvas.height = 256;
-(function buildAsphaltTexture() {
-  const actx = asphaltCanvas.getContext('2d');
-  actx.fillStyle = '#181a1e';
-  actx.fillRect(0, 0, 256, 256);
-  // Зернистость щебня и битума
-  const tones = ['#111215', '#1e2126', '#25282f', '#141619', '#2b2f37'];
-  for (let i = 0; i < 6500; i++) {
-    actx.fillStyle = tones[i % tones.length];
-    const x = (i * 73) % 256;
-    const y = (i * 137 + Math.floor(i / 256) * 19) % 256;
-    actx.fillRect(x, y, (i % 2) + 1, (i % 3 === 0) ? 2 : 1);
-  }
-  // Тонкие продольные микротрещины асфальта
-  actx.strokeStyle = 'rgba(0,0,0,0.35)';
-  actx.lineWidth = 1;
-  actx.beginPath();
-  actx.moveTo(12, 40); actx.lineTo(75, 43); actx.lineTo(130, 39);
-  actx.moveTo(140, 190); actx.lineTo(220, 194);
-  actx.stroke();
-})();
-let asphaltPattern = null;
 
 /* ==================== СОСТОЯНИЕ ИГРЫ ==================== */
 const rt = {
   mode: 'garage',
   activePanel: null,
+  viewSide: 'front', // 'front' | 'rear' в гараже и на дино
+  lightsOn: false,
   distance: 402,
   raceType: 'street',
   dynoEquip: false,
@@ -975,9 +1117,9 @@ const rt = {
   clutch: false,
   n2oLeft: 1.0,
   n2oActive: false,
-  wheelRot: 0,
   squat: 0,
   backfire: 0,
+  fxClock: 0,
 
   racePhase: 'idle',
   treeTimer: 0,
@@ -985,8 +1127,9 @@ const rt = {
   reactionTime: null,
   raceElapsed: 0,
 
-  oppCarIdx: 2,
-  oppHpt: 500,
+  oppCarId: 'm3_e46',
+  oppKitIdx: 2,
+  oppHpt: 520,
   oppSpeed: 0,
   oppDist: 0,
   oppDoneTime: null,
@@ -1049,8 +1192,8 @@ document.getElementById('btn-sound').onclick = () => {
 };
 
 /* ==================== ХАРАКТЕРИСТИКИ ==================== */
-function getModel() { return CAR_MODELS.find(c => c.id === save.selectedCarId) || CAR_MODELS[0]; }
-function getCarData() { return save.cars[getModel().id]; }
+function getModel(id = save.selectedCarId) { return CAR_MODELS.find(c => c.id === id) || CAR_MODELS[0]; }
+function getCarData(id = save.selectedCarId) { return save.cars[id] || save.cars[CAR_MODELS[0].id]; }
 function calcStats(model = getModel(), data = getCarData()) {
   const u = data.upgrades;
   const hp = Math.round(model.baseHp * (1 + (u.engine - 1) * 0.14 + (u.turbo - 1) * 0.18));
@@ -1071,6 +1214,40 @@ function showToast(text, accent = false) {
   el._t = setTimeout(() => el.classList.remove('show'), 950);
 }
 
+/* ==================== СБОРКА СЛОЁВ СПРАЙТОВ ДЛЯ МАШИНЫ ==================== */
+function getCarSpriteLayers(model, data, side, lightsOn = false) {
+  const layers = [];
+  if (model.type === 'kits') {
+    const kit = model.kits[data.kitIdx || 0] || model.kits[0];
+    layers.push(side === 'front' ? kit.front : kit.rear);
+  } else {
+    const j = model.jdm;
+    const seat = JDM_SEATS[data.seatIdx || 0] || JDM_SEATS[0];
+    if (side === 'front') {
+      // Интерьер -> Ковши -> Окно -> Кузов -> Передний бампер
+      layers.push(j.frontInt);
+      layers.push(seat.front);
+      layers.push(j.frontWin);
+      if (data.useWideKit && j.kitFront) layers.push(j.kitFront);
+      else layers.push(lightsOn && j.frontLights ? j.frontLights : j.frontBase);
+      const fb = j.frontBumpers[data.frontBumper || 0];
+      if (fb) layers.push(fb);
+    } else {
+      // Интерьер -> Ковши -> Окно -> Кузов -> Задний бампер -> Спойлер
+      layers.push(j.rearInt);
+      layers.push(seat.rear);
+      layers.push(j.rearWin);
+      if (data.useWideKit && j.kitRear) layers.push(j.kitRear);
+      else layers.push(j.rearBase);
+      const rb = j.rearBumpers[data.rearBumper || 0];
+      if (rb) layers.push(rb);
+      const sp = j.spoilers[data.spoiler || 0];
+      if (sp) layers.push(sp);
+    }
+  }
+  return layers.filter(Boolean);
+}
+
 /* ==================== UI ГАРАЖА ==================== */
 function renderGarageUI() {
   const m = getModel(), d = getCarData(), s = calcStats(m, d);
@@ -1084,6 +1261,13 @@ function renderGarageUI() {
   document.getElementById('car-hp-badge').innerHTML = `${s.hp} <span>ЛС</span>`;
   document.getElementById('car-best-et').innerHTML = `1/4 MI: <span>${d.best402 ? d.best402.toFixed(3) + ' с' : '—'}</span>`;
 
+  // Кнопка фар (для NSX и RX-7, где есть спрайты с включённым светом)
+  const hasLights = m.type === 'jdm' && !!m.jdm.frontLights;
+  document.getElementById('btn-lights').classList.toggle('hidden', !hasLights || rt.viewSide !== 'front');
+  document.getElementById('btn-lights').textContent = `ФАРЫ: ${rt.lightsOn ? 'ВКЛ' : 'ВЫКЛ'}`;
+  document.getElementById('btn-flip-view').textContent = `РАКУРС: ${rt.viewSide === 'front' ? 'СПЕРЕДИ' : 'СЗАДИ'}`;
+
+  // Автосалон
   const buyBar = document.getElementById('buy-car-bar');
   if (!d.owned) {
     buyBar.classList.remove('hidden');
@@ -1092,11 +1276,13 @@ function renderGarageUI() {
     buyBar.classList.add('hidden');
   }
 
+  // Босс
   const boss = BOSSES[Math.min(save.bossLevel, BOSSES.length - 1)];
   document.getElementById('boss-idx').textContent = `${Math.min(save.bossLevel + 1, BOSSES.length)}/${BOSSES.length}`;
   document.getElementById('boss-reward').textContent = `+$${boss.prize.toLocaleString('en-US')}`;
   document.getElementById('boss-desc').textContent = `${boss.name} (${boss.hpt} ЛС/Т)`;
 
+  // Улучшения
   const upgWrap = document.getElementById('upgrade-list');
   upgWrap.innerHTML = '';
   let totalLvl = 0;
@@ -1104,18 +1290,17 @@ function renderGarageUI() {
     const lvl = d.upgrades[u.key] || 0;
     totalLvl += lvl;
     const cost = Math.round(u.baseCost * Math.pow(1.45, lvl));
-    const maxLvl = 5;
     const card = document.createElement('div');
     card.className = 'card-sub';
     card.innerHTML = `
-      <div class="card-sub-head"><span>${u.name}</span><span class="mono-muted">УР. ${lvl}/${maxLvl}</span></div>
+      <div class="card-sub-head"><span>${u.name}</span><span class="mono-muted">УР. ${lvl}/5</span></div>
       <div class="mono-muted">${u.desc}</div>
-      <button class="btn" style="padding:6px;margin-top:2px;" ${!d.owned || lvl >= maxLvl ? 'disabled' : ''}>
-        ${lvl >= maxLvl ? 'МАКС' : `+$${cost.toLocaleString('en-US')}`}
+      <button class="btn" style="padding:6px;margin-top:2px;" ${!d.owned || lvl >= 5 ? 'disabled' : ''}>
+        ${lvl >= 5 ? 'МАКС' : `+$${cost.toLocaleString('en-US')}`}
       </button>
     `;
     card.querySelector('button').onclick = () => {
-      if (!d.owned || lvl >= maxLvl || save.cash < cost) return;
+      if (!d.owned || lvl >= 5 || save.cash < cost) return;
       save.cash -= cost;
       d.upgrades[u.key] = lvl + 1;
       persist(); renderGarageUI();
@@ -1125,6 +1310,7 @@ function renderGarageUI() {
   });
   document.getElementById('upg-summary').textContent = `УР. ДЕТАЛЕЙ: ${totalLvl}/35`;
 
+  // Слайдеры КПП
   const kppWrap = document.getElementById('kpp-sliders');
   kppWrap.innerHTML = '';
   const mkSlider = (label, val, min, max, step, onChange) => {
@@ -1144,28 +1330,43 @@ function renderGarageUI() {
   d.gears.forEach((g, idx) => mkSlider(`${idx + 1}-Я ПЕР.`, g, 0.65, 4.40, 0.04, v => d.gears[idx] = v));
   drawGearChart();
 
-  const bSw = document.getElementById('body-swatches');
-  bSw.innerHTML = '';
-  BODY_COLORS.forEach(col => {
-    const el = document.createElement('div');
-    el.className = 'swatch' + (d.bodyColor === col ? ' selected' : '');
-    el.style.background = col;
-    el.onclick = () => { d.bodyColor = col; persist(); renderGarageUI(); };
-    bSw.appendChild(el);
-  });
+  // Вкладка СТАЙЛ: реальные обвесы / бамперы / спойлеры / ковши
+  const styleWrap = document.getElementById('style-controls');
+  styleWrap.innerHTML = '';
 
-  const rSw = document.getElementById('rim-swatches');
-  rSw.innerHTML = '';
-  RIM_COLORS.forEach(col => {
-    const el = document.createElement('div');
-    el.className = 'swatch' + (d.rimColor === col ? ' selected' : '');
-    el.style.background = col;
-    el.onclick = () => { d.rimColor = col; persist(); renderGarageUI(); };
-    rSw.appendChild(el);
-  });
+  const addChipGroup = (title, items, activeIdx, onPick) => {
+    const lbl = document.createElement('div');
+    lbl.className = 'mono-muted';
+    lbl.textContent = title;
+    const row = document.createElement('div');
+    row.className = 'chip-row';
+    items.forEach((name, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'chip' + (idx === activeIdx ? ' selected' : '');
+      btn.textContent = name;
+      btn.onclick = () => { onPick(idx); persist(); renderGarageUI(); };
+      row.appendChild(btn);
+    });
+    styleWrap.appendChild(lbl);
+    styleWrap.appendChild(row);
+  };
 
-  document.getElementById('stance-slider').value = d.stance;
-  document.getElementById('stance-val').textContent = `${d.stance} мм`;
+  if (m.type === 'kits') {
+    addChipGroup('Комплектация / Обвес (из архива)', m.kits.map(k => k.name), d.kitIdx || 0, idx => d.kitIdx = idx);
+  } else {
+    const j = m.jdm;
+    if (j.kitFront) {
+      addChipGroup('Широкий обвес кузова', ['Сток', 'Widebody Kit'], d.useWideKit ? 1 : 0, idx => d.useWideKit = idx === 1);
+    }
+    addChipGroup('Передний бампер (переключи на СПЕРЕДИ)', j.frontBumpers.map((_, i) => i === 0 ? 'Сток' : `Бампер #${i}`), d.frontBumper || 0, idx => { d.frontBumper = idx; rt.viewSide = 'front'; });
+    addChipGroup('Задний бампер (переключи на СЗАДИ)', j.rearBumpers.map((_, i) => i === 0 ? 'Сток' : `Бампер #${i}`), d.rearBumper || 0, idx => { d.rearBumper = idx; rt.viewSide = 'rear'; });
+    if (j.spoilers.length > 1) {
+      addChipGroup('Спойлер (вид СЗАДИ)', j.spoilers.map((_, i) => i === 0 ? 'Без' : `Спойлер #${i}`), d.spoiler || 0, idx => { d.spoiler = idx; rt.viewSide = 'rear'; });
+    }
+    addChipGroup('Ковши салона', JDM_SEATS.map(s => s.name), d.seatIdx || 0, idx => d.seatIdx = idx);
+  }
+
+  addChipGroup('Оттенок кузова', HUE_PRESETS.map(p => p.name), HUE_PRESETS.findIndex(p => p.hue === (d.hue || 0)), idx => d.hue = HUE_PRESETS[idx].hue);
 }
 
 function drawGearChart() {
@@ -1211,6 +1412,15 @@ document.getElementById('tab-kpp').onclick = () => togglePanel('kpp');
 document.getElementById('tab-paint').onclick = () => togglePanel('paint');
 document.getElementById('tab-dyno').onclick = () => enterMode('dyno');
 
+document.getElementById('btn-flip-view').onclick = () => {
+  rt.viewSide = rt.viewSide === 'front' ? 'rear' : 'front';
+  renderGarageUI();
+};
+document.getElementById('btn-lights').onclick = () => {
+  rt.lightsOn = !rt.lightsOn;
+  renderGarageUI();
+};
+
 document.getElementById('btn-prev-car').onclick = () => {
   const idx = CAR_MODELS.findIndex(c => c.id === save.selectedCarId);
   save.selectedCarId = CAR_MODELS[(idx - 1 + CAR_MODELS.length) % CAR_MODELS.length].id;
@@ -1232,11 +1442,6 @@ document.getElementById('btn-reset-kpp').onclick = () => {
   d.gears = [...m.defaultGears]; d.finalDrive = m.defaultFinal;
   persist(); renderGarageUI();
 };
-document.getElementById('stance-slider').oninput = (e) => {
-  getCarData().stance = parseInt(e.target.value, 10);
-  document.getElementById('stance-val').textContent = `${getCarData().stance} мм`;
-  persist();
-};
 document.getElementById('dist-402').onclick = () => {
   rt.distance = 402;
   document.getElementById('dist-402').classList.add('active-tab');
@@ -1251,7 +1456,7 @@ document.getElementById('dist-804').onclick = () => {
 };
 document.getElementById('btn-copy-ghost').onclick = () => {
   const m = getModel(), d = getCarData(), s = calcStats(m, d);
-  const code = `DRAG-${btoa(JSON.stringify({ c: CAR_MODELS.indexOf(m), h: s.hpt, t: d.best402 || 11.2 }))}`;
+  const code = `DRAG-${btoa(JSON.stringify({ id: m.id, h: s.hpt, t: d.best402 || 11.2 }))}`;
   navigator.clipboard?.writeText(code);
   document.getElementById('ghost-input').value = code;
   showToast('КОД ЗАЕЗДА СКОПИРОВАН', true);
@@ -1276,6 +1481,7 @@ function enterMode(mode, raceType = 'street', ghostData = null) {
   document.getElementById('garage-header').classList.toggle('hidden', !isGarage);
   document.getElementById('btn-prev-car').classList.toggle('hidden', !isGarage);
   document.getElementById('btn-next-car').classList.toggle('hidden', !isGarage);
+  document.getElementById('view-toggle').classList.toggle('hidden', mode === 'race');
   document.getElementById('cockpit').classList.toggle('active', !isGarage);
   document.getElementById('btn-exit').classList.toggle('hidden', isGarage);
   document.getElementById('dyno-bar').classList.toggle('active', mode === 'dyno');
@@ -1284,17 +1490,22 @@ function enterMode(mode, raceType = 'street', ghostData = null) {
 
   document.getElementById('btn-n2o').className = 'n2o-btn' + (rt.n2oLeft > 0 ? ' ready' : '');
 
+  if (mode === 'dyno') rt.viewSide = 'rear';
+
   if (mode === 'race') {
     if (save.fuel >= 5) save.fuel -= 5;
     persist();
     const myStats = calcStats();
     if (raceType === 'boss') {
       const boss = BOSSES[Math.min(save.bossLevel, BOSSES.length - 1)];
-      rt.oppCarIdx = boss.carIdx; rt.oppHpt = boss.hpt;
+      rt.oppCarId = boss.carId; rt.oppKitIdx = boss.kitIdx; rt.oppHpt = boss.hpt;
     } else if (raceType === 'ghost' && ghostData) {
-      rt.oppCarIdx = ghostData.c || 2; rt.oppHpt = ghostData.h || myStats.hpt;
+      rt.oppCarId = ghostData.id || 'm3_e46'; rt.oppKitIdx = 0; rt.oppHpt = ghostData.h || myStats.hpt;
     } else {
-      rt.oppCarIdx = (CAR_MODELS.indexOf(getModel()) + 2) % CAR_MODELS.length;
+      const pool = CAR_MODELS.filter(c => c.id !== save.selectedCarId);
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      rt.oppCarId = pick.id;
+      rt.oppKitIdx = pick.type === 'kits' ? Math.floor(Math.random() * pick.kits.length) : 0;
       rt.oppHpt = Math.round(myStats.hpt * (0.94 + Math.random() * 0.11));
     }
     rt.oppSpeed = 0; rt.oppDist = 0; rt.oppDoneTime = null;
@@ -1355,7 +1566,7 @@ document.getElementById('paddle-up').addEventListener('pointerdown', e => {
     const pct = rt.rpm / s.maxRpm;
     rt.gear++;
     rt.rpm = Math.max(2300, rt.rpm * 0.64);
-    rt.backfire = 0.14;
+    rt.backfire = 0.22;
     if (rt.mode === 'race' && rt.racePhase === 'go') {
       if (pct >= 0.81 && pct <= 0.93) {
         rt.speed += 3.6 + d.upgrades.gearbox * 0.35;
@@ -1379,360 +1590,96 @@ document.getElementById('btn-n2o').addEventListener('pointerdown', e => {
   }
 });
 
-/* ==================== ДЕТАЛЬНЫЙ РЕНДЕР РЕАЛЬНЫХ МОДЕЛЕЙ ==================== */
-function renderDetailedCar(ctx, x, y, scale, model, bodyColor, rimColor, wheelAngle, squat, stance, opts = {}) {
-  const L = 290 * scale; // Полная длина авто
-  const H = 92 * scale;  // Высота кузова
-  const dropY = stance * 1.1 * scale;
+/* ==================== РЕНДЕР СПРАЙТОВОЙ МАШИНЫ + ЭФФЕКТЫ ==================== */
+function drawSpriteCar(ctx, cx, bottomY, targetW, model, data, side, opts = {}) {
+  const layers = getCarSpriteLayers(model, data, side, opts.lightsOn);
+  const imgs = layers.map(getSprite);
+  const loaded = imgs.filter(img => img && img._ok && img.naturalWidth > 0);
 
   ctx.save();
-  ctx.translate(x, y + dropY);
+  const vibY = opts.vib ? (Math.sin(rt.fxClock * 55) * opts.vib) : 0;
+  const squatY = (opts.squat || 0) * 4;
+  ctx.translate(cx, bottomY + vibY + squatY);
 
-  // Реалистичная мягкая тень под днищем и арками
-  const shGrad = ctx.createRadialGradient(0, -2 * scale, L * 0.1, 0, -2 * scale, L * 0.52);
-  shGrad.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
-  shGrad.addColorStop(0.75, 'rgba(0, 0, 0, 0.5)');
-  shGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  // Мягкая тень под машиной
+  const shGrad = ctx.createRadialGradient(0, -4, targetW * 0.1, 0, -4, targetW * 0.56);
+  shGrad.addColorStop(0, 'rgba(0,0,0,0.85)');
+  shGrad.addColorStop(0.75, 'rgba(0,0,0,0.45)');
+  shGrad.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = shGrad;
   ctx.beginPath();
-  ctx.ellipse(0, -2 * scale, L * 0.50, 9 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -4, targetW * 0.52, targetW * 0.12, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Дым из-под ведущих колёс при старте / бернауте
-  if (opts.smoke) {
-    const driveX = model.drive === 'RWD' ? model.rearX * L : model.frontX * L;
-    for (let i = 0; i < 6; i++) {
-      const rSmoke = (10 + i * 5.5) * scale;
-      ctx.fillStyle = `rgba(215, 220, 228, ${0.18 - i * 0.025})`;
-      ctx.beginPath();
-      ctx.arc(driveX - (6 + i * 16) * scale, -11 * scale - (i % 3) * 5 * scale, rSmoke, 0, Math.PI * 2);
-      ctx.fill();
+  if (loaded.length > 0) {
+    const baseImg = loaded[0];
+    const aspect = baseImg.naturalHeight / baseImg.naturalWidth;
+    const drawW = targetW;
+    const drawH = targetW * aspect;
+
+    // Спрайтовый дым из-под колёс (из твоего пака psce_9313/Effects/Smoke (New))
+    if (opts.smoke) {
+      const smokeIdx = Math.floor(rt.fxClock * 14) % FX_SMOKE.length;
+      const smImg = getSprite(FX_SMOKE[smokeIdx]);
+      if (smImg && smImg._ok) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = 0.72;
+        const smW = drawW * 0.42;
+        const smH = smW * (smImg.naturalHeight / smImg.naturalWidth);
+        ctx.drawImage(smImg, -drawW * 0.48, -smH * 0.72, smW, smH);
+        ctx.drawImage(smImg, drawW * 0.06, -smH * 0.72, smW, smH);
+        ctx.restore();
+      }
     }
-  }
 
-  // Блок кузова с просадкой задней подвески
-  ctx.save();
-  ctx.rotate(-squat * 0.025);
+    // Сами PNG-слои машины (пиксель-арт без мыла)
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (data.hue) ctx.filter = `hue-rotate(${data.hue}deg)`;
+    loaded.forEach(img => {
+      ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+    });
+    ctx.restore();
 
-  // --- 1. СПОЙЛЕРЫ И ОБВЕС ---
-  if (model.id === 'r34' || model.id === 'evo10' || model.id === 'm3e46') {
-    // Стойки антикрыла + карбоновая плоскость + торцевая пластина
-    const sx = -0.455 * L, sy = -0.53 * H;
-    ctx.fillStyle = '#111214';
-    ctx.fillRect(sx + 8 * scale, sy - 16 * scale, 3.5 * scale, 16 * scale);
-    ctx.fillStyle = '#1c1e22';
+    // Спрайтовое пламя из выхлопа (из твоего пака psce_9313/Effects/Flames)
+    if (opts.flame > 0 && side === 'rear') {
+      const flIdx = Math.floor(rt.fxClock * 20) % FX_FLAMES.length;
+      const flImg = getSprite(FX_FLAMES[flIdx]);
+      if (flImg && flImg._ok) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        if (opts.n2o) ctx.filter = 'hue-rotate(175deg) brightness(1.3)';
+        const flW = drawW * 0.24;
+        const flH = flW * (flImg.naturalHeight / flImg.naturalWidth);
+        ctx.drawImage(flImg, -drawW * 0.34, -flH * 0.85, flW, flH);
+        ctx.drawImage(flImg, drawW * 0.10, -flH * 0.85, flW, flH);
+        ctx.restore();
+      }
+    }
+  } else {
+    // Аккуратный технический бокс, если папка assets/ ещё не загружена в GitHub
+    const drawH = targetW * 0.62;
+    ctx.fillStyle = '#0f1011';
     ctx.strokeStyle = '#383b3f';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(sx - 5 * scale, sy - 19 * scale);
-    ctx.lineTo(sx + 20 * scale, sy - 15 * scale);
-    ctx.lineTo(sx + 18 * scale, sy - 11 * scale);
-    ctx.lineTo(sx - 6 * scale, sy - 14 * scale);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    // Торцевая шайба (endplate)
-    ctx.fillStyle = bodyColor;
-    ctx.fillRect(sx - 4 * scale, sy - 20 * scale, 16 * scale, 9 * scale);
-  } else if (model.id === 'supra') {
-    // Знаменитый дуговой спойлер Supra A80
-    ctx.strokeStyle = bodyColor;
-    ctx.lineWidth = 4.2 * scale;
-    ctx.beginPath();
-    ctx.moveTo(-0.46 * L, -0.49 * H);
-    ctx.bezierCurveTo(-0.47 * L, -0.74 * H, -0.35 * L, -0.74 * H, -0.33 * L, -0.51 * H);
-    ctx.stroke();
-  } else if (model.id === 'golf4') {
-    // Спойлер пятой двери Golf R32
-    ctx.fillStyle = bodyColor;
-    ctx.fillRect(-0.43 * L, -0.86 * H, 15 * scale, 4.5 * scale);
-  } else if (model.id === 'vaz2106') {
-    // Аккуратный утиный хвост (ducktail) на багажнике ВАЗ-2106
-    ctx.fillStyle = '#181a1d';
-    ctx.beginPath();
-    ctx.moveTo(-0.48 * L, -0.48 * H);
-    ctx.lineTo(-0.49 * L, -0.53 * H);
-    ctx.lineTo(-0.43 * L, -0.49 * H);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // --- 2. СИЛУЭТ КУЗОВА ДЛЯ КАЖДОЙ РЕАЛЬНОЙ МОДЕЛИ ---
-  ctx.beginPath();
-  if (model.id === 'vaz2106') {
-    // ВАЗ-2106: классический трёхобъёмный седан с ровным багажником и длинным капотом
-    ctx.moveTo(-0.475 * L, -0.22 * H);
-    ctx.lineTo(-0.480 * L, -0.48 * H); // задний торец
-    ctx.lineTo(-0.265 * L, -0.50 * H); // крышка багажника
-    ctx.bezierCurveTo(-0.22 * L, -0.66 * H, -0.18 * L, -0.82 * H, -0.14 * L, -0.83 * H); // задняя стойка
-    ctx.lineTo(0.14 * L, -0.83 * H);   // крыша
-    ctx.bezierCurveTo(0.18 * L, -0.82 * H, 0.23 * L, -0.64 * H, 0.265 * L, -0.50 * H); // лобовое
-    ctx.lineTo(0.475 * L, -0.48 * H);  // капот
-    ctx.lineTo(0.485 * L, -0.34 * H);  // решётка радиатора
-    ctx.lineTo(0.475 * L, -0.21 * H);  // передний фартук
-  } else if (model.id === 'golf4') {
-    // VW Golf Mk4 R32: крутой задний свес хэтчбека + широкая стойка C
-    ctx.moveTo(-0.455 * L, -0.22 * H);
-    ctx.bezierCurveTo(-0.465 * L, -0.46 * H, -0.42 * L, -0.74 * H, -0.35 * L, -0.85 * H);
-    ctx.lineTo(0.08 * L, -0.85 * H);
-    ctx.bezierCurveTo(0.16 * L, -0.84 * H, 0.24 * L, -0.64 * H, 0.29 * L, -0.52 * H);
-    ctx.bezierCurveTo(0.39 * L, -0.50 * H, 0.46 * L, -0.46 * H, 0.48 * L, -0.36 * H);
-    ctx.lineTo(0.475 * L, -0.20 * H);
-  } else if (model.id === 'evo10') {
-    // Mitsubishi Lancer Evo X: агрессивный обратный наклон решётки (Jet Fighter grille)
-    ctx.moveTo(-0.47 * L, -0.22 * H);
-    ctx.lineTo(-0.455 * L, -0.53 * H);
-    ctx.lineTo(-0.27 * L, -0.55 * H);
-    ctx.bezierCurveTo(-0.20 * L, -0.72 * H, -0.14 * L, -0.84 * H, -0.08 * L, -0.85 * H);
-    ctx.lineTo(0.14 * L, -0.85 * H);
-    ctx.bezierCurveTo(0.21 * L, -0.82 * H, 0.27 * L, -0.63 * H, 0.31 * L, -0.51 * H);
-    ctx.lineTo(0.475 * L, -0.44 * H);
-    ctx.lineTo(0.495 * L, -0.34 * H); // острый нос Evo X
-    ctx.lineTo(0.475 * L, -0.20 * H);
-  } else if (model.id === 'm3e46') {
-    // BMW M3 E46 GTR: длинный капот с горбом V8 и мускулистая корма купе
-    ctx.moveTo(-0.475 * L, -0.22 * H);
-    ctx.lineTo(-0.455 * L, -0.51 * H);
-    ctx.lineTo(-0.27 * L, -0.54 * H);
-    ctx.bezierCurveTo(-0.19 * L, -0.71 * H, -0.13 * L, -0.83 * H, -0.07 * L, -0.84 * H);
-    ctx.lineTo(0.13 * L, -0.84 * H);
-    ctx.bezierCurveTo(0.19 * L, -0.82 * H, 0.25 * L, -0.63 * H, 0.29 * L, -0.52 * H);
-    ctx.quadraticCurveTo(0.38 * L, -0.52 * H, 0.48 * L, -0.42 * H);
-    ctx.lineTo(0.49 * L, -0.20 * H);
-  } else if (model.id === 'supra') {
-    // Toyota Supra MK4: плавные биодизайнерские обводы и длинный низкий капот
-    ctx.moveTo(-0.48 * L, -0.22 * H);
-    ctx.bezierCurveTo(-0.485 * L, -0.44 * H, -0.44 * L, -0.50 * H, -0.28 * L, -0.52 * H);
-    ctx.bezierCurveTo(-0.19 * L, -0.70 * H, -0.12 * L, -0.81 * H, -0.05 * L, -0.82 * H);
-    ctx.lineTo(0.14 * L, -0.82 * H);
-    ctx.bezierCurveTo(0.21 * L, -0.80 * H, 0.27 * L, -0.62 * H, 0.31 * L, -0.50 * H);
-    ctx.bezierCurveTo(0.41 * L, -0.48 * H, 0.48 * L, -0.44 * H, 0.495 * L, -0.33 * H);
-    ctx.lineTo(0.485 * L, -0.20 * H);
-  } else {
-    // Nissan Skyline GT-R R34: чёткие рубленые грани JDM-легенды
-    ctx.moveTo(-0.475 * L, -0.22 * H);
-    ctx.lineTo(-0.460 * L, -0.52 * H);
-    ctx.lineTo(-0.255 * L, -0.54 * H);
-    ctx.bezierCurveTo(-0.18 * L, -0.71 * H, -0.12 * L, -0.83 * H, -0.06 * L, -0.84 * H);
-    ctx.lineTo(0.16 * L, -0.84 * H);
-    ctx.bezierCurveTo(0.22 * L, -0.82 * H, 0.28 * L, -0.62 * H, 0.32 * L, -0.50 * H);
-    ctx.lineTo(0.485 * L, -0.43 * H);
-    ctx.lineTo(0.495 * L, -0.20 * H);
-  }
-  ctx.closePath();
-
-  // Металлик-градиент кузова
-  const bodyGrad = ctx.createLinearGradient(0, -0.86 * H, 0, -0.20 * H);
-  bodyGrad.addColorStop(0, bodyColor);
-  bodyGrad.addColorStop(0.55, bodyColor);
-  bodyGrad.addColorStop(1, '#0c0d0f');
-  ctx.fillStyle = bodyGrad;
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-
-  // --- 3. ОСТЕКЛЕНИЕ САЛОНА ---
-  ctx.save();
-  ctx.fillStyle = '#090a0c';
-  ctx.strokeStyle = '#2d3139';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  if (model.id === 'vaz2106') {
-    ctx.moveTo(-0.225 * L, -0.51 * H);
-    ctx.lineTo(-0.13 * L, -0.78 * H);
-    ctx.lineTo(0.13 * L, -0.78 * H);
-    ctx.lineTo(0.235 * L, -0.51 * H);
-  } else if (model.id === 'golf4') {
-    ctx.moveTo(-0.345 * L, -0.55 * H);
-    ctx.lineTo(-0.305 * L, -0.79 * H);
-    ctx.lineTo(0.07 * L, -0.79 * H);
-    ctx.lineTo(0.245 * L, -0.53 * H);
-  } else {
-    ctx.moveTo(-0.22 * L, -0.53 * H);
-    ctx.lineTo(-0.06 * L, -0.79 * H);
-    ctx.lineTo(0.14 * L, -0.79 * H);
-    ctx.lineTo(0.275 * L, -0.52 * H);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Блик на стёклах и каркас безопасности внутри
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-  ctx.lineWidth = 2 * scale;
-  ctx.beginPath();
-  ctx.moveTo(-0.08 * L, -0.76 * H);
-  ctx.lineTo(-0.15 * L, -0.54 * H);
-  ctx.stroke();
-
-  // Средняя стойка кузова
-  ctx.strokeStyle = bodyColor;
-  ctx.lineWidth = (model.id === 'golf4' ? 4.5 : 3) * scale;
-  ctx.beginPath();
-  ctx.moveTo(0.01 * L, -0.52 * H);
-  ctx.lineTo(0.00 * L, -0.80 * H);
-  ctx.stroke();
-  ctx.restore();
-
-  // --- 4. ДЕТАЛИ КУЗОВА (линия двери, ручка, зеркало, молдинг, интеркулер, оптика) ---
-  // Поясная световая грань
-  ctx.strokeStyle = 'rgba(255,255,255,0.26)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(-0.44 * L, -0.46 * H);
-  ctx.lineTo(0.45 * L, -0.41 * H);
-  ctx.stroke();
-
-  // Зазор двери + дверная ручка
-  ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(-0.13 * L, -0.52 * H);
-  ctx.lineTo(-0.13 * L, -0.23 * H);
-  ctx.moveTo(0.17 * L, -0.51 * H);
-  ctx.lineTo(0.17 * L, -0.23 * H);
-  ctx.stroke();
-
-  ctx.fillStyle = '#181a1f';
-  ctx.fillRect(-0.10 * L, -0.45 * H, 10 * scale, 3 * scale);
-
-  // Боковое зеркало заднего вида
-  ctx.fillStyle = bodyColor;
-  ctx.strokeStyle = '#08090a';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(0.155 * L, -0.56 * H, 11 * scale, 7 * scale, 2 * scale);
-  ctx.fill(); ctx.stroke();
-
-  // Карбоновый сплиттер и порог
-  ctx.fillStyle = '#111215';
-  ctx.fillRect(-0.47 * L, -0.21 * H, 0.96 * L, 4 * scale);
-
-  // Бамперы ВАЗ-2106 или фронтальный интеркулер на спорткарах
-  if (model.id === 'vaz2106') {
-    ctx.fillStyle = '#d0d6e0';
-    ctx.fillRect(-0.495 * L, -0.28 * H, 14 * scale, 5 * scale);
-    ctx.fillRect(0.455 * L, -0.28 * H, 14 * scale, 5 * scale);
-    // Молдинг вдоль борта
-    ctx.strokeStyle = '#d0d6e0';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(-0.46 * L, -0.39 * H);
-    ctx.lineTo(0.46 * L, -0.39 * H);
-    ctx.stroke();
-  } else {
-    // Фронтальный интеркулер с сотами
-    const icX = 0.415 * L, icY = -0.33 * H, icW = 0.068 * L, icH = 0.10 * H;
-    ctx.fillStyle = '#252930';
-    ctx.fillRect(icX, icY, icW, icH);
-    ctx.strokeStyle = '#62666d';
-    ctx.lineWidth = 0.8;
-    ctx.strokeRect(icX, icY, icW, icH);
-  }
-
-  // Передняя фара + луч света
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0.445 * L, -0.42 * H, 0.04 * L, 0.055 * H);
-  if (opts.headlights) {
-    const beam = ctx.createLinearGradient(0.48 * L, 0, 0.88 * L, 0);
-    beam.addColorStop(0, 'rgba(255,255,255,0.20)');
-    beam.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = beam;
-    ctx.beginPath();
-    ctx.moveTo(0.48 * L, -0.42 * H);
-    ctx.lineTo(0.88 * L, -0.52 * H);
-    ctx.lineTo(0.88 * L, -0.20 * H);
-    ctx.lineTo(0.48 * L, -0.36 * H);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // Задний фонарь
-  ctx.fillStyle = '#eb5757';
-  ctx.fillRect(-0.48 * L, -0.47 * H, 0.032 * L, 0.065 * H);
-
-  // Выхлопная труба и огонь при переключении / N2O
-  ctx.fillStyle = '#62666d';
-  ctx.fillRect(-0.495 * L, -0.23 * H, 8 * scale, 4 * scale);
-  if (opts.flame > 0) {
-    const fLen = (26 + Math.random() * 28) * scale;
-    ctx.fillStyle = opts.n2o ? '#02b8cc' : '#f59e0b';
-    ctx.beginPath();
-    ctx.moveTo(-0.495 * L, -0.24 * H);
-    ctx.lineTo(-0.495 * L - fLen, -0.21 * H);
-    ctx.lineTo(-0.495 * L, -0.18 * H);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  ctx.restore(); // конец блока кузова
-
-  // --- 5. КОЛЁСНЫЕ АРКИ, ТОРМОЗА И СПИЦОВАННЫЕ ДИСКИ ---
-  const r = model.wheelR * scale;
-  const wy = -r - 1 * scale - dropY;
-  [model.rearX * L, model.frontX * L].forEach(wx => {
-    // Чёрная колёсная ниша
-    ctx.fillStyle = '#08090a';
-    ctx.beginPath();
-    ctx.arc(wx, wy, r + 3.2 * scale, Math.PI, 0);
-    ctx.fill();
-
-    // Покрышка с профилем
-    ctx.fillStyle = '#121316';
-    ctx.strokeStyle = '#262930';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(wx, wy, r, 0, Math.PI * 2);
+    ctx.roundRect(-targetW * 0.44, -drawH, targetW * 0.88, drawH - 6, 8);
     ctx.fill(); ctx.stroke();
 
-    // Вентилируемый тормозной диск
-    ctx.fillStyle = '#2d3139';
-    ctx.beginPath();
-    ctx.arc(wx, wy, r * 0.56, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Тормозной суппорт (Brembo red / acid-lime)
-    ctx.fillStyle = '#eb5757';
-    ctx.beginPath();
-    ctx.roundRect(wx - r * 0.46, wy - r * 0.25, r * 0.25, r * 0.36, 2 * scale);
-    ctx.fill();
-
-    // Вращающийся кованый диск
-    ctx.save();
-    ctx.translate(wx, wy);
-    ctx.rotate(wheelAngle);
-
-    // Обод диска
-    ctx.strokeStyle = rimColor;
-    ctx.lineWidth = 2.1 * scale;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // 6 сдвоенных спиц
-    ctx.lineWidth = 1.6 * scale;
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI * 2) / 6;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a - 0.14) * r * 0.22, Math.sin(a - 0.14) * r * 0.22);
-      ctx.lineTo(Math.cos(a - 0.08) * r * 0.70, Math.sin(a - 0.08) * r * 0.70);
-      ctx.moveTo(Math.cos(a + 0.14) * r * 0.22, Math.sin(a + 0.14) * r * 0.22);
-      ctx.lineTo(Math.cos(a + 0.08) * r * 0.70, Math.sin(a + 0.08) * r * 0.70);
-      ctx.stroke();
-    }
-
-    // Центральная ступица с болтами
-    ctx.fillStyle = '#181a1f';
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.23, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  });
+    ctx.fillStyle = '#8a8f98';
+    ctx.font = '11px JetBrains Mono';
+    ctx.textAlign = 'center';
+    ctx.fillText(model.name, 0, -drawH * 0.56);
+    ctx.fillStyle = '#62666d';
+    ctx.font = '9px JetBrains Mono';
+    ctx.fillText(`Жду PNG: assets/${layers[0]}`, 0, -drawH * 0.34);
+  }
 
   ctx.restore();
 }
 
-/* ==================== ПРИБОРНАЯ ПАНЕЛЬ (ТАХОМЕТР + СПИДОМЕТР) ==================== */
+/* ==================== ПРИБОРНАЯ ПАНЕЛЬ ==================== */
 const gCanvas = document.getElementById('gauges');
 const gCtx = gCanvas.getContext('2d');
 
@@ -1753,16 +1700,11 @@ function drawCluster(rpm, maxRpm, speedKmh, gear) {
 
   const pct = rpm / maxRpm;
   gCtx.fillStyle = pct > 0.93 ? '#eb5757' : pct >= 0.81 ? '#27a644' : '#23252a';
-  gCtx.beginPath();
-  gCtx.arc(w * 0.5, 13, 4.5, 0, Math.PI * 2);
-  gCtx.fill();
+  gCtx.beginPath(); gCtx.arc(w * 0.5, 13, 4.5, 0, Math.PI * 2); gCtx.fill();
 
-  gCtx.fillStyle = '#e4f222';
-  gCtx.font = '500 22px JetBrains Mono';
-  gCtx.textAlign = 'center';
+  gCtx.fillStyle = '#e4f222'; gCtx.font = '500 22px JetBrains Mono'; gCtx.textAlign = 'center';
   gCtx.fillText(gear === 0 ? 'N' : gear.toString(), w * 0.5, cy + 7);
-  gCtx.fillStyle = '#62666d';
-  gCtx.font = '9px JetBrains Mono';
+  gCtx.fillStyle = '#62666d'; gCtx.font = '9px JetBrains Mono';
   gCtx.fillText('GEAR', w * 0.5, cy + 20);
 }
 
@@ -1778,23 +1720,11 @@ function drawDial(ctx, cx, cy, r, ratio, bigText, label, isTach) {
     ctx.beginPath(); ctx.arc(cx, cy, r, startA + span * 0.93, endA); ctx.stroke();
   }
 
-  // Насечки шкалы
-  ctx.strokeStyle = '#62666d'; ctx.lineWidth = 1;
-  for (let i = 0; i <= 8; i++) {
-    const a = startA + (i / 8) * span;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * (r - 6), cy + Math.sin(a) * (r - 6));
-    ctx.lineTo(cx + Math.cos(a) * (r - 2), cy + Math.sin(a) * (r - 2));
-    ctx.stroke();
-  }
-
   const ang = startA + Math.min(1.02, Math.max(0, ratio)) * span;
   ctx.strokeStyle = isTach && ratio >= 0.81 ? '#e4f222' : '#ffffff';
   ctx.lineWidth = 1.7;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy);
-  ctx.lineTo(cx + Math.cos(ang) * (r - 4), cy + Math.sin(ang) * (r - 4));
-  ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(ang) * (r - 4), cy + Math.sin(ang) * (r - 4)); ctx.stroke();
 
   ctx.fillStyle = '#ffffff'; ctx.font = '500 13px JetBrains Mono'; ctx.textAlign = 'center';
   ctx.fillText(bigText, cx, cy + r * 0.45);
@@ -1802,188 +1732,168 @@ function drawDial(ctx, cx, cy, r, ratio, bigText, label, isTach) {
   ctx.fillText(label, cx, cy + r * 0.78);
 }
 
-/* ==================== ОТРИСОВКА ГАРАЖА И НАСТОЯЩЕЙ ТРАССЫ ==================== */
-function drawGarageEnvironment(ctx, w, h, floorY, isDyno) {
-  // Стена бокса
-  const wallGrad = ctx.createLinearGradient(0, 0, 0, floorY);
-  wallGrad.addColorStop(0, '#08090a');
-  wallGrad.addColorStop(1, '#111317');
-  ctx.fillStyle = wallGrad;
-  ctx.fillRect(0, 0, w, floorY);
+/* ==================== ГАРАЖ И ПЕРСПЕКТИВНАЯ ДРАГ-ТРАССА (ВИД СЗАДИ) ==================== */
+function drawGarageBg(ctx, w, h, floorY, isDyno) {
+  const wall = ctx.createLinearGradient(0, 0, 0, floorY);
+  wall.addColorStop(0, '#08090a'); wall.addColorStop(1, '#111317');
+  ctx.fillStyle = wall; ctx.fillRect(0, 0, w, floorY);
 
-  // Рольставни гаражных ворот на заднем плане
-  const doorW = Math.min(340, w * 0.62);
-  const doorX = (w - doorW) * 0.5;
-  const doorTop = h * 0.22;
-  ctx.fillStyle = '#0d0e11';
-  ctx.fillRect(doorX, doorTop, doorW, floorY - doorTop);
-  ctx.strokeStyle = '#191b20';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(doorX, doorTop, doorW, floorY - doorTop);
-  for (let sy = doorTop + 12; sy < floorY; sy += 12) {
-    ctx.beginPath(); ctx.moveTo(doorX, sy); ctx.lineTo(doorX + doorW, sy); ctx.stroke();
+  // Рольставни гаража
+  const dW = Math.min(340, w * 0.64), dX = (w - dW) * 0.5, dTop = h * 0.18;
+  ctx.fillStyle = '#0c0d10'; ctx.fillRect(dX, dTop, dW, floorY - dTop);
+  ctx.strokeStyle = '#1b1d23'; ctx.lineWidth = 1;
+  ctx.strokeRect(dX, dTop, dW, floorY - dTop);
+  for (let sy = dTop + 12; sy < floorY; sy += 12) {
+    ctx.beginPath(); ctx.moveTo(dX, sy); ctx.lineTo(dX + dW, sy); ctx.stroke();
   }
 
-  // Потолочный LED-светильник и световой конус на пол
-  const lightW = Math.min(260, w * 0.5);
-  ctx.fillStyle = '#d0d6e0';
-  ctx.fillRect((w - lightW) / 2, 4, lightW, 2);
+  // Световой конус сверху
+  const lW = Math.min(240, w * 0.5);
+  ctx.fillStyle = '#d0d6e0'; ctx.fillRect((w - lW) / 2, 4, lW, 2);
   const cone = ctx.createLinearGradient(0, 6, 0, floorY);
-  cone.addColorStop(0, 'rgba(208, 214, 224, 0.06)');
-  cone.addColorStop(1, 'rgba(208, 214, 224, 0)');
-  ctx.fillStyle = cone;
-  ctx.fillRect((w - lightW * 1.4) / 2, 6, lightW * 1.4, floorY - 6);
+  cone.addColorStop(0, 'rgba(208, 214, 224, 0.07)'); cone.addColorStop(1, 'rgba(208, 214, 224, 0)');
+  ctx.fillStyle = cone; ctx.fillRect((w - lW * 1.4) / 2, 6, lW * 1.4, floorY - 6);
 
-  // Бетонный пол гаража с отражением
-  const floorGrad = ctx.createLinearGradient(0, floorY, 0, h);
-  floorGrad.addColorStop(0, '#14161a');
-  floorGrad.addColorStop(1, '#08090a');
-  ctx.fillStyle = floorGrad;
-  ctx.fillRect(0, floorY, w, h - floorY);
-
+  // Пол гаража
+  const floor = ctx.createLinearGradient(0, floorY, 0, h);
+  floor.addColorStop(0, '#16181d'); floor.addColorStop(1, '#08090a');
+  ctx.fillStyle = floor; ctx.fillRect(0, floorY, w, h - floorY);
   ctx.strokeStyle = '#23252a';
-  ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(0, floorY); ctx.lineTo(w, floorY); ctx.stroke();
 
-  // Подъёмник и ролики на дино-стенде
   if (isDyno) {
-    const liftW = Math.min(340, w * 0.78);
-    const liftX = (w - liftW) * 0.5;
-    ctx.fillStyle = '#181a1f';
-    ctx.strokeStyle = '#383b3f';
-    ctx.fillRect(liftX, floorY, liftW, 11);
-    ctx.strokeRect(liftX, floorY, liftW, 11);
-    // Опоры подъёмника
-    ctx.fillStyle = '#111215';
-    ctx.fillRect(liftX + liftW * 0.22, floorY + 11, 18, h - floorY);
-    ctx.fillRect(liftX + liftW * 0.74, floorY + 11, 18, h - floorY);
+    const pW = Math.min(280, w * 0.68), pX = (w - pW) * 0.5;
+    ctx.fillStyle = '#1a1c22'; ctx.strokeStyle = '#383b3f';
+    ctx.fillRect(pX, floorY - 6, pW, 12); ctx.strokeRect(pX, floorY - 6, pW, 12);
   }
 }
 
-function drawDragStripRoad(ctx, w, h, distMeters, totalDist) {
-  const skyH = h * 0.34;
-  const roadH = h - skyH;
-  const pxPerMeter = 26;
-  const scrollPx = distMeters * pxPerMeter;
+function drawPerspectiveTrack(ctx, w, h, distMeters, totalDist) {
+  const horizonY = h * 0.36;
+  const roadH = h - horizonY;
+  const cx = w * 0.5;
+  const topHalfW = w * 0.09;
+  const botHalfW = w * 0.58;
 
-  // 1. Ночное небо над треком и мачты прожекторов
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, skyH);
-  skyGrad.addColorStop(0, '#08090a');
-  skyGrad.addColorStop(1, '#12151c');
-  ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, w, skyH);
+  // 1. Ночное небо и горизонт
+  const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+  sky.addColorStop(0, '#08090a');
+  sky.addColorStop(1, '#151923');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizonY);
 
-  // Трибуны и сетка ограждения
-  const standTop = skyH - 36;
-  ctx.fillStyle = '#0d0f13';
-  ctx.fillRect(0, standTop, w, 36);
-  ctx.strokeStyle = '#1b1e24';
-  ctx.lineWidth = 1;
-  for (let gy = standTop + 7; gy < skyH; gy += 7) {
-    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
-  }
-  const fenceStep = 36;
-  const fenceOff = scrollPx % fenceStep;
-  for (let fx = -fenceStep; fx < w + fenceStep; fx += fenceStep) {
-    ctx.beginPath(); ctx.moveTo(fx - fenceOff, standTop - 8); ctx.lineTo(fx - fenceOff, skyH); ctx.stroke();
+  // Силуэт трибун и ночного города у горизонта
+  ctx.fillStyle = '#0d0f14';
+  ctx.fillRect(0, horizonY - 18, w, 18);
+  for (let i = 0; i < 12; i++) {
+    const bx = (i * 89) % w;
+    const bh = 14 + ((i * 23) % 26);
+    ctx.fillRect(bx, horizonY - bh, 26, bh);
   }
 
-  // 2. Красно-белый бетонный отбойник вдоль трассы
-  const wallH = 12;
-  const wallY = skyH - wallH;
-  const blockW = 28;
-  const blockOff = scrollPx % (blockW * 2);
-  for (let bx = -blockW * 2; bx < w + blockW * 2; bx += blockW) {
-    const idx = Math.floor((bx + blockOff) / blockW);
-    ctx.fillStyle = idx % 2 === 0 ? '#b83232' : '#c8ced8';
-    ctx.fillRect(bx - blockOff, wallY, blockW, wallH);
-    ctx.strokeStyle = '#08090a';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(bx - blockOff, wallY, blockW, wallH);
+  // Обочины (тёмный грунт/газон)
+  ctx.fillStyle = '#0b0d0f';
+  ctx.fillRect(0, horizonY, w, roadH);
+
+  // 2. Полосы перспективы асфальта (сегменты с параллаксом)
+  const segCount = 34;
+  const segLen = 6; // метров на сегмент
+  for (let i = 0; i < segCount; i++) {
+    const t0 = i / segCount;
+    const t1 = (i + 1) / segCount;
+    // Квадратичная проекция глубины
+    const z0 = t0 * t0;
+    const z1 = t1 * t1;
+    const y0 = horizonY + z0 * roadH;
+    const y1 = horizonY + z1 * roadH;
+
+    const hw0 = topHalfW + (botHalfW - topHalfW) * z0;
+    const hw1 = topHalfW + (botHalfW - topHalfW) * z1;
+
+    // Дистанция до сегмента от игрока
+    const worldM = distMeters + (1 - t0) * 140;
+    const band = Math.floor(worldM / segLen);
+    const isAlt = band % 2 === 0;
+
+    // Красно-белые поребрики по краям трассы
+    const curb0 = hw0 * 0.08, curb1 = hw1 * 0.08;
+    ctx.fillStyle = isAlt ? '#b83232' : '#cfd5df';
+    // Левый поребрик
+    ctx.beginPath();
+    ctx.moveTo(cx - hw0 - curb0, y0); ctx.lineTo(cx - hw0, y0);
+    ctx.lineTo(cx - hw1, y1); ctx.lineTo(cx - hw1 - curb1, y1);
+    ctx.closePath(); ctx.fill();
+    // Правый поребрик
+    ctx.beginPath();
+    ctx.moveTo(cx + hw0, y0); ctx.lineTo(cx + hw0 + curb0, y0);
+    ctx.lineTo(cx + hw1 + curb1, y1); ctx.lineTo(cx + hw1, y1);
+    ctx.closePath(); ctx.fill();
+
+    // Полотно асфальта
+    ctx.fillStyle = isAlt ? '#1a1c21' : '#16181d';
+    ctx.beginPath();
+    ctx.moveTo(cx - hw0, y0); ctx.lineTo(cx + hw0, y0);
+    ctx.lineTo(cx + hw1, y1); ctx.lineTo(cx - hw1, y1);
+    ctx.closePath(); ctx.fill();
+
+    // Прогретые следы резины в обеих полосах
+    ctx.fillStyle = 'rgba(6, 7, 9, 0.35)';
+    [-0.5, 0.5].forEach(lane => {
+      const lx0 = cx + lane * hw0, lx1 = cx + lane * hw1;
+      ctx.beginPath();
+      ctx.moveTo(lx0 - hw0 * 0.24, y0); ctx.lineTo(lx0 + hw0 * 0.24, y0);
+      ctx.lineTo(lx1 + hw1 * 0.24, y1); ctx.lineTo(lx1 - hw1 * 0.24, y1);
+      ctx.closePath(); ctx.fill();
+    });
+
+    // Центральная разделительная пунктирная линия
+    if (isAlt) {
+      const lw0 = Math.max(1, hw0 * 0.025), lw1 = Math.max(1.5, hw1 * 0.025);
+      ctx.fillStyle = 'rgba(228, 242, 34, 0.7)';
+      ctx.beginPath();
+      ctx.moveTo(cx - lw0, y0); ctx.lineTo(cx + lw0, y0);
+      ctx.lineTo(cx + lw1, y1); ctx.lineTo(cx - lw1, y1);
+      ctx.closePath(); ctx.fill();
+    }
+
+    // Мачты фонарей по бокам трассы каждые 5 сегментов
+    if (band % 5 === 0 && (worldM % segLen) < 1.2) {
+      const poleH = (12 + z0 * 65);
+      ctx.strokeStyle = '#2d3139';
+      ctx.lineWidth = Math.max(1, 1 + z0 * 2);
+      [-1, 1].forEach(side => {
+        const px = cx + side * (hw0 + curb0 + 8 * z0);
+        ctx.beginPath(); ctx.moveTo(px, y0); ctx.lineTo(px, y0 - poleH); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.beginPath(); ctx.arc(px, y0 - poleH, Math.max(1.2, 3 * z0), 0, Math.PI * 2); ctx.fill();
+      });
+    }
   }
-  // Верхний стальной рельс отбойника
-  ctx.fillStyle = '#383b3f';
-  ctx.fillRect(0, wallY - 2, w, 2);
 
-  // 3. ТЕКСТУРИРОВАННЫЙ АСФАЛЬТ С ПАРАЛЛАКСОМ
-  if (!asphaltPattern) asphaltPattern = ctx.createPattern(asphaltCanvas, 'repeat');
-  ctx.save();
-  ctx.translate(-(scrollPx % 256), skyH);
-  ctx.fillStyle = asphaltPattern || '#181a1e';
-  ctx.fillRect(0, 0, w + 512, roadH);
-  ctx.restore();
-
-  // Лёгкое затемнение у отбойника и внизу экрана для объёма полотна
-  const roadShade = ctx.createLinearGradient(0, skyH, 0, h);
-  roadShade.addColorStop(0, 'rgba(0, 0, 0, 0.45)');
-  roadShade.addColorStop(0.15, 'rgba(0, 0, 0, 0)');
-  roadShade.addColorStop(0.88, 'rgba(0, 0, 0, 0)');
-  roadShade.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
-  ctx.fillStyle = roadShade;
-  ctx.fillRect(0, skyH, w, roadH);
-
-  // 4. ПРОГРЕТЫЕ КОЛЕИ ОТ РЕЗИНЫ (DRAG GROOVE) В КАЖДОЙ ПОЛОСЕ
-  const lane1Center = skyH + roadH * 0.28;
-  const lane2Center = skyH + roadH * 0.72;
-  [lane1Center, lane2Center].forEach(ly => {
-    ctx.fillStyle = 'rgba(6, 7, 9, 0.42)';
-    ctx.fillRect(0, ly - 18, w, 12);
-    ctx.fillRect(0, ly + 6, w, 12);
-  });
-
-  // 5. ДОРОЖНАЯ РАЗМЕТКА: ОБОЧИНЫ, РАЗДЕЛИТЕЛЬНАЯ ПОЛОСА, МЕТКИ ДИСТАНЦИИ
-  // Верхняя и нижняя белые линии полотна
-  ctx.fillStyle = 'rgba(208, 214, 224, 0.55)';
-  ctx.fillRect(0, skyH + 4, w, 2);
-  ctx.fillRect(0, h - 6, w, 2);
-
-  // Центральная двойная/пунктирная линия между полосами
-  const midY = skyH + roadH * 0.5;
-  ctx.strokeStyle = 'rgba(228, 242, 34, 0.45)';
+  // Белые краевые линии трассы
+  ctx.strokeStyle = 'rgba(208, 214, 224, 0.55)';
   ctx.lineWidth = 2;
-  ctx.setLineDash([24, 20]);
-  ctx.lineDashOffset = scrollPx % 44;
   ctx.beginPath();
-  ctx.moveTo(0, midY);
-  ctx.lineTo(w, midY);
+  ctx.moveTo(cx - topHalfW, horizonY); ctx.lineTo(cx - botHalfW, h);
+  ctx.moveTo(cx + topHalfW, horizonY); ctx.lineTo(cx + botHalfW, h);
   ctx.stroke();
-  ctx.setLineDash([]);
 
-  // Стартовые линии (Pre-Stage и Stage)
-  const carNoseX = w * 0.28 + 115;
-  const startX = carNoseX - scrollPx;
-  if (startX > -40 && startX < w + 40) {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-    ctx.fillRect(startX, skyH + 4, 4, roadH - 8);
-    ctx.fillRect(startX - 16, skyH + 4, 2, roadH - 8);
-  }
-
-  // Нанесённые краской отметки дистанции на асфальте (100M, 200M, 300M)
-  ctx.fillStyle = 'rgba(208, 214, 224, 0.28)';
-  ctx.font = '500 11px JetBrains Mono';
-  [100, 200, 300, 500, 600, 700].forEach(mMark => {
-    if (mMark >= totalDist) return;
-    const mx = carNoseX + (mMark - distMeters) * pxPerMeter;
-    if (mx > -50 && mx < w + 50) {
-      ctx.fillRect(mx, skyH + 6, 2, roadH - 12);
-      ctx.fillText(`${mMark}M`, mx + 6, midY - 6);
-    }
-  });
-
-  // Финишная клетчатая линия
-  const finishX = carNoseX + (totalDist - distMeters) * pxPerMeter;
-  if (finishX > -40 && finishX < w + 60) {
-    const sq = 8;
-    for (let fy = skyH + 4; fy < h - 6; fy += sq) {
-      const row = Math.floor((fy - skyH) / sq);
-      ctx.fillStyle = row % 2 === 0 ? '#ffffff' : '#08090a';
-      ctx.fillRect(finishX, fy, sq, sq);
-      ctx.fillStyle = row % 2 === 0 ? '#08090a' : '#ffffff';
-      ctx.fillRect(finishX + sq, fy, sq, sq);
+  // Финишная клетчатая полоса при приближении
+  const rem = totalDist - distMeters;
+  if (rem > -5 && rem < 140) {
+    const t = Math.max(0, Math.min(1, 1 - rem / 140));
+    const z = t * t;
+    const fy = horizonY + z * roadH;
+    const hw = topHalfW + (botHalfW - topHalfW) * z;
+    const sqW = (hw * 2) / 14;
+    const sqH = Math.max(3, 12 * z);
+    for (let c = 0; c < 14; c++) {
+      ctx.fillStyle = c % 2 === 0 ? '#ffffff' : '#08090a';
+      ctx.fillRect(cx - hw + c * sqW, fy - sqH, sqW, sqH);
     }
   }
 
-  return { laneOppY: lane1Center + 14, laneMyY: lane2Center + 16, pxPerMeter };
+  return { horizonY, roadH, cx, topHalfW, botHalfW };
 }
 
 /* ==================== ГЛАВНЫЙ ЦИКЛ ==================== */
@@ -1994,6 +1904,7 @@ let lastTime = performance.now();
 function loop(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
+  rt.fxClock += dt;
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   if (stage.width !== stage.clientWidth * dpr || stage.height !== stage.clientHeight * dpr) {
@@ -2035,7 +1946,7 @@ function loop(now) {
     if (rt.n2oActive && rt.n2oLeft > 0) {
       rt.n2oLeft = Math.max(0, rt.n2oLeft - dt * 0.35);
       n2oMult = 1.32;
-      rt.backfire = 0.08;
+      rt.backfire = 0.1;
       if (rt.n2oLeft <= 0) {
         rt.n2oActive = false;
         document.getElementById('btn-n2o').className = 'n2o-btn';
@@ -2065,7 +1976,6 @@ function loop(now) {
     }
 
     rt.speed = Math.max(0, rt.speed - rt.speed * rt.speed * 0.00048 * dt);
-    rt.wheelRot += (rt.speed * dt) / 0.32;
     updateEngineSound();
     drawCluster(rt.rpm, s.maxRpm, rt.speed * 3.6, rt.gear);
 
@@ -2084,8 +1994,10 @@ function loop(now) {
         if (rt.oppDist >= rt.distance && rt.oppDoneTime === null) rt.oppDoneTime = rt.raceElapsed;
       }
 
+      const gap = (rt.dist - rt.oppDist);
+      const gapStr = `${gap >= 0 ? '+' : ''}${gap.toFixed(1)} М`;
       document.getElementById('race-telem').innerHTML =
-        `${Math.min(rt.distance, Math.floor(rt.dist))} / ${rt.distance} М<br><span style="color:var(--color-fog)">${rt.raceElapsed.toFixed(3)} С</span>`;
+        `${Math.min(rt.distance, Math.floor(rt.dist))} / ${rt.distance} М · ${gapStr}<br><span style="color:var(--color-fog)">${rt.raceElapsed.toFixed(3)} С</span>`;
 
       if (rt.dist >= rt.distance) {
         rt.racePhase = 'done';
@@ -2094,26 +2006,56 @@ function loop(now) {
     }
   }
 
+  // ОТРИСОВКА СЦЕНЫ
   if (rt.mode === 'garage' || rt.mode === 'dyno') {
     const floorY = h * 0.78;
-    drawGarageEnvironment(ctx, w, h, floorY, rt.mode === 'dyno');
-    renderDetailedCar(
-      ctx, w * 0.5, floorY, Math.min(1.22, w / 350),
-      m, d.bodyColor, d.rimColor, rt.wheelRot, rt.squat, d.stance,
-      { headlights: true, flame: rt.backfire, n2o: rt.n2oActive, smoke: rt.mode === 'dyno' && rt.gas && rt.speed > 10 }
-    );
-    if (rt.mode === 'dyno' && rt.dynoEquip) {
-      drawDynoOverlay(ctx, w, s);
-    }
+    drawGarageBg(ctx, w, h, floorY, rt.mode === 'dyno');
+    const carW = Math.min(250, w * 0.60, h * 0.78);
+    drawSpriteCar(ctx, w * 0.5, floorY, carW, m, d, rt.viewSide, {
+      lightsOn: rt.lightsOn,
+      flame: rt.backfire,
+      n2o: rt.n2oActive,
+      smoke: rt.mode === 'dyno' && rt.gas && rt.speed > 10,
+      squat: rt.squat,
+      vib: rt.mode === 'dyno' && rt.gas ? 1.2 : 0
+    });
+    if (rt.mode === 'dyno' && rt.dynoEquip) drawDynoOverlay(ctx, w, s);
   } else {
-    const road = drawDragStripRoad(ctx, w, h, rt.dist, rt.distance);
-    const oppModel = CAR_MODELS[rt.oppCarIdx];
-    const oppX = w * 0.28 + (rt.oppDist - rt.dist) * 16;
-    renderDetailedCar(ctx, oppX, road.laneOppY, 0.76, oppModel, '#eb5757', '#d0d6e0', rt.wheelRot, 0.22, 0, { headlights: true });
-    renderDetailedCar(
-      ctx, w * 0.28, road.laneMyY, 0.84, m, d.bodyColor, d.rimColor, rt.wheelRot, rt.squat, d.stance,
-      { headlights: true, flame: rt.backfire, n2o: rt.n2oActive, smoke: rt.racePhase === 'go' && rt.speed < 20 && rt.gas }
-    );
+    const tr = drawPerspectiveTrack(ctx, w, h, rt.dist, rt.distance);
+    const oppModel = getModel(rt.oppCarId);
+    const oppData = { kitIdx: rt.oppKitIdx, frontBumper: 0, rearBumper: 0, spoiler: 1, seatIdx: 0, hue: 0 };
+
+    // Перспективная позиция соперника в ЛЕВОЙ полосе
+    const deltaM = rt.oppDist - rt.dist; // >0 соперник впереди, <0 сзади
+    if (deltaM > -22 && deltaM < 135) {
+      const tOpp = Math.max(0.08, Math.min(1.12, 0.88 - (deltaM / 120)));
+      const zOpp = tOpp * tOpp;
+      const oppY = tr.horizonY + zOpp * tr.roadH;
+      const oppHw = tr.topHalfW + (tr.botHalfW - tr.topHalfW) * zOpp;
+      const oppX = tr.cx - oppHw * 0.48;
+      const oppW = Math.min(170, w * 0.36) * (0.28 + 0.76 * zOpp);
+
+      drawSpriteCar(ctx, oppX, oppY, oppW, oppModel, oppData, 'rear', {
+        smoke: rt.racePhase === 'go' && rt.oppSpeed < 22,
+        flame: rt.racePhase === 'go' && rt.oppSpeed > 35 && Math.sin(rt.fxClock * 5) > 0.85 ? 1 : 0,
+        vib: rt.racePhase === 'go' ? 0.8 : 0
+      });
+    }
+
+    // Машина игрока в ПРАВОЙ полосе на переднем плане
+    const myZ = 0.88 * 0.88;
+    const myY = tr.horizonY + myZ * tr.roadH + 14;
+    const myHw = tr.topHalfW + (tr.botHalfW - tr.topHalfW) * myZ;
+    const myX = tr.cx + myHw * 0.46;
+    const myW = Math.min(185, w * 0.40);
+
+    drawSpriteCar(ctx, myX, myY, myW, m, d, 'rear', {
+      flame: rt.backfire,
+      n2o: rt.n2oActive,
+      smoke: (rt.racePhase === 'go' && rt.speed < 24 && rt.gas) || (rt.racePhase === 'tree' && rt.gas && rt.rpm > s.maxRpm * 0.65),
+      squat: rt.squat,
+      vib: rt.gas ? 1.4 : 0.3
+    });
   }
 
   requestAnimationFrame(loop);
@@ -2156,7 +2098,7 @@ function finishRace() {
       prize = boss.prize;
       if (save.bossLevel < BOSSES.length - 1) save.bossLevel++;
     } else {
-      prize = rt.distance === 804 ? 4200 : 2500;
+      prize = rt.distance === 804 ? 4600 : 2800;
     }
     save.cash += prize; save.trophies += 14;
   } else {
