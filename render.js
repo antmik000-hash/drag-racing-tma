@@ -1199,20 +1199,111 @@ stripWhiteBg(cn);
         const isDyno = RT.garTab === 4, dy = RT.dy;
         drawGarageOrDyno(w, h, isDyno);
         const q = st(S.cur);
-        const baseLen = CARS[S.cur].bike ? 3.25 : CARS[S.cur].len;
+        const isBike = !!CARS[S.cur].bike;
+        const baseLen = isBike ? 3.25 : CARS[S.cur].len;
         const gw = Math.min(w * 0.74, h * 1.48) * baseLen / 4.5;
+        const carRight = w / 2 + gw / 2;
+        const carBaseX = carRight - gw;
+        const carGy = h * 0.82;
+
+        // Режим фокуса камеры в Гараже: 'hood' (мотор/турбо/n2o) или 'brake' (тормоза/слики/подвеска)
+        let focusMode = 'none';
+        if (!isDyno && RT.garTab === 1 && RT.tunSub === 0) {
+          const selU = RT.focusPart;
+          if (selU === 0 || selU === 1 || selU === 4) focusMode = 'hood';
+          else if (selU === 2 || selU === 5 || selU === 7) focusMode = 'brake';
+        }
+
+        RT.garCamSc = RT.garCamSc || 1;
+        RT.garCamX = RT.garCamX || 0;
+        RT.garCamY = RT.garCamY || 0;
+        RT.hoodOpen = RT.hoodOpen || 0;
+
+        const tgtSc = focusMode === 'hood' ? 1.55 : (focusMode === 'brake' ? 1.85 : 1.0);
+        const tgtCx = focusMode === 'hood' ? (carBaseX + gw * 0.76) : (focusMode === 'brake' ? (carBaseX + gw * 0.78) : (w * 0.5));
+        const tgtCy = focusMode === 'hood' ? (carGy - gw * 0.20) : (focusMode === 'brake' ? (carGy - gw * 0.08) : (carGy - gw * 0.14));
+        const tgtHood = (focusMode === 'hood' && !isBike) ? 1.0 : 0.0;
+
+        RT.garCamSc += (tgtSc - RT.garCamSc) * 0.14;
+        RT.garCamX += (tgtCx - RT.garCamX) * 0.14;
+        RT.garCamY += (tgtCy - RT.garCamY) * 0.14;
+        RT.hoodOpen += (tgtHood - RT.hoodOpen) * 0.16;
+
+        m.save();
+        if (Math.abs(RT.garCamSc - 1) > 0.01 || Math.abs(RT.hoodOpen) > 0.01) {
+          m.translate(w * 0.5, h * 0.52);
+          m.scale(RT.garCamSc, RT.garCamSc);
+          m.translate(-RT.garCamX, -RT.garCamY);
+        }
+
         CQ.push({
-          i: S.cur, r: w / 2 + gw / 2, gy: h * 0.82, w: gw, col: q.c, refl: !isDyno, isPlayer: true, isDay: false,
+          i: S.cur, r: carRight, gy: carGy, w: gw, col: q.c, refl: !isDyno, isPlayer: true, isDay: false,
           yaw: isDyno ? 0 : (RT.garYaw || 0), rideH: q.rideH || 0,
-          spin: isDyno ? dy.spin : RT.T * 0.35, pitch: isDyno ? dy.pitch : 0,
+          spin: focusMode === 'brake' ? 0 : (isDyno ? dy.spin : RT.T * 0.35),
+          pitch: isDyno ? dy.pitch : 0,
           bounce: isDyno && dy.run ? Math.sin(RT.T * 42) * 0.7 : Math.sin(RT.T * 2) * 0.22,
           ext: q.ext, brkLv: q.u[5], susLv: q.u[7], hlOn: 1, flame: isDyno && dy.flame > 0
         });
         drawCars();
+
+        // Анимация открытого капота и моторного отсека
+        if (RT.hoodOpen > 0.04 && !isBike) {
+          const hx = carBaseX + gw * 0.62;
+          const hy = carGy - gw * 0.15;
+          const hw = gw * 0.26;
+          const hh = gw * 0.09;
+          m.save();
+          m.globalAlpha = Math.min(1, RT.hoodOpen * 1.15);
+          // Темная ниша моторного отсека
+          m.fillStyle = '#090c12';
+          rrect(m, hx, hy - hh * 0.4, hw, hh * 0.9, 4);
+          m.fill();
+          // Блок двигателя
+          m.fillStyle = '#394256';
+          rrect(m, hx + hw * 0.14, hy - hh * 0.2, hw * 0.34, hh * 0.62, 3);
+          m.fillStyle = '#d99a38';
+          m.fillRect(hx + hw * 0.18, hy - hh * 0.12, hw * 0.26, hh * 0.14);
+          // Улитка турбины / баллон N2O
+          m.fillStyle = RT.focusPart === 4 ? '#52a5e0' : '#9aa6ba';
+          m.beginPath(); m.arc(hx + hw * 0.66, hy + hh * 0.08, hh * 0.26, 0, Math.PI * 2); m.fill();
+          // Поднятая крышка капота
+          const liftAng = -0.58 * RT.hoodOpen;
+          m.translate(hx, hy - hh * 0.4);
+          m.rotate(liftAng);
+          m.fillStyle = hsl(COL[q.c % COL.length], 6);
+          rrect(m, 0, -4, hw, 5, 2);
+          m.fill();
+          m.strokeStyle = '#e8ba4a';
+          m.lineWidth = 1;
+          m.stroke();
+          m.restore();
+        }
+
+        // Подсветка тормозного суппорта и диска при приближении к тормозам/подвеске
+        if (focusMode === 'brake' && RT.garCamSc > 1.25 && !isBike) {
+          const bx = carBaseX + gw * 0.78;
+          const by = carGy - gw * 0.115;
+          m.save();
+          const pulse = 0.65 + 0.35 * Math.sin(RT.T * 8);
+          m.strokeStyle = `rgba(217, 154, 56, ${pulse})`;
+          m.lineWidth = 2;
+          m.beginPath();
+          m.arc(bx, by, gw * 0.095, 0, Math.PI * 2);
+          m.stroke();
+          m.fillStyle = '#c94552';
+          rrect(m, bx - gw * 0.045, by - gw * 0.025, gw * 0.024, gw * 0.05, 2);
+          m.fill();
+          m.restore();
+        }
+        m.restore();
+
         m.fillStyle = 'rgba(11,14,20,.84)'; rrect(m, 10, 10, Math.min(w - 122, 235), 24, 6); m.fill();
         m.fillStyle = '#fff'; m.font = '700 11px "JetBrains Mono",monospace'; m.textAlign = 'left'; m.fillText(CARS[S.cur].n, 17, 25);
-        if (!CARS[S.cur].bike) drawPlateCanvas(m, w - 106, 11, q.plate, 1);
-        if (!isDyno) { m.fillStyle = 'rgba(216,222,235,.55)'; m.font = '600 9px "Inter",sans-serif'; m.textAlign = 'center'; m.fillText('◀ свайп для вращения ▶', w * 0.5, h - 7); }
+        if (!isBike) drawPlateCanvas(m, w - 106, 11, q.plate, 1);
+        if (!isDyno && focusMode === 'none') {
+          m.fillStyle = 'rgba(216,222,235,.55)'; m.font = '600 9px "Inter",sans-serif'; m.textAlign = 'center';
+          m.fillText('◀ свайп для вращения ▶', w * 0.5, h - 7);
+        }
         if (isDyno) dynoChart();
         shU = {
           time: RT.T, speed: isDyno && dy.run ? dy.p * 0.4 : 0, wet: 0, nit: 0, night: 0.85, mode: 0,
