@@ -70,41 +70,45 @@
     ctx.restore();
   }
 
-  // ===== ПРОЦЕДУРНЫЙ АСФАЛЬТ =====
-  let aspPatDay = null, aspPatNight = null;
-  function makeAsphaltTile(dark) {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+  // ===== ПРОЦЕДУРНЫЙ ЗЕРНИСТЫЙ АСФАЛЬТ (ДЛЯ ДРАГА И ГОРОДА) =====
+  let aspPatDay = null, aspPatNight = null, cityAspPat = null;
+  function makeAsphaltTile(dark, sz = 128, hSz = 64) {
+    const c = document.createElement('canvas'); c.width = sz; c.height = hSz;
     const x = c.getContext('2d');
-    x.fillStyle = dark ? '#161a22' : '#2d333d';
-    x.fillRect(0, 0, 128, 64);
-    for (let i = 0; i < 650; i++) {
-      const px = Math.floor(hs(i * 3.7) * 128), py = Math.floor(hs(i * 9.3) * 64);
+    x.fillStyle = dark ? '#181c24' : '#2e343e';
+    x.fillRect(0, 0, sz, hSz);
+    const cnt = Math.round(sz * hSz * 0.08);
+    for (let i = 0; i < cnt; i++) {
+      const px = Math.floor(hs(i * 3.7) * sz), py = Math.floor(hs(i * 9.3) * hSz);
       const bright = hs(i * 5.1) > .5;
       x.fillStyle = bright
         ? (dark ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.065)')
         : (dark ? 'rgba(4,6,10,.26)' : 'rgba(0,0,0,.15)');
       x.fillRect(px, py, 1 + (i % 2), 1);
     }
-    x.fillStyle = dark ? 'rgba(0,0,0,.16)' : 'rgba(0,0,0,.08)';
-    x.fillRect(0, 14, 128, 12); x.fillRect(0, 42, 128, 12);
+    x.fillStyle = dark ? 'rgba(0,0,0,.14)' : 'rgba(0,0,0,.07)';
+    x.fillRect(0, Math.round(hSz * .22), sz, Math.round(hSz * .18));
     return c;
   }
   function getAsphaltPattern(isNight) {
     if (isNight) {
-      if (!aspPatNight) aspPatNight = m.createPattern(makeAsphaltTile(true), 'repeat');
+      if (!aspPatNight) aspPatNight = m.createPattern(makeAsphaltTile(true, 128, 64), 'repeat');
       return aspPatNight;
     }
-    if (!aspPatDay) aspPatDay = m.createPattern(makeAsphaltTile(false), 'repeat');
+    if (!aspPatDay) aspPatDay = m.createPattern(makeAsphaltTile(false, 128, 64), 'repeat');
     return aspPatDay;
   }
+  function getCityAsphalt() {
+    if (!cityAspPat) cityAspPat = m.createPattern(makeAsphaltTile(true, 128, 128), 'repeat');
+    return cityAspPat;
+  }
 
-  // ===== ПРОДВИНУТЫЕ ЧАСТИЦЫ ДЫМА И СЛЕДЫ РЕЗИНЫ НА ТРАССЕ =====
+  // ===== ЧАСТИЦЫ ДЫМА И СЛЕДЫ РЕЗИНЫ ПРИ СТАРТЕ =====
   function spawnLaunchSmoke(carIdx, carX, carV, slipLevel, zoneType, isMe = true) {
     if (slipLevel <= 0.04) return;
     const drive = CARS[carIdx]?.drive || 'rwd';
     const len = CARS[carIdx]?.len || 4.3;
-    const rearOff = -len * 0.78;
-    const frontOff = -len * 0.18;
+    const rearOff = -len * 0.78, frontOff = -len * 0.18;
     const laneY = isMe ? 0 : -1;
 
     const emitAt = (offM, mult) => {
@@ -130,7 +134,6 @@
           kind, laneY
         });
       }
-      // Тёмные следы пробуксовки на сухом асфальте
       if (zoneType !== 'puddle' && !(RT.R && RT.R.wet) && RT.MARKS) {
         if (RT.MARKS.length > 160) RT.MARKS.shift();
         RT.MARKS.push({ x: carX + offM, isMe, a: Math.min(0.55, 0.16 + slipLevel * 0.38), len: Math.max(0.5, carV * 0.04 + 0.45) });
@@ -158,7 +161,7 @@
     return im;
   }
 
-  // ===== ТОЧНЫЙ ПОИСК КОЛЁС И КОНТУРА ДЛЯ КАЖДОЙ ИЗ 40 МАШИН =====
+  // ===== ПОИСК КОЛЁС И КОНТУРА ДЛЯ ВСЕХ 40 МАШИН =====
   function analyzeSprite(cn, carIdx) {
     if (GEO[carIdx]) return GEO[carIdx];
     const w = cn.width, h = cn.height;
@@ -170,14 +173,10 @@
 
     for (let x = 0; x < w; x++) {
       for (let y = 0; y < h; y++) {
-        if (d[(y * w + x) * 4 + 3] > 220) {
-          topY[x] = y; if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; break;
-        }
+        if (d[(y * w + x) * 4 + 3] > 220) { topY[x] = y; if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; break; }
       }
       for (let y = h - 1; y >= 0; y--) {
-        if (d[(y * w + x) * 4 + 3] > 220) {
-          botY[x] = y; if (y > maxY) maxY = y; break;
-        }
+        if (d[(y * w + x) * 4 + 3] > 220) { botY[x] = y; if (y > maxY) maxY = y; break; }
       }
     }
     if (maxX <= minX) { minX = 12; maxX = w - 12; minY = 12; maxY = h - 12; }
@@ -270,7 +269,6 @@
     return res;
   }
 
-  // ===== ЧИСТЫЕ ЗАВОДСКИЕ КОЛЁСА (БЕЗ РАЗДЕЛА ДИСКОВ, НОЛЬ БИЕНИЯ) =====
   function buildFactoryWheel(hubR, stockTone, carType) {
     const sz = Math.max(28, Math.ceil(hubR * 2) + 4), c = document.createElement('canvas');
     c.width = c.height = sz;
@@ -294,16 +292,13 @@
     x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 1;
     x.beginPath(); x.arc(cx, cy, rr * .75, 0, 7); x.stroke();
 
-    // Подбираем число спиц под класс кузова (5 у суперкаров/маслкаров, 7 у купе/седанов, 6 у внедорожников)
     const spokes = (carType === 's' || carType === 'm') ? 5 : (carType === 'u' ? 6 : 7);
     x.strokeStyle = rimG; x.lineCap = 'round';
     x.lineWidth = Math.max(1.8, rr * (spokes === 5 ? .15 : .115));
     for (let k = 0; k < spokes; k++) {
       const a = k * Math.PI * 2 / spokes;
-      x.beginPath();
-      x.moveTo(cx + Math.cos(a) * rr * .22, cy + Math.sin(a) * rr * .22);
-      x.lineTo(cx + Math.cos(a) * rr * .79, cy + Math.sin(a) * rr * .79);
-      x.stroke();
+      x.beginPath(); x.moveTo(cx + Math.cos(a) * rr * .22, cy + Math.sin(a) * rr * .22);
+      x.lineTo(cx + Math.cos(a) * rr * .79, cy + Math.sin(a) * rr * .79); x.stroke();
     }
 
     x.fillStyle = '#181d26'; x.beginPath(); x.arc(cx, cy, rr * .25, 0, 7); x.fill();
@@ -316,7 +311,6 @@
     return c;
   }
 
-  // ===== НАВЕСНОЙ ЭКСТЕРЬЕР =====
   function drawHDExterior(x, M, ext, carType) {
     const { minX, maxX, minY, bw, bh, wx1, wx2, wr, roofL, roofR, rearTopY, noseY, sillY, frontBotY, rearBotY, topY } = M;
     const isHatchOrSuv = carType === 'h' || carType === 'u';
@@ -331,17 +325,10 @@
         x.fillStyle = 'rgba(255,255,255,.15)'; x.fillRect(fStart + 1, fy, maxX + fExt - fStart - 2, 1);
       }
       const sX1 = wx1 + wr * 1.08, sX2 = wx2 - wr * 1.08;
-      if (sX2 > sX1 + 10) {
-        x.fillStyle = carb; x.beginPath(); x.moveTo(sX1, sy); x.lineTo(sX2, sy); x.lineTo(sX2 - 2, sy + fh); x.lineTo(sX1 + 2, sy + fh); x.closePath(); x.fill();
-      }
+      if (sX2 > sX1 + 10) { x.fillStyle = carb; x.beginPath(); x.moveTo(sX1, sy); x.lineTo(sX2, sy); x.lineTo(sX2 - 2, sy + fh); x.lineTo(sX1 + 2, sy + fh); x.closePath(); x.fill(); }
       const rEnd = wx1 - wr * 1.06;
-      if (rEnd > minX + 4) {
-        x.fillStyle = carb; x.beginPath(); x.moveTo(minX - bw * .01, ry - 1); x.lineTo(rEnd, ry); x.lineTo(rEnd - 1, ry + fh); x.lineTo(minX, ry + fh - 1); x.closePath(); x.fill();
-      }
-      if (ext.kit >= 2) {
-        x.strokeStyle = '#d4dce8'; x.lineWidth = 1.3;
-        x.beginPath(); x.moveTo(maxX + fExt * .5, fy + 1); x.lineTo(maxX - bw * .018, fy - bh * .07); x.stroke();
-      }
+      if (rEnd > minX + 4) { x.fillStyle = carb; x.beginPath(); x.moveTo(minX - bw * .01, ry - 1); x.lineTo(rEnd, ry); x.lineTo(rEnd - 1, ry + fh); x.lineTo(minX, ry + fh - 1); x.closePath(); x.fill(); }
+      if (ext.kit >= 2) { x.strokeStyle = '#d4dce8'; x.lineWidth = 1.3; x.beginPath(); x.moveTo(maxX + fExt * .5, fy + 1); x.lineTo(maxX - bw * .018, fy - bh * .07); x.stroke(); }
       if (ext.kit === 3) {
         x.fillStyle = '#b83242';
         if (maxX + fExt > fStart + 4) x.fillRect(fStart + 1, fy + fh - 1.5, maxX + fExt - fStart - 3, 1.5);
@@ -409,7 +396,6 @@
     }
   }
 
-  // ===== СБОРКА СПРАЙТА МАШИНЫ + НАЛОЖЕНИЕ СЛОЁВ НАКЛЕЕК =====
   function sprite(i, ci, extObj, isPlayer, customStickers) {
     const im = rawImg(i); if (!im.ok) return null;
     const stickers = customStickers || (isPlayer ? (st(i).stickers || []) : []);
@@ -459,7 +445,6 @@
       }
     }
 
-    // Многослойные наклейки с сохранением светотени кузова и защитой стёкол/колёс
     if (stickers.length && window.NDStickers) {
       const vcn = document.createElement('canvas'); vcn.width = cw2; vcn.height = ch2;
       window.NDStickers.renderLayers(vcn.getContext('2d'), M, stickers);
@@ -491,7 +476,6 @@
     return SPR[k];
   }
 
-  // ===== ОТРИСОВКА АВТОМОБИЛЕЙ С РЕАЛИСТИЧНЫМ ПОДЪЁМОМ ПЕРЕДА И ПРИСЕДАНИЕМ КОРМЫ =====
   function drawCars() {
     CQ.forEach(c => {
       const sp = sprite(c.i, c.col, c.ext, c.isPlayer, c.stickers);
@@ -501,19 +485,15 @@
       const sc = w / sp.cw, fullW = sp.body.width * sc, fullH = sp.body.height * sc;
       const ox = baseX - sp.pad * sc, oy = gy - (sp.M.wy + sp.M.wr) * sc;
       const lowDrop = ((c.ext?.low || 0) * .0075 + (c.susLv || 0) * .0012 + (c.rideH || 0) * .003) * w;
-      const squatPx = (c.squat || 0) * (w / 180);
-      const bouncePx = (c.bounce || 0) * (w / 240);
-      const pitch = c.pitch || 0;
+      const squatPx = (c.squat || 0) * (w / 180), bouncePx = (c.bounce || 0) * (w / 240), pitch = c.pitch || 0;
       const yawScale = c.yaw != null ? Math.cos(c.yaw) : 1;
       const absYaw = Math.max(.14, Math.abs(yawScale)), dir = yawScale >= 0 ? 1 : -1;
 
       m.save();
       if (c.yaw != null && Math.abs(c.yaw) > .01) {
-        const cx = baseX + w * .5;
-        m.translate(cx, gy); m.scale(dir * absYaw, 1); m.translate(-cx, -gy);
+        const cx = baseX + w * .5; m.translate(cx, gy); m.scale(dir * absYaw, 1); m.translate(-cx, -gy);
       }
 
-      // Динамическая тень (растягивается и светлеет под передом, когда морда поднимается на старте!)
       const liftShadow = Math.max(0, -pitch * 9);
       const sh = m.createRadialGradient(baseX + w * .48, gy + 1, w * .1, baseX + w * .5, gy + 1, w * .5);
       sh.addColorStop(0, `rgba(0,0,0,${Math.max(.45, .82 - liftShadow * .22)})`);
@@ -525,24 +505,18 @@
         m.imageSmoothingEnabled = true; m.drawImage(sp.body, ox, oy + lowDrop, fullW, fullH); m.restore();
       }
 
-      // Точка поворота кузова: при ускорении (pitch < 0) пивот смещён к ЗАДНЕЙ оси -> задняя подвеска проседает, перед выразительно поднимается!
       const pivRatio = pitch < -0.004 ? 0.16 : 0.5;
-      const pivX = ox + (sp.M.wx1 + (sp.M.wx2 - sp.M.wx1) * pivRatio) * sc;
-      const pivY = oy + sp.M.wy * sc;
+      const pivX = ox + (sp.M.wx1 + (sp.M.wx2 - sp.M.wx1) * pivRatio) * sc, pivY = oy + sp.M.wy * sc;
 
-      // Луч фар поворачивается вместе с носом авто!
       if (c.hlOn && !c.isDay) {
-        m.save();
-        m.translate(pivX, pivY + lowDrop + squatPx + bouncePx); m.rotate(pitch); m.translate(-pivX, -pivY);
+        m.save(); m.translate(pivX, pivY + lowDrop + squatPx + bouncePx); m.rotate(pitch); m.translate(-pivX, -pivY);
         const hx = ox + sp.M.maxX * sc, hy = oy + sp.M.noseY * sc;
         const hlCol = ['rgba(255,238,185,.22)', 'rgba(145,225,255,.26)', 'rgba(255,225,75,.25)', 'rgba(220,55,70,.26)'][c.ext?.hl || 0];
-        const gr = m.createLinearGradient(hx, hy, hx + w * .7, hy);
-        gr.addColorStop(0, hlCol); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        const gr = m.createLinearGradient(hx, hy, hx + w * .7, hy); gr.addColorStop(0, hlCol); gr.addColorStop(1, 'rgba(0,0,0,0)');
         m.fillStyle = gr; m.beginPath(); m.moveTo(hx, hy - 3); m.lineTo(hx + w * .7, hy - w * .09); m.lineTo(hx + w * .7, hy + w * .07); m.lineTo(hx, hy + 4); m.closePath(); m.fill();
         m.restore();
       }
 
-      // Парашют торможения
       if (c.chute && c.v > 3) {
         const tx = ox + sp.M.minX * sc, ty = oy + (sp.M.rearBotY - sp.M.bh * .14) * sc, chL = w * .42;
         m.strokeStyle = '#cfd6e0'; m.lineWidth = 1.2;
@@ -550,141 +524,69 @@
         m.fillStyle = '#9e2634'; m.beginPath(); m.arc(tx - chL, ty, w * .075, Math.PI * .5, Math.PI * 1.5); m.fill();
       }
 
-      // Кузов + выхлоп + стопы + вращающиеся колёса
-      m.save();
-      m.translate(pivX, pivY + lowDrop + squatPx + bouncePx);
-      m.rotate(pitch);
-      m.translate(-pivX, -pivY);
-
+      m.save(); m.translate(pivX, pivY + lowDrop + squatPx + bouncePx); m.rotate(pitch); m.translate(-pivX, -pivY);
       if (c.flame) {
         const fx = ox + sp.M.minX * sc - 2, fy = oy + (sp.M.rearBotY - sp.M.bh * .08) * sc, fl = w * (.07 + Math.random() * .11);
-        const fg = m.createLinearGradient(fx, fy, fx - fl, fy);
-        fg.addColorStop(0, '#fff'); fg.addColorStop(.4, c.nit ? '#5cc8ff' : '#ff9a33'); fg.addColorStop(1, 'rgba(255,80,0,0)');
+        const fg = m.createLinearGradient(fx, fy, fx - fl, fy); fg.addColorStop(0, '#fff'); fg.addColorStop(.4, c.nit ? '#5cc8ff' : '#ff9a33'); fg.addColorStop(1, 'rgba(255,80,0,0)');
         m.fillStyle = fg; m.beginPath(); m.moveTo(fx, fy - 3.5); m.lineTo(fx - fl, fy); m.lineTo(fx, fy + 3.5); m.closePath(); m.fill();
       }
-
       m.imageSmoothingEnabled = true; m.imageSmoothingQuality = 'high';
       m.drawImage(sp.body, ox, oy, fullW, fullH);
 
       if (c.brkOn || c.rev) {
         const tx = ox + sp.M.minX * sc, ty = oy + (sp.M.rearTopY + sp.M.bh * .16) * sc;
         const glow = m.createRadialGradient(tx, ty + 2, 1, tx, ty + 2, w * .055);
-        glow.addColorStop(0, c.rev ? 'rgba(255,255,255,.95)' : 'rgba(235,35,45,.95)');
-        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        glow.addColorStop(0, c.rev ? 'rgba(255,255,255,.95)' : 'rgba(235,35,45,.95)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
         m.fillStyle = glow; m.beginPath(); m.arc(tx, ty + 2, w * .055, 0, 7); m.fill();
       }
 
-      // Колёса реагируют на нагрузку: ведущее при старте слегка сжимается по вертикали
       const wDraw = sp.wSz * sc, spin = c.spin || 0, fastBlur = Math.abs(c.v || 0) > 36;
-      const drive = CARS[c.i]?.drive || 'rwd';
-      const loadSquish = Math.min(0.06, Math.max(0, squatPx * 0.015));
-
+      const drive = CARS[c.i]?.drive || 'rwd', loadSquish = Math.min(0.06, Math.max(0, squatPx * 0.015));
       const drawW = (wx, isRear) => {
         const cx = ox + wx * sc, cy = oy + sp.M.wy * sc;
         const isDriven = (drive === 'awd') || (drive === 'rwd' && isRear) || (drive === 'fwd' && !isRear);
         const syScale = isDriven ? (1 - loadSquish) : 1;
-        m.save();
-        m.translate(cx, cy + (1 - syScale) * wDraw * .35);
-        m.scale(1, syScale);
-        m.rotate(spin);
-        m.imageSmoothingEnabled = true;
+        m.save(); m.translate(cx, cy + (1 - syScale) * wDraw * .35); m.scale(1, syScale); m.rotate(spin); m.imageSmoothingEnabled = true;
         m.drawImage(sp.rim, -wDraw * .5, -wDraw * .5, wDraw, wDraw);
-        if (fastBlur || (c.slipOn && isDriven)) {
-          m.strokeStyle = 'rgba(255,255,255,.24)'; m.lineWidth = Math.max(1.2, wDraw * .08);
-          m.beginPath(); m.arc(0, 0, wDraw * .32, 0, 7); m.stroke();
-        }
+        if (fastBlur || (c.slipOn && isDriven)) { m.strokeStyle = 'rgba(255,255,255,.24)'; m.lineWidth = Math.max(1.2, wDraw * .08); m.beginPath(); m.arc(0, 0, wDraw * .32, 0, 7); m.stroke(); }
         m.restore();
-        if ((c.brkLv || 0) > 0) {
-          m.save(); m.translate(cx, cy);
-          m.fillStyle = c.brkLv >= 4 ? '#d99a38' : '#9e2634';
-          rrect(m, -wDraw * .34, -wDraw * .16, wDraw * .14, wDraw * .32, 2); m.fill();
-          m.restore();
-        }
+        if ((c.brkLv || 0) > 0) { m.save(); m.translate(cx, cy); m.fillStyle = c.brkLv >= 4 ? '#d99a38' : '#9e2634'; rrect(m, -wDraw * .34, -wDraw * .16, wDraw * .14, wDraw * .32, 2); m.fill(); m.restore(); }
       };
-      drawW(sp.M.wx1, true);
-      drawW(sp.M.wx2, false);
-      m.restore();
-      m.restore();
+      drawW(sp.M.wx1, true); drawW(sp.M.wx2, false);
+      m.restore(); m.restore();
     });
     CQ.length = 0;
   }
 
-  // ===== NFS-ГАРАЖ (СДЕРЖАННЫЙ ТЁМНО-ГРАФИТОВЫЙ + БОРДОВО-ЯНТАРНЫЙ СВЕТ) =====
+  // ===== ГАРАЖ И ДИНОСТЕНД =====
   function buildWorkshopCanvas(w, h, isDyno) {
     const oc = document.createElement('canvas'); oc.width = Math.round(w * 2); oc.height = Math.round(h * 2);
     const x = oc.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0);
     const flY = h * .76;
-
     const wallG = x.createLinearGradient(0, 0, 0, flY);
     wallG.addColorStop(0, '#0a0c12'); wallG.addColorStop(.55, '#151924'); wallG.addColorStop(1, '#10131c');
     x.fillStyle = wallG; x.fillRect(0, 0, w, flY);
-
     x.strokeStyle = 'rgba(255,255,255,.03)'; x.lineWidth = 1;
     for (let r = 0; r < 14; r++) {
-      const y = h * .1 + r * (flY - h * .1) / 14;
-      x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke();
-      const off = (r & 1) ? 14 : 0;
-      for (let px = off; px < w; px += 28) { x.beginPath(); x.moveTo(px, y); x.lineTo(px, y + 10); x.stroke(); }
+      const y = h * .1 + r * (flY - h * .1) / 14; x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke();
+      for (let px = (r & 1) ? 14 : 0; px < w; px += 28) { x.beginPath(); x.moveTo(px, y); x.lineTo(px, y + 10); x.stroke(); }
     }
     x.fillStyle = '#0c0e15'; x.fillRect(0, 0, w, h * .095);
-    x.strokeStyle = '#242a38'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, h * .095); x.lineTo(w, h * .095); x.stroke();
-
     if (!isDyno) {
-      // Стеллаж слева
-      x.fillStyle = '#141822'; x.fillRect(w * .04, h * .34, w * .15, flY - h * .34);
-      x.strokeStyle = '#283042'; x.strokeRect(w * .04, h * .34, w * .15, flY - h * .34);
-      for (let s = 0; s < 3; s++) {
-        const sy = h * (.43 + s * .1);
-        x.fillStyle = '#242c3d'; x.fillRect(w * .045, sy, w * .14, 3);
-        x.fillStyle = s % 2 ? '#9e2634' : '#3a465c'; x.fillRect(w * .06 + s * 8, sy - 8, 10, 8);
-      }
-      // Роллетные ворота центра
+      x.fillStyle = '#141822'; x.fillRect(w * .04, h * .34, w * .15, flY - h * .34); x.strokeStyle = '#283042'; x.strokeRect(w * .04, h * .34, w * .15, flY - h * .34);
       const gx = w * .24, gw = w * .52, gy = h * .16, gh = flY - gy;
-      x.fillStyle = '#0e1118'; x.fillRect(gx, gy, gw, gh);
-      x.strokeStyle = '#262d3d'; x.lineWidth = 2; x.strokeRect(gx, gy, gw, gh);
-      for (let sy = gy + 12; sy < flY - 4; sy += 13) {
-        x.fillStyle = 'rgba(255,255,255,.035)'; x.fillRect(gx + 3, sy, gw - 6, 2);
-      }
-      // Тёмно-бордовая вывеска GARAGE
+      x.fillStyle = '#0e1118'; x.fillRect(gx, gy, gw, gh); x.strokeStyle = '#262d3d'; x.lineWidth = 2; x.strokeRect(gx, gy, gw, gh);
       const nx = w * .38, ny = h * .18, nw = w * .24, nh = h * .13;
-      const ng = x.createRadialGradient(nx + nw * .5, ny + nh * .5, 4, nx + nw * .5, ny + nh * .5, nw * .85);
-      ng.addColorStop(0, 'rgba(184,50,66,.26)'); ng.addColorStop(1, 'rgba(0,0,0,0)');
-      x.fillStyle = ng; x.fillRect(nx - 26, ny - 16, nw + 52, nh + 40);
-      x.fillStyle = '#120d12'; rrect(x, nx, ny, nw, nh, 4); x.fill();
-      x.strokeStyle = '#9e2634'; x.lineWidth = 1.8; x.stroke();
-      x.fillStyle = '#e8ecf4'; x.font = `700 ${Math.max(10, Math.round(w * .034))}px "JetBrains Mono",monospace`;
-      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GARAGE', nx + nw * .5, ny + nh * .54);
-
-      // Красная инструментальная тумба справа
-      const cg = x.createLinearGradient(w * .83, 0, w * .96, 0);
-      cg.addColorStop(0, '#7d1e29'); cg.addColorStop(1, '#4c1118');
+      x.fillStyle = '#120d12'; rrect(x, nx, ny, nw, nh, 4); x.fill(); x.strokeStyle = '#9e2634'; x.lineWidth = 1.8; x.stroke();
+      x.fillStyle = '#e8ecf4'; x.font = `700 ${Math.max(10, Math.round(w * .034))}px "JetBrains Mono",monospace`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GARAGE', nx + nw * .5, ny + nh * .54);
+      const cg = x.createLinearGradient(w * .83, 0, w * .96, 0); cg.addColorStop(0, '#7d1e29'); cg.addColorStop(1, '#4c1118');
       x.fillStyle = cg; x.fillRect(w * .83, h * .48, w * .13, flY - h * .48);
-      for (let k = 0; k < 5; k++) {
-        const dy2 = h * (.5 + k * .05);
-        x.strokeStyle = '#26080b'; x.strokeRect(w * .836, dy2, w * .118, h * .04);
-        x.fillStyle = '#cfd6e4'; x.fillRect(w * .865, dy2 + 2, w * .06, 2);
-      }
     } else {
-      for (let py = h * .13; py < flY - 12; py += 16) for (let px = w * .04; px < w * .96; px += 22) {
-        x.fillStyle = ((px + py) & 1) ? '#141720' : '#191d28'; x.fillRect(px, py, 18, 13);
-      }
-      x.fillStyle = '#1f2533'; x.fillRect(w * .84, h * .46, w * .12, flY - h * .46);
-      x.strokeStyle = '#d99a38'; x.lineWidth = 1.5; x.strokeRect(w * .84, h * .46, w * .12, flY - h * .46);
+      x.fillStyle = '#1f2533'; x.fillRect(w * .84, h * .46, w * .12, flY - h * .46); x.strokeStyle = '#d99a38'; x.lineWidth = 1.5; x.strokeRect(w * .84, h * .46, w * .12, flY - h * .46);
     }
-
-    [w * .32, w * .68].forEach(lx => {
-      const cone = x.createRadialGradient(lx, h * .09, 4, lx, h * .52, w * .38);
-      cone.addColorStop(0, isDyno ? 'rgba(170,215,255,.15)' : 'rgba(245,235,220,.14)');
-      cone.addColorStop(1, 'rgba(0,0,0,0)');
-      x.fillStyle = cone; x.fillRect(0, h * .08, w, h * .8);
-      x.fillStyle = '#f2ede4'; x.fillRect(lx - w * .065, h * .085, w * .13, 2.5);
-    });
-
-    const fl = x.createLinearGradient(0, flY, 0, h);
-    fl.addColorStop(0, '#171b24'); fl.addColorStop(.5, '#11141c'); fl.addColorStop(1, '#090b10');
+    const fl = x.createLinearGradient(0, flY, 0, h); fl.addColorStop(0, '#171b24'); fl.addColorStop(1, '#090b10');
     x.fillStyle = fl; x.fillRect(0, flY, w, h - flY);
-    x.strokeStyle = 'rgba(158,38,52,.28)'; x.lineWidth = 1.5;
-    x.beginPath(); x.ellipse(w * .5, h * .835, w * .38, h * .078, 0, 0, 7); x.stroke();
+    x.strokeStyle = 'rgba(158,38,52,.28)'; x.lineWidth = 1.5; x.beginPath(); x.ellipse(w * .5, h * .835, w * .38, h * .078, 0, 0, 7); x.stroke();
     return oc;
   }
 
@@ -692,50 +594,29 @@
     const key = Math.round(w) + '_' + Math.round(h) + '_' + (isDyno ? 1 : 0);
     if (bgKey !== key || !bgCache) { bgCache = buildWorkshopCanvas(w, h, isDyno); bgKey = key; }
     m.drawImage(bgCache, 0, 0, w, h);
-
     if (isDyno) {
       const dy = RT.dy, ry = h * .815;
       m.fillStyle = '#080a0f'; m.fillRect(w * .19, ry - 4, w * .62, 14);
-      m.strokeStyle = '#333b4d'; m.strokeRect(w * .19, ry - 4, w * .62, 14);
       [w * .33, w * .67].forEach(rx => {
-        const rg = m.createLinearGradient(0, ry - 2, 0, ry + 8);
-        rg.addColorStop(0, '#9aa6ba'); rg.addColorStop(.5, '#495366'); rg.addColorStop(1, '#1c212b');
+        const rg = m.createLinearGradient(0, ry - 2, 0, ry + 8); rg.addColorStop(0, '#9aa6ba'); rg.addColorStop(1, '#1c212b');
         m.fillStyle = rg; m.fillRect(rx - w * .065, ry - 2, w * .13, 10);
-        m.fillStyle = 'rgba(255,255,255,.3)';
-        const off = ((dy.spin * 9) % 10 + 10) % 10;
-        for (let k = -3; k <= 3; k++) m.fillRect(rx + k * 9 + (off - 5) * .6, ry - 1, 2.5, 8);
       });
-      m.strokeStyle = '#d99a38'; m.lineWidth = 2;
-      m.beginPath(); m.moveTo(w * .15, h * .84); m.lineTo(w * .26, h * .74); m.moveTo(w * .85, h * .84); m.lineTo(w * .74, h * .74); m.stroke();
-      const fx = w * .9, fy = h * .61, fr = h * .095;
-      m.fillStyle = '#0b0e14'; m.beginPath(); m.arc(fx, fy, fr, 0, 7); m.fill();
-      m.strokeStyle = '#52a5e0'; m.lineWidth = 2.2;
-      for (let k = 0; k < 5; k++) {
-        const a = RT.T * (dy.run ? 28 : 4) + k * Math.PI * 2 / 5;
-        m.beginPath(); m.moveTo(fx, fy); m.lineTo(fx + Math.cos(a) * fr * .9, fy + Math.sin(a) * fr * .9); m.stroke();
-      }
-      m.fillStyle = '#0a0d14'; m.fillRect(w * .04, h * .18, w * .21, h * .22);
-      m.strokeStyle = '#3c4559'; m.lineWidth = 1.5; m.strokeRect(w * .04, h * .18, w * .21, h * .22);
-      m.fillStyle = '#3fb977'; m.font = `700 ${Math.max(8, Math.round(w * .018))}px "JetBrains Mono",monospace`;
-      m.textAlign = 'left'; m.fillText('DYNOJET PRO', w * .052, h * .245);
+      m.strokeStyle = '#d99a38'; m.lineWidth = 2; m.beginPath(); m.moveTo(w * .15, h * .84); m.lineTo(w * .26, h * .74); m.moveTo(w * .85, h * .84); m.lineTo(w * .74, h * .74); m.stroke();
+      m.fillStyle = '#0a0d14'; m.fillRect(w * .04, h * .18, w * .21, h * .22); m.strokeStyle = '#3c4559'; m.lineWidth = 1.5; m.strokeRect(w * .04, h * .18, w * .21, h * .22);
+      m.fillStyle = '#3fb977'; m.font = `700 ${Math.max(8, Math.round(w * .018))}px "JetBrains Mono",monospace`; m.textAlign = 'left'; m.fillText('DYNOJET PRO', w * .052, h * .245);
       m.fillStyle = '#d99a38'; m.fillText(`RPM  ${Math.round(dy.rpm)}`, w * .052, h * .31);
       m.fillStyle = '#52a5e0'; m.fillText(`BST  +${dy.boost.toFixed(2)}b`, w * .052, h * .37);
     }
   }
 
-  // ===== 9 БИОМОВ ТРАСС ДРАГ-ЗАЕЗДОВ С РЕЛЬЕФОМ, СЛЕДАМИ РЕЗИНЫ И ПОКРЫТИЕМ =====
+  // ===== 9 БИОМОВ ТРАСС ДРАГ-ЗАЕЗДОВ =====
   const SKY_TOD = {
-    1: ['#2b66ad', '#629ed9', '#c2ddf5'],
-    2: ['#1c1528', '#8c3c44', '#e39b52'],
-    3: ['#182036', '#50587a', '#dfa290'],
-    4: ['#080a12', '#121726', '#212638']
+    1: ['#2b66ad', '#629ed9', '#c2ddf5'], 2: ['#1c1528', '#8c3c44', '#e39b52'],
+    3: ['#182036', '#50587a', '#dfa290'], 4: ['#080a12', '#121726', '#212638']
   };
-
   function drawSakura(x, yb, hScale) {
-    m.strokeStyle = '#2a1b28'; m.lineWidth = 3;
-    m.beginPath(); m.moveTo(x, yb); m.lineTo(x + 2, yb - hScale * .75); m.stroke();
-    m.fillStyle = '#d973b8';
-    m.beginPath(); m.arc(x + 2, yb - hScale * .85, hScale * .38, 0, 7); m.arc(x - 7, yb - hScale * .72, hScale * .28, 0, 7); m.arc(x + 11, yb - hScale * .72, hScale * .28, 0, 7); m.fill();
+    m.strokeStyle = '#2a1b28'; m.lineWidth = 3; m.beginPath(); m.moveTo(x, yb); m.lineTo(x + 2, yb - hScale * .75); m.stroke();
+    m.fillStyle = '#d973b8'; m.beginPath(); m.arc(x + 2, yb - hScale * .85, hScale * .38, 0, 7); m.arc(x - 7, yb - hScale * .72, hScale * .28, 0, 7); m.arc(x + 11, yb - hScale * .72, hScale * .28, 0, 7); m.fill();
   }
 
   function drawRaceBG(w, h, camM, dk, tod, wet, meV) {
@@ -763,10 +644,7 @@
       const drawPeaks = (sp, base, amp, col) => {
         const step = w * .22, off = camM * sp, i0 = Math.floor(off / step) - 1;
         m.fillStyle = col; m.beginPath(); m.moveTo(-20, base);
-        for (let i = i0; i <= i0 + w / step + 3; i++) {
-          const px = i * step - off, ph = (amp * (.55 + hs(i * 4.3) * .65)) * h;
-          m.lineTo(px, base - ph); m.lineTo(px + step * .5, base - ph * .3);
-        }
+        for (let i = i0; i <= i0 + w / step + 3; i++) { const px = i * step - off, ph = (amp * (.55 + hs(i * 4.3) * .65)) * h; m.lineTo(px, base - ph); m.lineTo(px + step * .5, base - ph * .3); }
         m.lineTo(w + 40, base); m.closePath(); m.fill();
       };
       drawPeaks(2.2, roadTop, .42, sil1); drawPeaks(6, roadTop, .25, sil2);
@@ -787,8 +665,7 @@
           }
         }
       };
-      drawCityLayer(4.5, roadTop, .13, .30, sil1, 0, 1);
-      drawCityLayer(12, roadTop, .10, .24, sil2, 1, 7);
+      drawCityLayer(4.5, roadTop, .13, .30, sil1, 0, 1); drawCityLayer(12, roadTop, .10, .24, sil2, 1, 7);
     }
 
     const scStep = w * .24, scOff = camM * 22, s0 = Math.floor(scOff / scStep) - 1;
@@ -801,50 +678,37 @@
       else if (biome === 'arena') { m.fillStyle = '#1c1f2e'; m.fillRect(x, roadTop - 24, w * .2, 24); m.fillStyle = '#d99a38'; m.fillRect(x + 6, roadTop - 28, 12, 3); }
     }
 
-    const segPx = 10;
-    const elevPx = xm => -trackElevation(dk, xm).y * 1.15;
-
+    const segPx = 10, elevPx = xm => -trackElevation(dk, xm).y * 1.15;
     for (let px = 0; px < w; px += segPx) {
       const xm = camM + (px - w * .52) / ppm, dy = elevPx(xm), bIdx = Math.floor(xm / 1.4);
-      m.fillStyle = ((bIdx & 1) === 0) ? '#9e2634' : '#d6dce6';
-      m.fillRect(px, roadTop - 7 + dy, segPx + 1, 7);
+      m.fillStyle = ((bIdx & 1) === 0) ? '#9e2634' : '#d6dce6'; m.fillRect(px, roadTop - 7 + dy, segPx + 1, 7);
     }
 
     m.save();
     m.beginPath(); m.moveTo(0, roadBot);
-    for (let px = 0; px <= w + segPx; px += segPx) {
-      const xm = camM + (px - w * .52) / ppm; m.lineTo(px, roadTop + elevPx(xm));
-    }
+    for (let px = 0; px <= w + segPx; px += segPx) { const xm = camM + (px - w * .52) / ppm; m.lineTo(px, roadTop + elevPx(xm)); }
     m.lineTo(w, roadBot); m.closePath(); m.clip();
 
-    m.save();
-    m.translate(-(camM * ppm) % 128, roadTop - 16);
-    m.fillStyle = getAsphaltPattern(isNight || wet);
-    m.fillRect(-128, 0, w + 256, roadBot - roadTop + 40);
-    m.restore();
+    m.save(); m.translate(-(camM * ppm) % 128, roadTop - 16);
+    m.fillStyle = getAsphaltPattern(isNight || wet); m.fillRect(-128, 0, w + 256, roadBot - roadTop + 40); m.restore();
 
     for (const [za, zb, zType] of D.zones) {
-      const x1 = Math.max(0, toX(za)), x2 = Math.min(w, toX(zb));
-      if (x2 <= x1) continue;
+      const x1 = Math.max(0, toX(za)), x2 = Math.min(w, toX(zb)); if (x2 <= x1) continue;
       if (zType === 'puddle') { m.fillStyle = 'rgba(72,152,212,.25)'; m.fillRect(x1, roadTop - 10, x2 - x1, roadBot - roadTop + 20); }
       else if (zType === 'gravel') { m.fillStyle = 'rgba(138,118,92,.28)'; m.fillRect(x1, roadTop - 10, x2 - x1, roadBot - roadTop + 20); }
       else if (zType === 'patched') { m.fillStyle = 'rgba(10,12,18,.26)'; m.fillRect(x1, roadTop - 10, x2 - x1, roadBot - roadTop + 20); }
       else if (zType === 'dragstrip' || zType === 'rubber') { m.fillStyle = 'rgba(158,38,52,.1)'; m.fillRect(x1, roadTop - 10, x2 - x1, roadBot - roadTop + 20); }
     }
 
-    // Следы резины от пробуксовки на асфальте!
     if (RT.MARKS && RT.MARKS.length) {
       for (const mk of RT.MARKS) {
-        const mx = toX(mk.x);
-        if (mx < -40 || mx > w + 40) continue;
+        const mx = toX(mk.x); if (mx < -40 || mx > w + 40) continue;
         const my = (mk.isMe ? h * .872 : h * .738) + elevPx(mk.x) * (mk.isMe ? .85 : .65);
-        m.fillStyle = `rgba(6,8,12,${mk.a})`;
-        m.fillRect(mx - mk.len * ppm, my - 2, mk.len * ppm, 4.5);
+        m.fillStyle = `rgba(6,8,12,${mk.a})`; m.fillRect(mx - mk.len * ppm, my - 2, mk.len * ppm, 4.5);
       }
     }
 
-    m.strokeStyle = 'rgba(232,186,74,.6)'; m.lineWidth = 2; m.setLineDash([w * .065, w * .06]);
-    m.lineDashOffset = camM * ppm;
+    m.strokeStyle = 'rgba(232,186,74,.6)'; m.lineWidth = 2; m.setLineDash([w * .065, w * .06]); m.lineDashOffset = camM * ppm;
     m.beginPath();
     for (let px = 0; px <= w + segPx; px += segPx) {
       const xm = camM + (px - w * .52) / ppm, py = (roadTop + roadBot) * .5 + elevPx(xm) * .7;
@@ -854,8 +718,7 @@
 
     m.fillStyle = 'rgba(255,255,255,.22)'; m.font = `700 ${Math.max(8, Math.round(h * .04))}px "JetBrains Mono",monospace`;
     for (let mk = 50; mk < RT.R.D; mk += 50) {
-      const sxm = toX(mk);
-      if (sxm > -20 && sxm < w + 20) { m.fillRect(sxm, roadTop - 12, 2, roadBot - roadTop + 24); m.fillText(mk + 'м', sxm + 4, roadTop + 14); }
+      const sxm = toX(mk); if (sxm > -20 && sxm < w + 20) { m.fillRect(sxm, roadTop - 12, 2, roadBot - roadTop + 24); m.fillText(mk + 'м', sxm + 4, roadTop + 14); }
     }
     const sx0 = toX(0), fx = toX(RT.R.D);
     if (sx0 > -10 && sx0 < w + 10) { m.fillStyle = '#fff'; m.fillRect(sx0, roadTop - 12, 3, roadBot - roadTop + 24); }
@@ -866,17 +729,13 @@
     m.restore();
 
     if (Math.abs(meV) > 15) {
-      const sl = Math.min(w * .16, w * .025 + Math.abs(meV) * 1.15);
-      m.fillStyle = 'rgba(255,255,255,.075)';
+      const sl = Math.min(w * .16, w * .025 + Math.abs(meV) * 1.15); m.fillStyle = 'rgba(255,255,255,.075)';
       for (let k = 0; k < 18; k++) {
-        const lx = (((hs(k * 7) * w - camM * ppm * 1.45) % w) + w) % w;
-        const ly = roadTop + 6 + hs(k * 13) * (roadBot - roadTop - 10);
+        const lx = (((hs(k * 7) * w - camM * ppm * 1.45) % w) + w) % w, ly = roadTop + 6 + hs(k * 13) * (roadBot - roadTop - 10);
         m.fillRect(lx, ly, sl, 1.5);
       }
     }
-
-    m.fillStyle = '#090b10'; m.fillRect(0, roadBot, w, h - roadBot);
-    m.fillStyle = '#262d3d'; m.fillRect(0, roadBot, w, 1);
+    m.fillStyle = '#090b10'; m.fillRect(0, roadBot, w, h - roadBot); m.fillStyle = '#262d3d'; m.fillRect(0, roadBot, w, 1);
     return { toX, ppm, elevPx };
   }
 
@@ -887,18 +746,15 @@
     m.save(); m.globalAlpha = alpha;
     m.fillStyle = 'rgba(13,16,24,.94)'; rrect(m, bx, by, bw, bh, 8); m.fill();
     m.strokeStyle = '#9e2634'; m.lineWidth = 1.5; m.stroke();
-
     const drawSide = (sx, alignRight, nick, clan, clanCol, elo, carN, plate) => {
-      const tx = alignRight ? sx - 8 : sx + 8;
-      m.textAlign = alignRight ? 'right' : 'left';
+      const tx = alignRight ? sx - 8 : sx + 8; m.textAlign = alignRight ? 'right' : 'left';
       let nickX = tx;
       if (clan) {
         const tag = `[${clan}]`; m.font = '700 9px "JetBrains Mono",monospace';
         const tw = m.measureText(tag).width + 8, bx2 = alignRight ? tx - tw : tx;
         m.fillStyle = clanCol || '#465066'; rrect(m, bx2, by + 9, tw, 14, 3); m.fill();
         m.fillStyle = '#fff'; m.textAlign = 'center'; m.fillText(tag, bx2 + tw * .5, by + 19);
-        m.textAlign = alignRight ? 'right' : 'left';
-        nickX = alignRight ? bx2 - 4 : bx2 + tw + 4;
+        m.textAlign = alignRight ? 'right' : 'left'; nickX = alignRight ? bx2 - 4 : bx2 + tw + 4;
       }
       m.fillStyle = '#fff'; m.font = '700 10px "Inter",sans-serif'; m.fillText(String(nick || 'RACER').slice(0, 12), nickX, by + 19);
       m.fillStyle = '#9aa3b5'; m.font = '600 8.5px "JetBrains Mono",monospace'; m.fillText(`ELO ${elo || 1000} · ${carN.slice(0, 14)}`, tx, by + 33);
@@ -906,26 +762,22 @@
     };
     drawSide(bx, false, R.myNick, R.myClan, R.myClanCol, S.elo, CARS[S.cur].n, R.myPlate);
     drawSide(bx + bw, true, R.nm, R.oppClan, R.oppClanCol, R.oppElo, CARS[R.ci].n, R.oppPlate);
-
     m.fillStyle = '#9e2634'; m.beginPath(); m.arc(w * .5, by + bh * .5, 13, 0, 7); m.fill();
     m.strokeStyle = '#e8ba4a'; m.lineWidth = 1.5; m.stroke();
     m.fillStyle = '#fff'; m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'center'; m.fillText('VS', w * .5, by + bh * .5 + 3.5);
     m.restore();
   }
 
-  // ===== ГЛАВНЫЙ КАДР (ПРОПУСКАЕТСЯ В РЕЖИМЕ ГЛОБАЛЬНОЙ КАРТЫ ДЛЯ 60 FPS) =====
+  // ===== ГЛАВНЫЙ КАДР =====
   function draw() {
     $('#cash').textContent = fmt$(S.cash, S.cash >= 1e6);
     const onl = window.NDOnline?.state?.totalOnline || 1;
     $('#tro').textContent = `LV${lvl()} · ★${S.rep} · ●${onl}`;
-
     if (RT.mode === 'map' && !RT.garOpen) return;
 
     const dpr = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
     if (!w || !h) return;
-    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
-      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    }
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     m.setTransform(dpr, 0, 0, dpr, 0, 0); m.clearRect(0, 0, w, h);
 
     if (RT.mode === 'city') cityDraw(w, h);
@@ -933,45 +785,31 @@
     else if (RT.mode === 'garage' || RT.garOpen) {
       const isDyno = RT.garTab === 4, dy = RT.dy;
       drawGarageOrDyno(w, h, isDyno);
-      const q = st(S.cur);
-      const gw = Math.min(w * .74, h * 1.48) * CARS[S.cur].len / 4.5;
+      const q = st(S.cur), gw = Math.min(w * .74, h * 1.48) * CARS[S.cur].len / 4.5;
       CQ.push({
-        i: S.cur, r: w / 2 + gw / 2, gy: h * .82, w: gw,
-        col: q.c, refl: !isDyno, isPlayer: true, isDay: false,
+        i: S.cur, r: w / 2 + gw / 2, gy: h * .82, w: gw, col: q.c, refl: !isDyno, isPlayer: true, isDay: false,
         yaw: isDyno ? 0 : (RT.garYaw || 0), rideH: q.rideH || 0,
         spin: isDyno ? dy.spin : RT.T * .35, pitch: isDyno ? dy.pitch : 0,
         bounce: isDyno && dy.run ? Math.sin(RT.T * 42) * .7 : Math.sin(RT.T * 2) * .22,
         ext: q.ext, brkLv: q.u[5], susLv: q.u[7], hlOn: 1, flame: isDyno && dy.flame > 0
       });
       drawCars();
-
       m.fillStyle = 'rgba(11,14,20,.84)'; rrect(m, 10, 10, Math.min(w - 122, 235), 24, 6); m.fill();
-      m.fillStyle = '#fff'; m.font = '700 11px "JetBrains Mono",monospace'; m.textAlign = 'left';
-      m.fillText(CARS[S.cur].n, 17, 25);
+      m.fillStyle = '#fff'; m.font = '700 11px "JetBrains Mono",monospace'; m.textAlign = 'left'; m.fillText(CARS[S.cur].n, 17, 25);
       drawPlateCanvas(m, w - 106, 11, q.plate, 1);
-
-      if (!isDyno) {
-        m.fillStyle = 'rgba(216,222,235,.55)'; m.font = '600 9px "Inter",sans-serif'; m.textAlign = 'center';
-        m.fillText('◀ свайп для вращения авто ▶', w * .5, h - 7);
-      }
+      if (!isDyno) { m.fillStyle = 'rgba(216,222,235,.55)'; m.font = '600 9px "Inter",sans-serif'; m.textAlign = 'center'; m.fillText('◀ свайп для вращения авто ▶', w * .5, h - 7); }
       if (isDyno) dynoChart();
     } else if (RT.R) {
       const R = RT.R, me = R.me, ai = R.ai, spdR = Math.min(1, Math.abs(me.v) / 95);
       const shk = R.ph === 'go' && spdR > .32 ? (Math.random() - .5) * (spdR * 1.7 + (me.nit ? 2.1 : 0)) : 0;
-      const focusM = R.pf ? Math.max(me.x, ai.x) + .6 : (me.x + spdR * 1.6);
-      const isDay = R.tod === 1;
+      const focusM = R.pf ? Math.max(me.x, ai.x) + .6 : (me.x + spdR * 1.6), isDay = R.tod === 1;
 
       m.save();
-      if (R.zoom > 1.01) {
-        const pivX = w * .56, pivY = h * .78;
-        m.translate(pivX, pivY); m.scale(R.zoom, R.zoom); m.translate(-pivX, -pivY);
-      }
+      if (R.zoom > 1.01) { const pivX = w * .56, pivY = h * .78; m.translate(pivX, pivY); m.scale(R.zoom, R.zoom); m.translate(-pivX, -pivY); }
       m.translate(0, shk);
       const { toX, ppm, elevPx } = drawRaceBG(w, h, focusM, R.dk, R.tod, R.wet, me.v);
-      const myCarW = CARS[S.cur].len * ppm * 1.02;
-      const meElev = elevPx(me.x), aiElev = elevPx(ai.x);
-      const meSlope = -trackElevation(R.dk, me.x).slope * .03;
-      const aiSlope = -trackElevation(R.dk, ai.x).slope * .03;
+      const myCarW = CARS[S.cur].len * ppm * 1.02, meElev = elevPx(me.x), aiElev = elevPx(ai.x);
+      const meSlope = -trackElevation(R.dk, me.x).slope * .03, aiSlope = -trackElevation(R.dk, ai.x).slope * .03;
 
       if (!R.ta) {
         CQ.push({
@@ -982,91 +820,59 @@
         });
       }
       CQ.push({
-        i: S.cur, r: toX(me.x), gy: h * .882 + meElev * .85, w: myCarW,
-        col: st(S.cur).c, isPlayer: true, isDay, rideH: st(S.cur).rideH || 0,
-        spin: me.spin, pitch: me.pitch + meSlope, squat: me.squat || 0, bounce: me.bounce,
+        i: S.cur, r: toX(me.x), gy: h * .882 + meElev * .85, w: myCarW, col: st(S.cur).c, isPlayer: true, isDay,
+        rideH: st(S.cur).rideH || 0, spin: me.spin, pitch: me.pitch + meSlope, squat: me.squat || 0, bounce: me.bounce,
         ext: st(S.cur).ext, brkLv: st(S.cur).u[5], susLv: st(S.cur).u[7],
         brkOn: me.brkOn, rev: me.gear === -1, nit: me.nit, slipOn: (me.slipLevel || 0) > .2,
         v: me.v, hlOn: 1, chute: me.chute, flame: me.nit || me.sf > .14
       });
       drawCars();
 
-      // Объёмный дым от шин, брызги, пыль и пламя выхлопа
       for (const p of RT.PARTS) {
-        const lifeR = Math.max(0, p.l / p.ml);
-        const px = toX(p.x);
+        const lifeR = Math.max(0, p.l / p.ml), px = toX(p.x);
         const py = h * .865 + p.y + (p.laneY === 0 ? meElev * .85 : aiElev * .65);
         if (p.kind === 'smoke') {
-          const rad = p.sz;
-          const sg = m.createRadialGradient(px, py, rad * .15, px, py, rad);
-          const al = lifeR * (p.alpha || .55);
-          sg.addColorStop(0, `rgba(232,236,244,${al})`);
-          sg.addColorStop(.55, `rgba(195,202,216,${al * .6})`);
-          sg.addColorStop(1, 'rgba(180,188,204,0)');
-          m.fillStyle = sg;
-          m.beginPath(); m.arc(px, py, rad, 0, 7); m.fill();
+          const rad = p.sz, sg = m.createRadialGradient(px, py, rad * .15, px, py, rad), al = lifeR * (p.alpha || .55);
+          sg.addColorStop(0, `rgba(232,236,244,${al})`); sg.addColorStop(.55, `rgba(195,202,216,${al * .6})`); sg.addColorStop(1, 'rgba(180,188,204,0)');
+          m.fillStyle = sg; m.beginPath(); m.arc(px, py, rad, 0, 7); m.fill();
         } else {
-          m.globalAlpha = lifeR * (p.alpha || .85);
-          m.fillStyle = p.col;
-          m.beginPath(); m.arc(px, py, p.sz, 0, 7); m.fill();
-          m.globalAlpha = 1;
+          m.globalAlpha = lifeR * (p.alpha || .85); m.fillStyle = p.col; m.beginPath(); m.arc(px, py, p.sz, 0, 7); m.fill(); m.globalAlpha = 1;
         }
       }
-
       if (R.wet) {
-        m.fillStyle = 'rgba(10,14,24,.22)'; m.fillRect(0, 0, w, h * .905);
-        m.strokeStyle = 'rgba(185,220,250,.48)'; m.lineWidth = 1;
-        for (let k = 0; k < 68; k++) {
-          const rx = (hs(k) * w + RT.T * 90 + me.v * 4) % w, ry = (hs(k + 5) * h * .9 + RT.T * 460) % (h * .9);
-          m.beginPath(); m.moveTo(rx, ry); m.lineTo(rx - 4, ry + 11); m.stroke();
-        }
+        m.fillStyle = 'rgba(10,14,24,.22)'; m.fillRect(0, 0, w, h * .905); m.strokeStyle = 'rgba(185,220,250,.48)'; m.lineWidth = 1;
+        for (let k = 0; k < 68; k++) { const rx = (hs(k) * w + RT.T * 90 + me.v * 4) % w, ry = (hs(k + 5) * h * .9 + RT.T * 460) % (h * .9); m.beginPath(); m.moveTo(rx, ry); m.lineTo(rx - 4, ry + 11); m.stroke(); }
       }
       m.restore();
 
       if (R.pf) {
         m.fillStyle = '#000'; m.fillRect(0, 0, w, h * .1); m.fillRect(0, h * .9, w, h * .1);
-        m.fillStyle = '#d99a38'; m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'center';
-        m.fillText('● ФОТОФИНИШ · SLOW-MO', w / 2, h * .068);
+        m.fillStyle = '#d99a38'; m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'center'; m.fillText('● ФОТОФИНИШ · SLOW-MO', w / 2, h * .068);
       } else {
         m.fillStyle = 'rgba(11,14,20,.84)'; rrect(m, 8, 7, w - 16, 36, 6); m.fill();
         const sg = R.t, L = [sg > 1, sg > 1.5, sg > 2, sg > 2.6];
-        ['#e8ba4a', '#e8ba4a', '#e8ba4a', '#3fb977'].forEach((c, k) => {
-          m.fillStyle = L[k] ? c : '#242b38'; m.beginPath(); m.arc(20 + k * 14, 18, 4.5, 0, 7); m.fill();
-        });
-        m.fillStyle = R.online ? '#7ad4ff' : (R.boss ? '#f0c44d' : '#dce1f0');
-        m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'left';
+        ['#e8ba4a', '#e8ba4a', '#e8ba4a', '#3fb977'].forEach((c, k) => { m.fillStyle = L[k] ? c : '#242b38'; m.beginPath(); m.arc(20 + k * 14, 18, 4.5, 0, 7); m.fill(); });
+        m.fillStyle = R.online ? '#7ad4ff' : (R.boss ? '#f0c44d' : '#dce1f0'); m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'left';
         const clanPre = R.oppClan ? `[${R.oppClan}] ` : '';
         m.fillText(R.ta ? 'TIME ATTACK · ' + DIST[R.dk].n : clanPre + R.nm + ' · ' + CARS[R.ci].n, 76, 22);
         if (R.oppPlate && R.oppPlate.style) drawPlateCanvas(m, w - 84, 10, R.oppPlate, .74);
-
-        m.fillStyle = '#232938'; m.fillRect(14, 32, w - 28, 4);
-        m.fillStyle = '#d99a38'; m.fillRect(14, 32, (w - 28) * Math.max(0, Math.min(1, me.x / R.D)), 4);
+        m.fillStyle = '#232938'; m.fillRect(14, 32, w - 28, 4); m.fillStyle = '#d99a38'; m.fillRect(14, 32, (w - 28) * Math.max(0, Math.min(1, me.x / R.D)), 4);
         if (!R.ta) { m.fillStyle = '#c94552'; m.fillRect(14 + (w - 28) * Math.max(0, Math.min(1, ai.x / R.D)) - 1, 30, 2, 8); }
-
         const zone = trackGripAt(R.dk, me.x);
         const surfLab = { asphalt: 'АСФАЛЬТ', patched: 'ЛАТКИ', puddle: 'ЛУЖА!', gravel: 'ГРАВИЙ!', concrete: 'ПЛИТЫ', rubber: 'ТРЕК', dragstrip: 'СТРИП', wave: 'ВОЛНЫ' }[zone.type] || '';
         m.fillStyle = '#fff'; m.font = '700 10.5px "JetBrains Mono",monospace'; m.textAlign = 'left';
-        const leftTxt = R.ph === 'finish'
-          ? (me.v > 1 ? `ТОРМОЖЕНИЕ · ${Math.round(me.v * 3.6)} км/ч` : 'ФИНИШ · ОСТАНОВКА')
-          : `${(R.myT || R.clock).toFixed(2)}c · ${Math.min(R.D, Math.max(0, Math.round(me.x)))}/${R.D}м · ${surfLab}`;
-        m.fillText(leftTxt, 12, h - 5);
-        m.textAlign = 'right';
+        const leftTxt = R.ph === 'finish' ? (me.v > 1 ? `ТОРМОЖЕНИЕ · ${Math.round(me.v * 3.6)} км/ч` : 'ФИНИШ · ОСТАНОВКА') : `${(R.myT || R.clock).toFixed(2)}c · ${Math.min(R.D, Math.max(0, Math.round(me.x)))}/${R.D}м · ${surfLab}`;
+        m.fillText(leftTxt, 12, h - 5); m.textAlign = 'right';
         if (R.ta) { m.fillStyle = '#52a5e0'; m.fillText(R.pb ? 'PB ' + R.pb.toFixed(2) + 'c' : '—', w - 12, h - 5); }
         else { const df = me.x - ai.x; m.fillStyle = df >= 0 ? '#3fb977' : '#e05252'; m.fillText((df >= 0 ? '+' : '') + df.toFixed(1) + ' м', w - 12, h - 5); }
-
         if (R.online && R.t < 2.75) drawOnlineVsBanner(w, h, R);
       }
-      if (RT.toastT > 0) {
-        m.textAlign = 'center'; m.font = '700 15px "JetBrains Mono",monospace';
-        m.fillStyle = '#090b10'; m.fillText(RT.toast, w / 2 + 1.5, h * .44 + 1.5);
-        m.fillStyle = '#fff'; m.fillText(RT.toast, w / 2, h * .44);
-      }
+      if (RT.toastT > 0) { m.textAlign = 'center'; m.font = '700 15px "JetBrains Mono",monospace'; m.fillStyle = '#090b10'; m.fillText(RT.toast, w / 2 + 1.5, h * .44 + 1.5); m.fillStyle = '#fff'; m.fillText(RT.toast, w / 2, h * .44); }
       if (R.ph !== 'finish') gauges();
     }
     if (RT.mode === 'city' || RT.mode === 'wash') cityHud(w, h);
   }
 
-  // ===== ПРИБОРКА И ДИНО-ГРАФИК =====
   function cvs(id) {
     const c = $(id); if (!c) return null;
     const w = c.clientWidth, h = c.clientHeight, dp = Math.min(devicePixelRatio || 1, 2);
@@ -1076,56 +882,42 @@
   }
   function gauges() {
     const k = cvs('#gg'); if (!k || !RT.R) return;
-    const { x, w, h } = k, me = RT.R.me, r = Math.min(h * .46, w * .21);
-    const mx = Math.ceil(me.max / 1000) * 1000, gz = .86 - .012 * me.clt;
+    const { x, w, h } = k, me = RT.R.me, r = Math.min(h * .46, w * .21), mx = Math.ceil(me.max / 1000) * 1000, gz = .86 - .012 * me.clt;
     const dial = (cx, cy, val, max, step, lab, red, fmt) => {
-      x.lineWidth = 4; x.strokeStyle = '#232838';
-      x.beginPath(); x.arc(cx, cy, r, .75 * Math.PI, 2.25 * Math.PI); x.stroke();
+      x.lineWidth = 4; x.strokeStyle = '#232838'; x.beginPath(); x.arc(cx, cy, r, .75 * Math.PI, 2.25 * Math.PI); x.stroke();
       if (red) {
         x.strokeStyle = '#3fb977'; x.beginPath(); x.arc(cx, cy, r, (.75 + 1.5 * red * gz / .93) * Math.PI, (.75 + 1.5 * red) * Math.PI); x.stroke();
         x.strokeStyle = '#9e2634'; x.beginPath(); x.arc(cx, cy, r, (.75 + 1.5 * red) * Math.PI, 2.25 * Math.PI); x.stroke();
       }
       x.fillStyle = '#8b95a8'; x.font = '700 8px "JetBrains Mono",monospace'; x.textAlign = 'center';
       for (let v = 0; v <= max; v += step) {
-        const a = (.75 + 1.5 * v / max) * Math.PI;
-        x.strokeStyle = '#5c667d'; x.lineWidth = 1.5;
+        const a = (.75 + 1.5 * v / max) * Math.PI; x.strokeStyle = '#5c667d'; x.lineWidth = 1.5;
         x.beginPath(); x.moveTo(cx + Math.cos(a) * (r - 6), cy + Math.sin(a) * (r - 6)); x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); x.stroke();
         x.fillText(fmt(v), cx + Math.cos(a) * (r - 15), cy + Math.sin(a) * (r - 15) + 3);
       }
       const a = (.75 + 1.5 * Math.min(1.03, Math.abs(val) / max)) * Math.PI;
-      x.strokeStyle = '#d99a38'; x.lineWidth = 2.6;
-      x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4)); x.stroke();
+      x.strokeStyle = '#d99a38'; x.lineWidth = 2.6; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4)); x.stroke();
       x.fillStyle = '#d99a38'; x.beginPath(); x.arc(cx, cy, 3.5, 0, 7); x.fill();
       x.fillStyle = '#8b95a8'; x.font = '700 9px "JetBrains Mono",monospace'; x.fillText(lab, cx, cy + r * .66);
     };
     dial(w * .22, h * .53, me.rpm, mx, 1000, 'RPM x1000', me.max * .93 / mx, v => v / 1000);
     dial(w * .78, h * .53, Math.abs(me.v) * 3.6, 420, 100, 'KM/H', 0, v => v);
-
     const q = me.rpm / me.max;
-    x.fillStyle = q > gz && q < .985 ? '#3fb977' : q >= .985 ? '#c94552' : '#232838';
-    x.beginPath(); x.arc(w * .5, 16, 6.5, 0, 7); x.fill();
+    x.fillStyle = q > gz && q < .985 ? '#3fb977' : q >= .985 ? '#c94552' : '#232838'; x.beginPath(); x.arc(w * .5, 16, 6.5, 0, 7); x.fill();
     const gTxt = me.gear === -1 ? 'R' : (me.gear || 'N');
     x.fillStyle = me.sf > 0 ? '#fff' : (me.gear === -1 ? '#c94552' : '#d99a38');
-    x.font = `700 ${me.sf > 0 ? 34 : 30}px "JetBrains Mono",monospace`; x.textAlign = 'center';
-    x.fillText(gTxt, w * .5, h * .55 + 5);
-    // Индикатор пробуксовки / зацепа под номером передачи
-    if ((me.slipLevel || 0) > .25) {
-      x.fillStyle = '#e8ba4a'; x.font = '700 8px "JetBrains Mono",monospace'; x.fillText('БУКС!', w * .5, h * .55 + 21);
-    } else {
-      x.fillStyle = '#8b95a8'; x.font = '700 8px "JetBrains Mono",monospace'; x.fillText(`КПП ${me.maxG} MT`, w * .5, h * .55 + 21);
-    }
-    x.fillStyle = '#232838'; x.fillRect(w * .5 - 38, h - 15, 76, 7);
-    x.fillStyle = '#52a5e0'; x.fillRect(w * .5 - 38, h - 15, 76 * (me.infNit ? 1 : Math.min(1, me.nt / me.nt0)), 7);
+    x.font = `700 ${me.sf > 0 ? 34 : 30}px "JetBrains Mono",monospace`; x.textAlign = 'center'; x.fillText(gTxt, w * .5, h * .55 + 5);
+    if ((me.slipLevel || 0) > .25) { x.fillStyle = '#e8ba4a'; x.font = '700 8px "JetBrains Mono",monospace'; x.fillText('БУКС!', w * .5, h * .55 + 21); }
+    else { x.fillStyle = '#8b95a8'; x.font = '700 8px "JetBrains Mono",monospace'; x.fillText(`КПП ${me.maxG} MT`, w * .5, h * .55 + 21); }
+    x.fillStyle = '#232838'; x.fillRect(w * .5 - 38, h - 15, 76, 7); x.fillStyle = '#52a5e0'; x.fillRect(w * .5 - 38, h - 15, 76 * (me.infNit ? 1 : Math.min(1, me.nt / me.nt0)), 7);
   }
   function dynoChart() {
     const k = cvs('#dy'); if (!k) return;
     const { x, w, h } = k, s = stats(S.cur), mx = CARS[S.cur].rpmMax || 7800, dy = RT.dy;
-    const hp = r => s.hp * Math.max(.14, 1 - 2.1 * (r - .85) ** 2);
-    const tq = r => hp(r) * 7127 / (r * mx), X = r => 28 + (r - .14) / .86 * (w - 40);
+    const hp = r => s.hp * Math.max(.14, 1 - 2.1 * (r - .85) ** 2), tq = r => hp(r) * 7127 / (r * mx), X = r => 28 + (r - .14) / .86 * (w - 40);
     let pkT = 0; for (let r = .14; r <= 1; r += .01) pkT = Math.max(pkT, tq(r));
     x.strokeStyle = '#1f2533'; x.lineWidth = 1;
     for (let i = 1; i < 5; i++) { x.beginPath(); x.moveTo(28, h * i / 5); x.lineTo(w - 12, h * i / 5); x.stroke(); }
-    for (let i = 0; i <= 4; i++) { const gx = 28 + (w - 40) * i / 4; x.beginPath(); x.moveTo(gx, 18); x.lineTo(gx, h - 16); x.stroke(); }
     const curR = .14 + .86 * dy.p;
     const line = (f, mxv, col) => {
       x.strokeStyle = col; x.lineWidth = 2.4; x.beginPath();
@@ -1133,15 +925,15 @@
       x.stroke();
     };
     line(hp, s.hp * 1.08, '#d99a38'); line(tq, pkT * 1.08, '#52a5e0');
-    const cx = X(curR); x.strokeStyle = 'rgba(255,255,255,.32)'; x.beginPath(); x.moveTo(cx, 18); x.lineTo(cx, h - 16); x.stroke();
     x.font = '700 10px "JetBrains Mono",monospace';
     x.fillStyle = '#d99a38'; x.textAlign = 'left'; x.fillText(`HP: ${Math.round(hp(curR))} (Пик ${s.hp})`, 10, 13);
     x.fillStyle = '#52a5e0'; x.textAlign = 'right'; x.fillText(`Н·м: ${Math.round(tq(curR))} (Пик ${Math.round(pkT)})`, w - 10, 13);
     x.fillStyle = '#8b95a8'; x.textAlign = 'center'; x.fillText(`${Math.round(curR * mx)} RPM · ${CARS[S.cur].drive.toUpperCase()} · ${CARS[S.cur].g} MT`, w / 2, h - 4);
   }
 
-  // ===== СВОБОДНАЯ ЕЗДА В ГОРОДЕ (3 СЦЕНЫ: ГОРОД, ДРИФТ-АРЕНА, ШОССЕ) =====
-  const TS = 28, BLK = 14, RW = 3, md = (a, n) => ((a % n) + n) % n;
+  // ===== 2.5D-ГОРОД С ОБЪЁМНЫМИ ДОМАМИ, ВАФЕЛЬНЫМИ ПЕРЕКРЁСТКАМИ, ПАРКОВКАМИ И НЕОНОМ =====
+  const TS = 34, BLK = 14, RW = 4, BLK_PX = TS * BLK; // Широкие реалистичные улицы (4 тайла = 136px)
+  const md = (a, n) => ((a % n) + n) % n;
   const JN = { delivery: 'ДОСТАВКА', drift: 'ДРИФТ', chase: 'ПОГОНЯ' };
   const curCityDk = () => (RT.cityLoc != null ? RT.cityLoc : 0);
 
@@ -1149,35 +941,40 @@
     if (bx === 3 && by === 2) return 'garage_hub';
     if (bx === 3 && by === 3) return 'gas';
     if (bx === 2 && by === 3) return 'drift_club';
-    if (bx === 2 && by === 2) return 'res';
+    if (bx === 2 && by === 2) return 'chinatown';
     const h = hs(bx * 7.3 + by * 13.9);
-    if (h < .16) return 'parking';
-    if (h < .28) return 'gas';
-    if (h < .42) return 'park';
-    if (h < .54) return 'plaza';
-    if (h < .68) return 'ind';
-    if (h < .82) return 'heli';
-    return 'res';
+    if (h < .18) return 'parking_bay';
+    if (h < .32) return 'chinatown';
+    if (h < .46) return 'brick_mid';
+    if (h < .60) return 'park';
+    if (h < .74) return 'ind';
+    if (h < .88) return 'tower';
+    return 'gas';
   }
+
   function solidGrid(x, y) {
     const tx = Math.floor(x / TS), ty = Math.floor(y / TS), ux = md(tx, BLK), uy = md(ty, BLK);
     if (ux < RW || uy < RW || ux === RW || ux === BLK - 1 || uy === RW || uy === BLK - 1) return false;
     const bt = blockType(Math.floor(tx / BLK), Math.floor(ty / BLK));
-    if (bt === 'parking') return false;
-    if (bt === 'gas' || bt === 'garage_hub' || bt === 'drift_club') return ux >= 7 && ux <= 10 && uy >= 6 && uy <= 10;
-    if (bt === 'plaza') return ux >= 7 && ux <= 9 && uy >= 7 && uy <= 9;
-    if (bt === 'park') return ux >= 6 && ux <= 10 && uy >= 6 && uy <= 10;
-    if (bt === 'ind') return uy !== 8 && ux !== 8;
+    if (bt === 'parking_bay') return ux >= 7; // Левая часть открыта под парковочные карманы!
+    if (bt === 'gas' || bt === 'garage_hub' || bt === 'drift_club') return ux >= 7 && ux <= 11 && uy >= 6 && uy <= 11;
+    if (bt === 'park') return ux >= 7 && ux <= 10 && uy >= 7 && uy <= 10;
+    if (bt === 'ind') return uy !== 9 && ux !== 9;
     return true;
   }
 
   const np = n => n.v ? [n.fix, n.pos] : [n.pos, n.fix];
   function npcGrid(init) {
     const v = Math.random() < .5, d = Math.random() < .5 ? 1 : -1, c = RT.C;
-    const i = Math.round((v ? c.x : c.y) / (BLK * TS)) + Math.floor(Math.random() * 3) - 1;
-    const al = v ? c.y : c.x, off = init ? Math.random() * 750 - 375 : (Math.random() < .5 ? 1 : -1) * (460 + Math.random() * 90);
-    const sp = 55 + Math.random() * 40;
-    return { v, d, fix: i * BLK * TS + (v ? (d > 0 ? 22 : 62) : (d > 0 ? 62 : 22)), pos: al + off, sp, b: sp, c: Math.floor(Math.random() * COL.length), p: CARS[Math.floor(Math.random() * CARS.length)].p };
+    const i = Math.round((v ? c.x : c.y) / BLK_PX) + Math.floor(Math.random() * 3) - 1;
+    const al = v ? c.y : c.x, off = init ? Math.random() * 820 - 410 : (Math.random() < .5 ? 1 : -1) * (520 + Math.random() * 100);
+    const sp = 58 + Math.random() * 44;
+    return {
+      v, d,
+      fix: i * BLK_PX + (v ? (d > 0 ? 34 : 102) : (d > 0 ? 102 : 34)),
+      pos: al + off, sp, b: sp,
+      c: Math.floor(Math.random() * COL.length), p: CARS[Math.floor(Math.random() * CARS.length)].p
+    };
   }
 
   let hwyCars = [], tandemAng = 0;
@@ -1194,8 +991,8 @@
     };
     if (RT.cityScene === 'grid') {
       const [sx, sy] = D.spawn || [3, 3];
-      RT.C.x = sx * BLK * TS + 42; RT.C.y = sy * BLK * TS + 68; RT.C.a = -Math.PI / 2;
-      RT.N = []; for (let k = 0; k < 9; k++) RT.N.push(npcGrid(true));
+      RT.C.x = sx * BLK_PX + 68; RT.C.y = sy * BLK_PX + 68; RT.C.a = -Math.PI / 2;
+      RT.N = []; for (let k = 0; k < 10; k++) RT.N.push(npcGrid(true));
     } else if (RT.cityScene === 'drift_arena') {
       RT.C.x = 0; RT.C.y = 175; RT.C.a = 0; RT.N = [];
     } else {
@@ -1215,20 +1012,16 @@
   function enterCity(dk) {
     if (!S.o[S.cur]) return;
     document.body.classList.add('city');
-    document.body.classList.remove('mapmode');
+    document.body.classList.remove('mapmode', 'sheet-open', 'gar-open');
     document.body.classList.toggle('btnctl', S.set.ctl === 'btn');
     window.NDMap?.setActive(false);
-    RT.garOpen = false;
-    RT.mode = 'city';
+    RT.garOpen = false; RT.mode = 'city';
     setupScene(dk != null ? dk : (RT.cityLoc || 0));
     window.NDAudio?.init();
     say(DIST[RT.cityLoc].full.toUpperCase(), 1.8);
     ui();
   }
-  function teleportToLoc(dk) {
-    if (RT.mode !== 'city') enterCity(dk);
-    else { setupScene(dk); say('РАЙОН: ' + DIST[dk].full.toUpperCase(), 1.6); }
-  }
+  function teleportToLoc(dk) { if (RT.mode !== 'city') enterCity(dk); else { setupScene(dk); say('РАЙОН: ' + DIST[dk].full.toUpperCase(), 1.6); } }
   function exitCity() {
     document.body.classList.remove('city');
     RT.mode = 'map'; RT.C = null; RT.J = null; RT.COP = null; RT.nearSpot = null;
@@ -1243,10 +1036,10 @@
     if (ord.kind === 'street' || ord.kind === 'ta' || ord.kind === 'clan') {
       const dk = ord.dk || 0, s = stats(S.cur);
       if (ord.kind === 'ta') {
-        startRace(false, { ta: 1, name: ord.title, car: 0, hp: 100, prize: ord.pay, dist: DIST[dk].dist, wet: DIST[dk].wet, dk });
+        startRace(null, { ta: 1, name: ord.title, car: 0, hp: 100, prize: ord.pay, dist: DIST[dk].dist, wet: DIST[dk].wet, dk });
       } else {
         const ci = Math.floor(Math.random() * CARS.length);
-        startRace(false, {
+        startRace(null, {
           clanOrder: ord.kind === 'clan', name: ord.title, car: ci,
           hp: Math.max(72, Math.round((s.pi * (.91 + Math.random() * .11) * CARS[ci].w) / 1000)),
           prize: ord.pay, dist: DIST[dk].dist, wet: DIST[dk].wet, dk
@@ -1257,19 +1050,19 @@
     const targetDk = ord.kind === 'drift' ? 1 : (ord.dk || 0);
     enterCity(targetDk);
     const c = RT.C;
-    RT.J = { k: ord.kind, title: ord.title, pay: ord.pay, int: 100, sc: 0, cb: 0, t: ord.kind === 'drift' ? 45 : (ord.kind === 'chase' ? 35 : 44), tx: 1e9, ty: 1e9 };
+    RT.J = { k: ord.kind, title: ord.title, pay: ord.pay, int: 100, sc: 0, cb: 0, t: ord.kind === 'drift' ? 45 : (ord.kind === 'chase' ? 35 : 46), tx: 1e9, ty: 1e9 };
     if (ord.kind === 'delivery') {
-      const an = Math.random() * 7, d = 520 + Math.random() * 480;
-      RT.J.tx = Math.round((c.x + Math.cos(an) * d - 42) / (BLK * TS)) * BLK * TS + 42;
-      RT.J.ty = Math.round((c.y + Math.sin(an) * d - 42) / (BLK * TS)) * BLK * TS + 42;
+      const an = Math.random() * 7, d = 620 + Math.random() * 520;
+      RT.J.tx = Math.round((c.x + Math.cos(an) * d - 68) / BLK_PX) * BLK_PX + 68;
+      RT.J.ty = Math.round((c.y + Math.sin(an) * d - 68) / BLK_PX) * BLK_PX + 68;
       say('ДОСТАВКА: ЕДЬ К ЗЕЛЁНОЙ МЕТКЕ!', 2.0);
     } else if (ord.kind === 'drift') say('ДРИФТ-АРЕНА: 45 СЕКУНД!', 2.0);
-    else if (ord.kind === 'chase') { RT.COP = { x: c.x, y: c.y + 190, a: -Math.PI / 2, caught: 0 }; say('УЙДИ ОТ ПОЛИЦИИ!', 2.0); }
+    else if (ord.kind === 'chase') { RT.COP = { x: c.x, y: c.y + 210, a: -Math.PI / 2, caught: 0 }; say('УЙДИ ОТ ПОЛИЦИИ!', 2.0); }
   }
 
   function endJob(ok, pay) {
     pay = Math.round(pay * clanCashMult());
-    if (ok) { S.cash += pay; S.jobs++; S.rep += 10; save(); window.NDAudio?.beep(880, .18); }
+    if (ok) { S.cash += pay; S.jobs++; S.rep += 12; save(); window.NDAudio?.beep(880, .18); }
     else window.NDAudio?.beep(200, .3, 'sawtooth');
     say(ok ? 'ЗАКАЗ ВЫПОЛНЕН +' + fmt$(pay) : 'ЗАКАЗ ПРОВАЛЕН', 2.2);
     RT.J = null; RT.COP = null;
@@ -1286,9 +1079,7 @@
   function cityStep(dt) {
     const c = RT.C, jy = RT.jy, K = RT.K; if (!c) return;
     const dk = curCityDk(), wet = DIST[dk].wet, tire = st(S.cur).tire;
-    const sp = Math.hypot(c.vx, c.vy);
-    const drf = !!(c.drf || K.ShiftLeft || K.KeyC);
-    const nit = (c.nit || K.KeyN) && c.n2 > 0;
+    const sp = Math.hypot(c.vx, c.vy), drf = !!(c.drf || K.ShiftLeft || K.KeyC), nit = (c.nit || K.KeyN) && c.n2 > 0;
     const isBtn = S.set.ctl === 'btn';
 
     let th = 0, rev = false, steer = 0;
@@ -1296,8 +1087,7 @@
       steer = (c.rt || K.KeyD || K.ArrowRight ? 1 : 0) - (c.lt || K.KeyA || K.ArrowLeft ? 1 : 0);
       th = (c.gasB || K.KeyW || K.ArrowUp) ? 1 : 0;
       rev = !!(c.brake || K.KeyS || K.ArrowDown || K.Space);
-      const spdFactor = Math.min(1, sp / 26);
-      const steerRate = (drf ? 4.0 : 3.0) + c.sus * .14;
+      const spdFactor = Math.min(1, sp / 26), steerRate = (drf ? 4.0 : 3.0) + c.sus * .14;
       const targetAv = steer * steerRate * (sp > 6 ? (.4 + .6 * spdFactor) : 0) * (c.vf < -5 ? -1 : 1);
       c.av = (c.av || 0) + (targetAv - (c.av || 0)) * Math.min(1, dt * (drf ? 8.5 : 14));
       c.a += c.av * dt;
@@ -1319,22 +1109,14 @@
     const fx = Math.cos(c.a), fy = Math.sin(c.a);
     let vf = c.vx * fx + c.vy * fy, vl = -c.vx * fy + c.vy * fx;
     if (nit) c.n2 = Math.max(0, c.n2 - dt * .28);
-
-    if (rev) {
-      if (vf > 12) vf -= Math.min(vf, c.ac * 2.3 * c.brk * dt);
-      else vf = Math.max(-75, vf - c.ac * .75 * dt);
-    } else if (th > 0) vf += th * c.ac * (nit ? 1.85 : (drf ? 1.08 : 1)) * dt;
+    if (rev) { if (vf > 12) vf -= Math.min(vf, c.ac * 2.3 * c.brk * dt); else vf = Math.max(-75, vf - c.ac * .75 * dt); }
+    else if (th > 0) vf += th * c.ac * (nit ? 1.85 : (drf ? 1.08 : 1)) * dt;
 
     if (drf && sp > 30) {
-      vl += steer * Math.min(155, sp) * 1.38 * dt;
-      vl *= Math.exp(-(wet ? 1.4 : 2.1) * dt);
-      vl = Math.max(-150, Math.min(150, vl));
-      vf *= Math.exp(-.24 * dt);
+      vl += steer * Math.min(155, sp) * 1.38 * dt; vl *= Math.exp(-(wet ? 1.4 : 2.1) * dt); vl = Math.max(-150, Math.min(150, vl)); vf *= Math.exp(-.24 * dt);
     } else {
-      const tireM = tire < 30 ? .62 : 1;
-      const latGrip = ((wet ? 4.4 : 7.8) + c.sus * .45) * tireM;
-      vl *= Math.exp(-latGrip * dt);
-      vf *= Math.exp(-(th ? .32 : 1.15) * dt);
+      const tireM = tire < 30 ? .62 : 1, latGrip = ((wet ? 4.4 : 7.8) + c.sus * .45) * tireM;
+      vl *= Math.exp(-latGrip * dt); vf *= Math.exp(-(th ? .32 : 1.15) * dt);
     }
     vf = Math.min(vf, c.mv * (nit ? 1.38 : 1));
     c.vf = vf; c.vx = fx * vf - fy * vl; c.vy = fy * vf + fx * vl; c.vl = vl;
@@ -1342,7 +1124,6 @@
     const slipAng = sp > 34 ? Math.atan2(Math.abs(vl), Math.max(18, Math.abs(vf))) * 180 / Math.PI : 0;
     c.dAng = slipAng;
     const isSliding = sp > 40 && slipAng > 13 && slipAng < 78;
-
     const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt;
     RT.nearSpot = null;
 
@@ -1359,21 +1140,21 @@
         const dx = Math.abs(c.x - tc.x), dy = Math.abs(c.y - tc.y);
         if (dx < 22 && dy < (tc.truck ? 38 : 26)) { hitCity(sp); c.vx *= -.4; c.vy *= .35; }
         else if (!tc.passed && dy < 32 && dx < 46 && sp > 125) {
-          tc.passed = true; const bon = Math.round(180 * clanCashMult()); S.cash += bon; save(); window.NDAudio?.beep(920, .06); say(`ОБГОН +${fmt$(bon)}`, 1.1);
+          tc.passed = true; const bon = Math.round(480 * (DIST[dk].payMul || 1) * clanCashMult()); S.cash += bon; save(); window.NDAudio?.beep(920, .06); say(`ОБГОН +${fmt$(bon)}`, 1.1);
         }
       });
     } else {
-      if (solidGrid(nx + fx * 14, ny + fy * 14) || solidGrid(nx, ny)) { hitCity(sp); c.vx *= -.32; c.vy *= -.32; } else { c.x = nx; c.y = ny; }
-      const bx = Math.floor(c.x / (BLK * TS)), by = Math.floor(c.y / (BLK * TS));
-      if (Math.hypot(c.x - (3 * BLK * TS + 7 * TS), c.y - (2 * BLK * TS + 12.5 * TS)) < 76) RT.nearSpot = { id: 'garage', label: 'ВОЙТИ В GARAGE' };
-      else if (Math.hypot(c.x - (3 * BLK * TS + 7 * TS), c.y - (3 * BLK * TS + 4.5 * TS)) < 76 || (blockType(bx, by) === 'gas' && Math.hypot(c.x - (bx * BLK * TS + 7 * TS), c.y - (by * BLK * TS + 7 * TS)) < 75)) RT.nearSpot = { id: 'gas', label: 'АЗС: ШИНЫ + N2O' };
-      else if (Math.hypot(c.x - (2 * BLK * TS + 11.5 * TS), c.y - (3 * BLK * TS + 4.5 * TS)) < 76) RT.nearSpot = { id: 'drift_club', label: 'В ДРИФТ-АРЕНА' };
+      if (solidGrid(nx + fx * 15, ny + fy * 15) || solidGrid(nx, ny)) { hitCity(sp); c.vx *= -.32; c.vy *= -.32; } else { c.x = nx; c.y = ny; }
+      const bx = Math.floor(c.x / BLK_PX), by = Math.floor(c.y / BLK_PX);
+      if (Math.hypot(c.x - (3 * BLK_PX + 7 * TS), c.y - (2 * BLK_PX + 12.5 * TS)) < 90) RT.nearSpot = { id: 'garage', label: 'ВОЙТИ В GARAGE' };
+      else if (Math.hypot(c.x - (3 * BLK_PX + 7 * TS), c.y - (3 * BLK_PX + 5 * TS)) < 90 || (blockType(bx, by) === 'gas' && Math.hypot(c.x - (bx * BLK_PX + 7 * TS), c.y - (by * BLK_PX + 7 * TS)) < 88)) RT.nearSpot = { id: 'gas', label: 'АЗС: ШИНЫ + N2O' };
+      else if (Math.hypot(c.x - (2 * BLK_PX + 11.5 * TS), c.y - (3 * BLK_PX + 5 * TS)) < 90) RT.nearSpot = { id: 'drift_club', label: 'В ДРИФТ-АРЕНУ' };
 
       RT.N.forEach((n, k) => {
         n.pos += n.d * n.sp * dt; n.sp = Math.min(n.b, n.sp + 30 * dt);
         const [wx, wy] = np(n), al = n.v ? c.y : c.x;
-        if (Math.abs(n.pos - al) > 620) RT.N[k] = npcGrid(false);
-        else if (Math.hypot(wx - c.x, wy - c.y) < 26) { hitCity(sp); c.vx *= .5; c.vy *= .5; n.sp = 8; c.x += (c.x - wx) * .2; c.y += (c.y - wy) * .2; }
+        if (Math.abs(n.pos - al) > 720) RT.N[k] = npcGrid(false);
+        else if (Math.hypot(wx - c.x, wy - c.y) < 28) { hitCity(sp); c.vx *= .5; c.vy *= .5; n.sp = 8; c.x += (c.x - wx) * .2; c.y += (c.y - wy) * .2; }
       });
     }
 
@@ -1387,7 +1168,7 @@
     } else if (c.dTim > 0) {
       c.dTim -= dt;
       if (c.dTim <= 0 && c.dPts >= 120) {
-        const cash = Math.min(2200, Math.round(c.dPts * .18)); S.cash += cash; save(); window.NDAudio?.beep(820, .09);
+        const cash = Math.min(28000, Math.round(c.dPts * .32 * (DIST[dk].payMul || 1))); S.cash += cash; save(); window.NDAudio?.beep(820, .09);
         say(`ДРИФТ ${Math.round(c.dPts)} · +${fmt$(cash)}`, 1.7); c.dPts = 0; c.dMul = 1;
       } else if (c.dTim <= 0) { c.dPts = 0; c.dMul = 1; }
     }
@@ -1406,32 +1187,29 @@
       cop.a += Math.max(-3.2 * dt, Math.min(3.2 * dt, da));
       const cSpd = Math.min(c.mv * .94, 175 + distC * .12);
       cop.x += Math.cos(cop.a) * cSpd * dt; cop.y += Math.sin(cop.a) * cSpd * dt;
-      if (distC < 26) { cop.caught += dt; if (cop.caught > 1.2) { const fine = Math.min(S.cash, 600); S.cash -= fine; save(); endJob(false, 0); say(`ШТРАФ -${fmt$(fine)}`, 2.2); } }
+      if (distC < 26) { cop.caught += dt; if (cop.caught > 1.2) { const fine = Math.min(S.cash, 900); S.cash -= fine; save(); endJob(false, 0); say(`ШТРАФ -${fmt$(fine)}`, 2.2); } }
       else cop.caught = Math.max(0, cop.caught - dt);
     }
 
     if (RT.J) {
       const J = RT.J; J.t -= dt;
-      if (J.k === 'delivery' && Math.hypot(c.x - J.tx, c.y - J.ty) < 46) endJob(true, Math.round(J.pay * J.int / 100));
+      if (J.k === 'delivery' && Math.hypot(c.x - J.tx, c.y - J.ty) < 52) endJob(true, Math.round(J.pay * J.int / 100));
       else if (J.k === 'drift') {
         if (isSliding) { J.cb = Math.min(8, J.cb + dt * .55); J.sc += (slipAng * 2.2 + sp * .4) * dt * (1 + J.cb * .5) * clanDriftMult(); }
         else J.cb = Math.max(0, J.cb - dt * .9);
-        if (J.t <= 0) endJob(true, Math.max(J.pay, Math.round(J.sc * .32)));
+        if (J.t <= 0) endJob(true, Math.max(J.pay, Math.round(J.sc * .42)));
       } else if (J.k === 'chase' && J.t <= 0) endJob(true, J.pay);
       else if (J.t <= 0 && J.k !== 'drift' && J.k !== 'chase') endJob(false, 0);
     }
 
-    const zt = RT.zb * (sp > 155 ? .84 : 1); RT.zoom += (zt - RT.zoom) * Math.min(1, dt * 3);
-    const camLeadX = RT.cityScene === 'highway' ? 0 : c.vx * .28;
-    const camLeadY = RT.cityScene === 'highway' ? -90 : c.vy * .28;
+    const zt = RT.zb * (sp > 160 ? .85 : 1); RT.zoom += (zt - RT.zoom) * Math.min(1, dt * 3);
+    const camLeadX = RT.cityScene === 'highway' ? 0 : c.vx * .26;
+    const camLeadY = RT.cityScene === 'highway' ? -90 : c.vy * .26;
     RT.cam.x += (c.x + camLeadX - cv.clientWidth / (2 * RT.zoom) - RT.cam.x) * Math.min(1, dt * 7);
     RT.cam.y += (c.y + camLeadY - cv.clientHeight / (2 * RT.zoom) - RT.cam.y) * Math.min(1, dt * 7);
 
     const actBtn = $('#bSpot');
-    if (actBtn) {
-      if (RT.nearSpot) { actBtn.textContent = RT.nearSpot.label; actBtn.classList.remove('hidden'); }
-      else actBtn.classList.add('hidden');
-    }
+    if (actBtn) { if (RT.nearSpot) { actBtn.textContent = RT.nearSpot.label; actBtn.classList.remove('hidden'); } else actBtn.classList.add('hidden'); }
   }
 
   function triggerNearSpot() {
@@ -1449,8 +1227,8 @@
   function carTop(x, y, a, L, Wd, col, p, sp, f) {
     const [Lp, n, h, A, B, r, D, E, t] = p, u = v => L / 2 - v / Lp * L;
     m.save(); m.translate(x, y); m.rotate(a);
-    if (f && f.hl) { m.globalAlpha = f.isDay ? .06 : .2; m.fillStyle = f.hlc || '#ffe9a8'; m.beginPath(); m.moveTo(L / 2, -Wd * .3); m.lineTo(L / 2 + L * 2.2, -Wd * 1.3); m.lineTo(L / 2 + L * 2.2, Wd * 1.3); m.lineTo(L / 2, Wd * .3); m.fill(); m.globalAlpha = 1; }
-    m.fillStyle = 'rgba(0,0,0,.45)'; rrect(m, -L / 2 + 2, -Wd / 2 + 3, L, Wd, 3); m.fill();
+    if (f && f.hl) { m.globalAlpha = f.isDay ? .06 : .22; m.fillStyle = f.hlc || '#ffe69e'; m.beginPath(); m.moveTo(L / 2, -Wd * .3); m.lineTo(L / 2 + L * 2.4, -Wd * 1.4); m.lineTo(L / 2 + L * 2.4, Wd * 1.4); m.lineTo(L / 2, Wd * .3); m.fill(); m.globalAlpha = 1; }
+    m.fillStyle = 'rgba(0,0,0,.48)'; rrect(m, -L / 2 + 2, -Wd / 2 + 3, L, Wd, 3); m.fill();
     if (f && f.ni) { m.fillStyle = '#5cc8ff'; m.fillRect(-L / 2 - L * .35, -Wd * .18, L * .35, Wd * .36); }
     if (f?.truck) {
       m.fillStyle = '#cbd5e1'; rrect(m, -L * .5, -Wd * .55, L * .72, Wd * 1.1, 2); m.fill();
@@ -1474,64 +1252,97 @@
     m.restore();
   }
 
-  function drawBlockInterior(bx, by, z, cam, ct, isDay) {
-    const bt = blockType(bx, by);
-    const ox = ((bx * BLK + 4) * TS - cam.x) * z, oy = ((by * BLK + 4) * TS - cam.y) * z;
-    const sz = 9 * TS * z, t = TS * z, h = hs(bx * 3.1 + by * 7.7);
+  // ===== ПЕРСПЕКТИВНАЯ 2.5D-ЭКСТРУЗИЯ ЗДАНИЙ В ГОРОДЕ (КАК НА РЕФЕРЕНСЕ!) =====
+  function drawCity25DBuilding(x, y, bw, bh, heightK, style, signTxt, signCol, w, h, seed) {
+    const cx = x + bw * .5, cy = y + bh * .5;
+    const dx = Math.max(-72, Math.min(72, (cx - w * .5) * heightK));
+    const dy = Math.max(-72, Math.min(72, (cy - h * .5) * heightK));
+    const rx = x + dx, ry = y + dy;
 
-    if (bt === 'garage_hub') {
-      m.fillStyle = '#191d28'; m.fillRect(ox, oy, sz, sz);
-      m.fillStyle = '#222838'; m.fillRect(ox + t * .6, oy + t * 2.2, sz - t * 1.2, sz - t * 3);
-      m.strokeStyle = '#9e2634'; m.lineWidth = 2.5; m.strokeRect(ox + t * .6, oy + t * 2.2, sz - t * 1.2, sz - t * 3);
-      m.fillStyle = '#e8ecf4'; m.font = `700 ${Math.max(10, Math.round(17 * z))}px "JetBrains Mono",monospace`;
-      m.textAlign = 'center'; m.fillText('GARAGE', ox + sz * .5, oy + sz * .62);
-    } else if (bt === 'gas') {
-      m.fillStyle = '#1b1f29'; m.fillRect(ox, oy, sz, sz);
-      m.fillStyle = '#261c22'; m.fillRect(ox + t * 1.4, oy + t * 1.6, sz - t * 2.8, t * 3.2);
-      m.strokeStyle = '#d99a38'; m.lineWidth = 2.5; m.strokeRect(ox + t * 1.4, oy + t * 1.6, sz - t * 2.8, t * 3.2);
-      m.fillStyle = '#f5d061'; m.font = `700 ${Math.max(10, Math.round(17 * z))}px "JetBrains Mono",monospace`;
-      m.textAlign = 'center'; m.fillText('GAS', ox + sz * .5, oy + t * 3.4);
-    } else if (bt === 'drift_club') {
-      m.fillStyle = '#1a1726'; m.fillRect(ox, oy, sz, sz);
-      m.fillStyle = '#261c38'; m.fillRect(ox + t * .6, oy + t * .8, sz - t * 1.2, sz - t * 1.8);
-      m.strokeStyle = '#8c5ad9'; m.lineWidth = 2.5; m.strokeRect(ox + t * .6, oy + t * .8, sz - t * 1.2, sz - t * 1.8);
-      m.fillStyle = '#d4b8ff'; m.font = `700 ${Math.max(9, Math.round(14 * z))}px "JetBrains Mono",monospace`;
-      m.textAlign = 'center'; m.fillText('DRIFT CLUB', ox + sz * .5, oy + sz * .52);
-    } else if (bt === 'parking') {
-      m.fillStyle = isDay ? '#2e343e' : '#1b2029'; m.fillRect(ox, oy, sz, sz);
-      m.strokeStyle = 'rgba(235,240,248,.28)'; m.lineWidth = 1.2;
-      for (let k = 1; k < 8; k++) { m.beginPath(); m.moveTo(ox + k * t, oy + t * .4); m.lineTo(ox + k * t, oy + t * 2); m.moveTo(ox + k * t, oy + sz - t * 2); m.lineTo(ox + k * t, oy + sz - t * .4); m.stroke(); }
-    } else if (bt === 'park') {
-      m.fillStyle = isDay ? '#2e633c' : '#162921'; m.fillRect(ox, oy, sz, sz);
-      m.fillStyle = isDay ? '#2d7ab8' : '#14314c'; m.beginPath(); m.ellipse(ox + sz * .5, oy + sz * .5, t * 2.1, t * 1.5, 0, 0, 7); m.fill();
-      [[1.3, 1.3], [7.6, 1.4], [1.4, 7.5], [7.5, 7.4]].forEach(([tx, ty], idx) => {
-        m.fillStyle = idx % 2 ? '#d973b8' : '#245236'; m.beginPath(); m.arc(ox + tx * t, oy + ty * t, t * .7, 0, 7); m.fill();
-      });
-    } else if (bt === 'plaza') {
-      m.fillStyle = isDay ? '#6d7380' : '#242938'; m.fillRect(ox, oy, sz, sz);
-      m.fillStyle = '#2563eb'; m.beginPath(); m.arc(ox + sz * .5, oy + sz * .5, t * 1.4, 0, 7); m.fill();
-    } else if (bt === 'ind') {
-      m.fillStyle = '#1b1d24'; m.fillRect(ox, oy, sz, sz);
-      m.fillStyle = '#47393b'; m.fillRect(ox + t * .2, oy + t * .2, t * 3.6, t * 3.6);
-      m.fillStyle = '#334257'; m.fillRect(ox + t * 5.2, oy + t * .2, t * 3.6, t * 3.6);
-      m.fillStyle = '#3c4745'; m.fillRect(ox + t * .2, oy + t * 5.2, t * 3.6, t * 3.6);
-    } else if (bt === 'heli') {
-      m.fillStyle = ct.bldg[Math.floor(h * ct.bldg.length)]; m.fillRect(ox, oy, sz, sz);
-      m.fillStyle = '#161c29'; m.fillRect(ox + t * .7, oy + t * .7, sz - t * 1.4, sz - t * 1.4);
-      m.strokeStyle = '#d99a38'; m.lineWidth = 2; m.beginPath(); m.arc(ox + sz * .5, oy + sz * .5, t * 2.1, 0, 7); m.stroke();
-      m.fillStyle = '#d99a38'; m.font = `700 ${Math.max(10, Math.round(22 * z))}px "JetBrains Mono",monospace`; m.textAlign = 'center'; m.fillText('H', ox + sz * .5, oy + sz * .5 + 7 * z);
-    } else {
-      m.fillStyle = '#1a1e29'; m.fillRect(ox, oy, sz, sz);
-      const b1 = ct.bldg[Math.floor(h * ct.bldg.length)], b2 = ct.bldg[(Math.floor(h * ct.bldg.length) + 1) % ct.bldg.length];
-      m.fillStyle = b1; m.fillRect(ox + t * .2, oy + t * .2, t * 4.2, t * 8.6);
-      m.fillStyle = b2; m.fillRect(ox + t * 4.8, oy + t * .2, t * 4.0, t * 4.2);
-      m.fillStyle = b1; m.fillRect(ox + t * 4.8, oy + t * 4.8, t * 4.0, t * 4.0);
+    // Тень здания на тротуаре
+    m.fillStyle = 'rgba(4, 6, 12, 0.45)';
+    m.fillRect(x + 6, y + 8, bw + 6, bh + 6);
+
+    // Цвета фасадов (кирпич / восточный Чайнатаун / тёмный бетон / стекло)
+    const pal = {
+      brick:  { w1: '#7a4035', w2: '#572b23', roof: '#342c30', trim: '#8f5946' },
+      china:  { w1: '#6e3630', w2: '#4d2420', roof: '#21354a', trim: '#c9a64c' },
+      slate:  { w1: '#384154', w2: '#272f3d', roof: '#232936', trim: '#525e75' },
+      garage: { w1: '#2e384d', w2: '#1f2636', roof: '#1d2433', trim: '#9e2634' },
+      gas:    { w1: '#382a33', w2: '#241b22', roof: '#29222b', trim: '#d99a38' },
+      club:   { w1: '#33264a', w2: '#221933', roof: '#211830', trim: '#8c5ad9' }
+    }[style] || { w1: '#4a3c3a', w2: '#332826', roof: '#2a272d', trim: '#66544e' };
+
+    const drawFacade = (p1, p2, p3, p4, col) => {
+      m.fillStyle = col;
+      m.beginPath(); m.moveTo(p1[0], p1[1]); m.lineTo(p2[0], p2[1]); m.lineTo(p3[0], p3[1]); m.lineTo(p4[0], p4[1]); m.closePath(); m.fill();
+      m.strokeStyle = 'rgba(8,10,16,.55)'; m.lineWidth = 1.2; m.stroke();
+
+      // Этажи и тёплые окна на видимом фасаде
+      const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+      const cols = Math.max(2, Math.min(8, Math.floor(len / 18)));
+      const rows = style === 'gas' ? 1 : (heightK > .22 ? 4 : 3);
+      for (let r = 0; r < rows; r++) {
+        const vr = (r + 0.52) / rows;
+        for (let cl = 0; cl < cols; cl++) {
+          const vc = (cl + 0.5) / cols;
+          const wx = (p1[0] + (p2[0] - p1[0]) * vc) * (1 - vr) + (p4[0] + (p3[0] - p4[0]) * vc) * vr;
+          const wy = (p1[1] + (p2[1] - p1[1]) * vc) * (1 - vr) + (p4[1] + (p3[1] - p4[1]) * vc) * vr;
+          const lit = hs(seed * 17 + r * 11 + cl * 5) > 0.35;
+          m.fillStyle = lit ? (r === rows - 1 ? '#ffb85c' : '#ffe3a8') : '#131722';
+          m.fillRect(wx - 3.5, wy - 3, 7, 6);
+          m.strokeStyle = 'rgba(0,0,0,.45)'; m.lineWidth = 0.8; m.strokeRect(wx - 3.5, wy - 3, 7, 6);
+        }
+      }
+    };
+
+    const bTL = [x, y], bTR = [x + bw, y], bBR = [x + bw, y + bh], bBL = [x, y + bh];
+    const tTL = [rx, ry], tTR = [rx + bw, ry], tBR = [rx + bw, ry + bh], tBL = [rx, ry + bh];
+
+    if (dy < 0) drawFacade(bBL, bBR, tBR, tBL, pal.w1);
+    if (dy > 0) drawFacade(bTL, bTR, tTR, tTL, pal.w2);
+    if (dx < 0) drawFacade(bTR, bBR, tBR, tTR, pal.w2);
+    if (dx > 0) drawFacade(bTL, bBL, tBL, tTL, pal.w1);
+
+    // Крыша (черепичная пагода для china или плоская с парапетом и вентиляцией)
+    m.fillStyle = pal.roof;
+    m.fillRect(rx, ry, bw, bh);
+    m.strokeStyle = pal.trim; m.lineWidth = 2; m.strokeRect(rx + 1, ry + 1, bw - 2, bh - 2);
+
+    if (style === 'china') {
+      // Ребристая черепичная крыша с коньком (как справа снизу на референсе!)
+      m.strokeStyle = 'rgba(210, 225, 245, 0.22)'; m.lineWidth = 1.5;
+      for (let ry2 = ry + 8; ry2 < ry + bh - 6; ry2 += 7) { m.beginPath(); m.moveTo(rx + 4, ry2); m.lineTo(rx + bw - 4, ry2); m.stroke(); }
+      m.fillStyle = '#c9a64c'; m.fillRect(rx + bw * .48, ry + 4, 4, bh - 8);
+    } else if (bw > 40 && bh > 40) {
+      m.fillStyle = 'rgba(0,0,0,.22)'; m.fillRect(rx + 7, ry + 7, bw - 14, bh - 14);
+      // Блоки кондиционеров и люки на крыше
+      m.fillStyle = '#475166'; m.fillRect(rx + 12, ry + 12, 16, 12);
+      m.fillStyle = '#242a38'; m.beginPath(); m.arc(rx + 20, ry + 18, 4, 0, 7); m.fill();
+      m.fillStyle = '#3c4457'; m.fillRect(rx + bw - 26, ry + bh - 22, 14, 10);
+    }
+
+    // Неоновая вывеска на крыше / фасаде (GARAGE, GAS, DRIFT CLUB, ночные вывески)
+    if (signTxt) {
+      const sc = signCol || pal.trim;
+      const gx = rx + bw * .5, gy = ry + bh * .5;
+      const ng = m.createRadialGradient(gx, gy, 4, gx, gy, Math.max(bw, bh) * .55);
+      ng.addColorStop(0, sc + '44'); ng.addColorStop(1, 'rgba(0,0,0,0)');
+      m.fillStyle = ng; m.beginPath(); m.arc(gx, gy, Math.max(bw, bh) * .55, 0, 7); m.fill();
+
+      m.fillStyle = '#12151e';
+      const sw = Math.min(bw - 10, signTxt.length * 8 + 14);
+      rrect(m, gx - sw * .5, gy - 10, sw, 20, 4); m.fill();
+      m.strokeStyle = sc; m.lineWidth = 1.6; m.stroke();
+      m.fillStyle = '#fff'; m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'center'; m.textBaseline = 'middle';
+      m.fillText(signTxt, gx, gy + 1);
     }
   }
 
+  // ===== ОТРИСОВКА 2.5D-ГОРОДА =====
   function cityDraw(w, h) {
     const c = RT.C; if (!c) return;
-    const z = RT.zoom, cam = RT.cam, dk = curCityDk(), D = DIST[dk] || DIST[0], ct = D.ct;
+    const z = RT.zoom, cam = RT.cam, dk = curCityDk(), D = DIST[dk] || DIST[0];
     const tod = getTimeOfDay(dk, true), isDay = tod === 1;
     const P2 = (x, y) => [(x - cam.x) * z, (y - cam.y) * z];
 
@@ -1575,42 +1386,150 @@
         if (ty > -80 && ty < h + 80) carTop(tx, ty, -Math.PI / 2, (tc.truck ? 68 : 44) * z, (tc.truck ? 24 : 20) * z, COL[tc.c], tc.p, 0, { hl: 1, truck: tc.truck });
       });
     } else {
-      const x0 = Math.floor(cam.x / TS), x1 = Math.floor((cam.x + w / z) / TS);
-      const y0 = Math.floor(cam.y / TS), y1 = Math.floor((cam.y + h / z) / TS), s = Math.ceil(TS * z) + 1;
-      m.fillStyle = isDay ? '#222833' : '#0e1018'; m.fillRect(0, 0, w, h);
-      for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-        const ux = md(tx, BLK), uy = md(ty, BLK), sx = Math.floor((tx * TS - cam.x) * z), sy = Math.floor((ty * TS - cam.y) * z), rx = ux < RW, ry = uy < RW;
-        if (rx || ry) {
-          m.fillStyle = isDay ? '#353c47' : ct.road; m.fillRect(sx, sy, s, s);
-          m.fillStyle = '#c9a64c';
-          if (rx && !ry && ux === 1 && !(ty & 1)) m.fillRect(sx + (s >> 1) - 1, sy, 2, s);
-          if (ry && !rx && uy === 1 && !(tx & 1)) m.fillRect(sx, sy + (s >> 1) - 1, s, 2);
-        } else if (ux === RW || ux === BLK - 1 || uy === RW || uy === BLK - 1) {
-          m.fillStyle = isDay ? '#6d7582' : '#2e3445'; m.fillRect(sx, sy, s, s);
+      // === РЕАЛИСТИЧНЫЙ 2.5D-ГОРОД ===
+      // 1. Зернистый асфальт по всему фону
+      m.save();
+      m.translate(-(cam.x * z) % 128, -(cam.y * z) % 128);
+      m.fillStyle = getCityAsphalt();
+      m.fillRect(-128, -128, w + 256, h + 256);
+      m.restore();
+
+      const bx0 = Math.floor(cam.x / BLK_PX) - 1, bx1 = Math.floor((cam.x + w / z) / BLK_PX) + 1;
+      const by0 = Math.floor(cam.y / BLK_PX) - 1, by1 = Math.floor((cam.y + h / z) / BLK_PX) + 1;
+      const roadW = RW * TS * z, blkSz = BLK_PX * z, sidePad = TS * z;
+      const buildingsToDraw = [];
+
+      // 2. Разметка перекрёстков (вафельная сетка, зебры, жёлтые пунктиры, следы поворотов) и тротуары
+      for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) {
+        const [ox, oy] = P2(bx * BLK_PX, by * BLK_PX);
+
+        // Жёлтый пунктир по осям дорог
+        m.strokeStyle = 'rgba(224, 180, 68, 0.52)'; m.lineWidth = Math.max(1.5, 2 * z);
+        m.setLineDash([12 * z, 12 * z]);
+        m.beginPath();
+        m.moveTo(ox + roadW * .5, oy + roadW); m.lineTo(ox + roadW * .5, oy + blkSz);
+        m.moveTo(ox + roadW, oy + roadW * .5); m.lineTo(ox + blkSz, oy + roadW * .5);
+        m.stroke();
+        m.setLineDash([]);
+
+        // Перекрёсток: «вафельная» жёлто-серая сетка в центре + 4 белых зебры + дуги следов шин!
+        const ix = ox + 10 * z, iy = oy + 10 * z, isz = roadW - 20 * z;
+        m.strokeStyle = 'rgba(205, 214, 230, 0.24)'; m.lineWidth = 1.4;
+        m.strokeRect(ix + 10 * z, iy + 10 * z, isz - 20 * z, isz - 20 * z);
+        // Диагональная «вафельница»
+        m.save(); m.beginPath(); m.rect(ix + 10 * z, iy + 10 * z, isz - 20 * z, isz - 20 * z); m.clip();
+        for (let d = -isz; d < isz * 2; d += 14 * z) {
+          m.beginPath();
+          m.moveTo(ix + d, iy); m.lineTo(ix + d + isz, iy + isz);
+          m.moveTo(ix + d + isz, iy); m.lineTo(ix + d, iy + isz);
+          m.stroke();
+        }
+        m.restore();
+
+        // Белые пешеходные зебры со всех 4 сторон перекрёстка
+        m.fillStyle = 'rgba(228, 234, 245, 0.42)';
+        for (let k = 0; k < 6; k++) {
+          const pos = (16 + k * 18) * z;
+          m.fillRect(ox + pos, oy - 12 * z, 8 * z, 14 * z); // верхняя
+          m.fillRect(ox + pos, oy + roadW - 2 * z, 8 * z, 14 * z); // нижняя
+          m.fillRect(ox - 12 * z, oy + pos, 14 * z, 8 * z); // левая
+          m.fillRect(ox + roadW - 2 * z, oy + pos, 14 * z, 8 * z); // правая
+        }
+        // Тёмные дуги от поворотов машин на перекрёстке
+        m.strokeStyle = 'rgba(6, 8, 12, 0.28)'; m.lineWidth = 5 * z;
+        m.beginPath(); m.arc(ox + roadW, oy + roadW, roadW * .42, Math.PI, Math.PI * 1.5); m.stroke();
+
+        // Скруглённый светло-серый бетонный тротуар квартала с бордюром!
+        const sx = ox + roadW, sy = oy + roadW, sw = blkSz - roadW, sh = blkSz - roadW;
+        m.fillStyle = '#4f5766'; rrect(m, sx, sy, sw, sh, 20 * z); m.fill();
+        m.fillStyle = '#363d4a'; rrect(m, sx + 3 * z, sy + 3 * z, sw - 6 * z, sh - 6 * z, 17 * z); m.fill();
+        // Плитка тротуара
+        m.strokeStyle = 'rgba(255,255,255,.05)'; m.lineWidth = 1;
+        m.strokeRect(sx + sidePad * .7, sy + sidePad * .7, sw - sidePad * 1.4, sh - sidePad * 1.4);
+
+        const bt = blockType(bx, by);
+        const inX = sx + sidePad * .9, inY = sy + sidePad * .9, inW = sw - sidePad * 1.8, inH = sh - sidePad * 1.8;
+
+        if (bt === 'parking_bay') {
+          // Парковочный карман вдоль левой стороны дороги с 5 припаркованными авто (как на референсе!)
+          m.fillStyle = '#20252f'; m.fillRect(sx, sy + 20 * z, sidePad * 2.5, sh - 40 * z);
+          m.strokeStyle = 'rgba(235, 240, 248, 0.48)'; m.lineWidth = 1.5;
+          for (let pk = 0; pk < 5; pk++) {
+            const py = sy + (28 + pk * 56) * z;
+            m.beginPath(); m.moveTo(sx + 2, py); m.lineTo(sx + sidePad * 2.4, py); m.stroke();
+            const isTaxi = pk === 4;
+            carTop(sx + sidePad * 1.25, py + 28 * z, 0, 44 * z, 21 * z, isTaxi ? [44, 88, 52] : COL[(bx * 3 + pk) % COL.length], CARS[(pk * 5) % CARS.length].p, 0, { hl: 0 });
+          }
+          // Здание справа от парковки
+          buildingsToDraw.push({ x: sx + sidePad * 2.8, y: inY, w: inW - sidePad * 2.0, h: inH, hk: .19, style: 'brick', sign: '', sc: '', seed: bx * 13 + by });
+        } else if (bt === 'park') {
+          m.fillStyle = '#1e382a'; rrect(m, inX, inY, inW, inH, 10 * z); m.fill();
+          m.fillStyle = '#163854'; m.beginPath(); m.ellipse(inX + inW * .5, inY + inH * .5, inW * .26, inH * .22, 0, 0, 7); m.fill();
+          [[.18, .2], [.82, .22], [.2, .8], [.8, .78]].forEach(([fx2, fy2], idx) => {
+            m.fillStyle = idx % 2 ? '#d973b8' : '#2b593d'; m.beginPath(); m.arc(inX + inW * fx2, inY + inH * fy2, 22 * z, 0, 7); m.fill();
+          });
+        } else if (bt === 'garage_hub') {
+          buildingsToDraw.push({ x: inX + inW * .12, y: inY + inH * .1, w: inW * .76, h: inH * .76, hk: .18, style: 'garage', sign: 'GARAGE', sc: '#b83242', seed: 11 });
+        } else if (bt === 'gas') {
+          buildingsToDraw.push({ x: inX + inW * .16, y: inY + inH * .16, w: inW * .68, h: inH * .6, hk: .12, style: 'gas', sign: 'GAS / PIT', sc: '#d99a38', seed: 22 });
+        } else if (bt === 'drift_club') {
+          buildingsToDraw.push({ x: inX + inW * .1, y: inY + inH * .1, w: inW * .8, h: inH * .76, hk: .2, style: 'club', sign: 'DRIFT CLUB', sc: '#8c5ad9', seed: 33 });
+        } else if (bt === 'chinatown') {
+          // Два плотных квартальных здания (кирпич + восточная черепичная крыша + неоновые вывески)
+          buildingsToDraw.push({ x: inX, y: inY, w: inW * .47, h: inH, hk: .22, style: 'brick', sign: 'BAR', sc: '#e8a84a', seed: bx * 7 + by * 3 });
+          buildingsToDraw.push({ x: inX + inW * .52, y: inY, w: inW * .48, h: inH * .92, hk: .24, style: 'china', sign: 'CLUB', sc: '#d9534f', seed: bx * 11 + by * 5 });
+        } else if (bt === 'tower') {
+          buildingsToDraw.push({ x: inX + 4, y: inY + 4, w: inW - 8, h: inH - 8, hk: .28, style: 'slate', sign: '', sc: '', seed: bx * 19 + by * 7 });
+        } else {
+          buildingsToDraw.push({ x: inX, y: inY, w: inW * .46, h: inH * .46, hk: .17, style: 'brick', sign: '', sc: '', seed: bx * 5 + by });
+          buildingsToDraw.push({ x: inX + inW * .52, y: inY, w: inW * .48, h: inH, hk: .21, style: 'slate', sign: '', sc: '', seed: bx * 9 + by });
+          buildingsToDraw.push({ x: inX, y: inY + inH * .52, w: inW * .46, h: inH * .48, hk: .16, style: 'brick', sign: '', sc: '', seed: bx * 15 + by });
         }
       }
-      const bx0 = Math.floor(x0 / BLK), bx1 = Math.floor(x1 / BLK), by0 = Math.floor(y0 / BLK), by1 = Math.floor(y1 / BLK);
-      for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) drawBlockInterior(bx, by, z, cam, ct, isDay);
+
+      // 3. Следы дрифта, дым, трафик, полиция и игрок (ДО крыш 2.5D-зданий, чтобы крыши создавали настоящий 3D-объём!)
+      m.fillStyle = 'rgba(6,8,14,.46)';
+      c.skid.forEach(k => { const [p1, q1] = P2(k.x1, k.y1), [p2, q2] = P2(k.x2, k.y2); m.fillRect(p1, q1, 3.2 * z, 3.2 * z); m.fillRect(p2, q2, 3.2 * z, 3.2 * z); });
+      c.smoke.forEach(sm => { const [p, q] = P2(sm.x, sm.y); m.globalAlpha = Math.max(0, sm.l * .72); m.fillStyle = '#e2e8f5'; m.beginPath(); m.arc(p, q, sm.r * z, 0, 7); m.fill(); });
+      m.globalAlpha = 1;
+
       RT.N.forEach(n => { const [wx, wy] = np(n), [p, q] = P2(wx, wy); if (p > -60 && p < w + 60 && q > -60 && q < h + 60) carTop(p, q, n.v ? (n.d > 0 ? Math.PI / 2 : -Math.PI / 2) : (n.d > 0 ? 0 : Math.PI), 44 * z, 20 * z, COL[n.c], n.p, 0, { hl: 1, isDay }); });
+      if (RT.COP) { const [cp, cq] = P2(RT.COP.x, RT.COP.y); carTop(cp, cq, RT.COP.a, 46 * z, 21 * z, COL[0], CARS[33].p, 0, { hl: 1, cop: 1, isDay }); }
+      const [p0, q0] = P2(c.x, c.y), nit = (c.nit || RT.K.KeyN) && c.n2 > 0, hlc = ['#ffe9a8', '#9be2ff', '#ffe055', '#d93848'][st(S.cur).ext.hl || 0];
+      carTop(p0, q0, c.a, CARS[S.cur].len * 9.8 * z, 21 * z, COL[st(S.cur).c % COL.length], CARS[S.cur].p, st(S.cur).ext.sp, { hl: 1, hlc, br: c.brake || RT.K.Space, ni: nit, isDay });
+
+      // 4. Сортируем 2.5D-здания от дальних к ближним и рисуем поверх дорог с перспективной экструзией!
+      buildingsToDraw.sort((a, b) => Math.hypot(b.x + b.w * .5 - w * .5, b.y + b.h * .5 - h * .5) - Math.hypot(a.x + a.w * .5 - w * .5, a.y + a.h * .5 - h * .5));
+      for (const b of buildingsToDraw) {
+        if (b.x > w + 90 || b.x + b.w < -90 || b.y > h + 90 || b.y + b.h < -90) continue;
+        drawCity25DBuilding(b.x, b.y, b.w, b.h, b.hk, b.style, b.sign, b.sc, w, h, b.seed);
+      }
     }
 
-    m.fillStyle = 'rgba(6,8,14,.46)';
-    c.skid.forEach(k => { const [p1, q1] = P2(k.x1, k.y1), [p2, q2] = P2(k.x2, k.y2); m.fillRect(p1, q1, 3.2 * z, 3.2 * z); m.fillRect(p2, q2, 3.2 * z, 3.2 * z); });
-    c.smoke.forEach(sm => { const [p, q] = P2(sm.x, sm.y); m.globalAlpha = Math.max(0, sm.l * .72); m.fillStyle = '#e2e8f5'; m.beginPath(); m.arc(p, q, sm.r * z, 0, 7); m.fill(); });
-    m.globalAlpha = 1;
+    // Для дрифт-арены и шоссе (где машины не рисовали в ветке grid)
+    if (RT.cityScene !== 'grid') {
+      m.fillStyle = 'rgba(6,8,14,.46)';
+      c.skid.forEach(k => { const [p1, q1] = P2(k.x1, k.y1), [p2, q2] = P2(k.x2, k.y2); m.fillRect(p1, q1, 3.2 * z, 3.2 * z); m.fillRect(p2, q2, 3.2 * z, 3.2 * z); });
+      c.smoke.forEach(sm => { const [p, q] = P2(sm.x, sm.y); m.globalAlpha = Math.max(0, sm.l * .72); m.fillStyle = '#e2e8f5'; m.beginPath(); m.arc(p, q, sm.r * z, 0, 7); m.fill(); });
+      m.globalAlpha = 1;
+      const [p0, q0] = P2(c.x, c.y), nit = (c.nit || RT.K.KeyN) && c.n2 > 0, hlc = ['#ffe9a8', '#9be2ff', '#ffe055', '#d93848'][st(S.cur).ext.hl || 0];
+      carTop(p0, q0, c.a, CARS[S.cur].len * 9.8 * z, 21 * z, COL[st(S.cur).c % COL.length], CARS[S.cur].p, st(S.cur).ext.sp, { hl: 1, hlc, br: c.brake || RT.K.Space, ni: nit, isDay });
+    }
 
+    // Метка доставки поверх всего
     if (RT.J && RT.J.tx < 1e8) {
       const [p, q] = P2(RT.J.tx, RT.J.ty), pu = 1 + Math.sin(RT.T * 6) * .22;
-      m.strokeStyle = '#3fb977'; m.lineWidth = 2.5; m.beginPath(); m.arc(p, q, 26 * z * pu, 0, 7); m.stroke();
-      m.fillStyle = 'rgba(63,185,119,.22)'; m.beginPath(); m.arc(p, q, 26 * z, 0, 7); m.fill();
-      if (p < 10 || p > w - 10 || q < 54 || q > h - 10) {
+      m.strokeStyle = '#3fb977'; m.lineWidth = 2.5; m.beginPath(); m.arc(p, q, 28 * z * pu, 0, 7); m.stroke();
+      m.fillStyle = 'rgba(63,185,119,.24)'; m.beginPath(); m.arc(p, q, 28 * z, 0, 7); m.fill();
+      if (p < 14 || p > w - 14 || q < 54 || q > h - 14) {
         const an = Math.atan2(RT.J.ty - c.y, RT.J.tx - c.x); m.save(); m.translate(Math.max(18, Math.min(w - 18, p)), Math.max(66, Math.min(h - 18, q))); m.rotate(an);
         m.fillStyle = '#3fb977'; m.beginPath(); m.moveTo(11, 0); m.lineTo(-6, -8); m.lineTo(-6, 8); m.fill(); m.restore();
       }
     }
-    if (RT.COP) { const [cp, cq] = P2(RT.COP.x, RT.COP.y); carTop(cp, cq, RT.COP.a, 46 * z, 21 * z, COL[0], CARS[33].p, 0, { hl: 1, cop: 1, isDay }); }
-    const [p0, q0] = P2(c.x, c.y), nit = (c.nit || RT.K.KeyN) && c.n2 > 0, hlc = ['#ffe9a8', '#9be2ff', '#ffe055', '#d93848'][st(S.cur).ext.hl || 0];
-    carTop(p0, q0, c.a, CARS[S.cur].len * 9.5 * z, 20 * z, COL[st(S.cur).c % COL.length], CARS[S.cur].p, st(S.cur).ext.sp, { hl: 1, hlc, br: c.brake || RT.K.Space, ni: nit, isDay });
+    if (D.wet && RT.cityScene === 'grid') {
+      m.strokeStyle = 'rgba(155,205,245,.34)'; m.lineWidth = 1;
+      for (let k = 0; k < 55; k++) { const rx = (hs(k * 3) * w + RT.T * 70) % w, ry = (hs(k * 9) * h + RT.T * 420) % h; m.beginPath(); m.moveTo(rx, ry); m.lineTo(rx - 3, ry + 10); m.stroke(); }
+    }
   }
 
   function startWash(own) {
@@ -1630,7 +1549,7 @@
     const r = cv.getBoundingClientRect(), lx = (e.clientX - r.left) / r.width, ly = (e.clientY - r.top) / r.height;
     WS.spots = WS.spots.filter(s => { if (Math.hypot(s.x - lx, s.y - ly) < .08) { s.a -= .6; return s.a > 0; } return true; });
     if (!WS.spots.length) {
-      const pay = WS.own ? 0 : 420 + Math.round(Math.random() * 240); S.cash += pay; if (WS.own) S.shine = 3; save();
+      const pay = WS.own ? 0 : 950 + Math.round(Math.random() * 450); S.cash += pay; if (WS.own) S.shine = 3; save();
       say(WS.own ? 'БЛЕСК: +10% К ПРИЗАМ ×3' : 'ГОТОВО +' + fmt$(pay), 2.0); RT.WS = null; RT.mode = 'city';
     }
   }
@@ -1640,7 +1559,6 @@
     if (RT.mode === 'wash') { m.fillStyle = '#e4e8ef'; m.fillText('ТРИ ГРЯЗЬ ПАЛЬЦЕМ · ' + (RT.WS ? Math.round(100 * (1 - RT.WS.spots.length / RT.WS.n)) : 100) + '%', 12, 62); return; }
     const c = RT.C, jy = RT.jy, J = RT.J, dk = curCityDk();
     m.fillStyle = '#eef2f7'; m.fillText(DIST[dk].full, 12, 56);
-
     if (S.set.ctl === 'joy' && jy.on) {
       const R2 = 48 * S.set.js; m.globalAlpha = S.set.al; m.strokeStyle = '#d99a38'; m.lineWidth = 2;
       m.beginPath(); m.arc(jy.x0, jy.y0, R2, 0, 7); m.stroke(); m.fillStyle = '#d99a38';
@@ -1672,7 +1590,7 @@
     }
   }
 
-  // ===== КАСАНИЯ CANVAS (ВРАЩЕНИЕ АВТО В ГАРАЖЕ + ГОРОД) =====
+  // ===== КАСАНИЯ CANVAS =====
   const bindCityBtn = (el, prop) => {
     if (!el) return;
     el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {} window.NDAudio?.init(); if (RT.C) RT.C[prop] = true; el.classList.add('pressed'); });
