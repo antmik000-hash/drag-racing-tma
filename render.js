@@ -20,7 +20,6 @@
   const { COL, CARS, DIST, TOD_NAMES, trackElevation, trackGripAt } = DATA;
 
   let lowQuality = !!S.set?.lowQ;
-  // Полная чёткость экрана телефона (до 3.0x DPR), чтобы в драге не было ни капли мыла
   const getMaxDpr = () => (lowQuality ? 1.5 : 3.0);
 
   function rrect(ctx, x, y, w, h, r) {
@@ -236,7 +235,7 @@
     ctx.restore();
   }
 
-  // ===== ДЕТАЛЬНЫЙ ЗЕРНИСТЫЙ АСФАЛЬТ ДЛЯ 2.5D ДРАГА И ГОРОДА =====
+  // ===== АСФАЛЬТ И ВИХРЕВОЙ ДЫМ =====
   let aspPatDay = null, aspPatNight = null, cityAspPat = null;
   function makeAsphaltTile(dark, sz = 192, hSz = 128) {
     const c = document.createElement('canvas'); c.width = sz; c.height = hSz;
@@ -244,13 +243,11 @@
     x.fillStyle = dark ? '#181c26' : '#2f3542';
     x.fillRect(0, 0, sz, hSz);
 
-    // Заплатки и следы износа полотна
     x.fillStyle = dark ? 'rgba(8,10,15,.35)' : 'rgba(18,22,30,.20)';
     x.fillRect(Math.round(sz * 0.1), Math.round(hSz * 0.14), Math.round(sz * 0.34), Math.round(hSz * 0.28));
     x.fillStyle = dark ? 'rgba(255,255,255,.025)' : 'rgba(255,255,255,.045)';
     x.fillRect(Math.round(sz * 0.54), Math.round(hSz * 0.56), Math.round(sz * 0.36), Math.round(hSz * 0.24));
 
-    // Мелкая каменная крошка (зерно)
     const cnt = Math.round(sz * hSz * 0.11);
     for (let i = 0; i < cnt; i++) {
       const px = Math.floor(hs(i * 3.7) * sz), py = Math.floor(hs(i * 9.3) * hSz);
@@ -261,12 +258,10 @@
       x.fillRect(px, py, (i % 3 === 0) ? 2 : 1, 1 + (i % 2));
     }
 
-    // Продольные накатанные колеи
     x.fillStyle = dark ? 'rgba(0,0,0,.22)' : 'rgba(0,0,0,.11)';
     x.fillRect(0, Math.round(hSz * 0.18), sz, Math.round(hSz * 0.16));
     x.fillRect(0, Math.round(hSz * 0.64), sz, Math.round(hSz * 0.16));
 
-    // Трещины в асфальте
     x.strokeStyle = dark ? 'rgba(4,6,10,.7)' : 'rgba(10,13,18,.48)';
     x.lineWidth = 1.2;
     x.beginPath();
@@ -404,60 +399,6 @@
     return im;
   }
 
-  // Автоматически вырезает белый фон и тонкую чёрную линию под колёсами у .jpg картинок
-  function stripWhiteBg(cn) {
-    const w = cn.width, h = cn.height;
-    const ctx2 = cn.getContext('2d', { willReadFrequently: true });
-    let imgD;
-    try { imgD = ctx2.getImageData(0, 0, w, h); } catch { return; }
-    const d = imgD.data;
-
-    // Проверяем, есть ли вообще белый фон (смотрим крайние пиксели с отступом)
-    const isLight = p => d[p + 3] < 20 || (d[p] > 224 && d[p + 1] > 224 && d[p + 2] > 224 && (Math.max(d[p], d[p + 1], d[p + 2]) - Math.min(d[p], d[p + 1], d[p + 2])) < 32);
-    const pad = Math.round(w * 0.105);
-    const c1 = (pad * w + pad) * 4;
-    const c2 = (pad * w + (w - pad - 1)) * 4;
-    if (d[c1 + 3] < 20 && d[c2 + 3] < 20) return; // Уже прозрачный .webp / .png!
-    if (!isLight(c1) && !isLight(c2)) return;
-
-    const vis = new Uint8Array(w * h);
-    const q = new Int32Array(w * h);
-    let head = 0, tail = 0;
-
-    const push = idx => {
-      if (vis[idx]) return;
-      if (isLight(idx * 4)) { vis[idx] = 1; q[tail++] = idx; }
-    };
-
-    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
-    for (let y = 0; y < h; y++) { push(y * w); push(y * w + (w - 1)); }
-
-    while (head < tail) {
-      const idx = q[head++];
-      d[idx * 4 + 3] = 0;
-      const x = idx % w, y = (idx - x) / w;
-      if (x > 0) push(idx - 1);
-      if (x < w - 1) push(idx + 1);
-      if (y > 0) push(idx - w);
-      if (y < h - 1) push(idx + w);
-    }
-
-    // Убираем белую окантовку 1px и тонкую чёрную линию горизонта под шинами
-    for (let x = 0; x < w; x++) {
-      let bot = -1;
-      for (let y = h - 1; y >= 0; y--) { if (d[(y * w + x) * 4 + 3] > 80) { bot = y; break; } }
-      if (bot > 8) {
-        let topBar = bot;
-        while (topBar > 0 && d[(topBar * w + x) * 4 + 3] > 80 && bot - topBar < 6) topBar--;
-        if (bot - topBar <= 5 && d[(topBar * w + x) * 4 + 3] < 30) {
-          for (let y = topBar; y <= bot; y++) d[(y * w + x) * 4 + 3] = 0;
-        }
-      }
-    }
-    ctx2.putImageData(imgD, 0, 0);
-  }
-
-  // ===== ДЕТЕКТОР КОЛЁСНЫХ ОСЕЙ (ДЛЯ АВТО И МОТОЦИКЛОВ) =====
   function analyzeSprite(cn, carIdx) {
     if (GEO[carIdx]) return GEO[carIdx];
     const w = cn.width, h = cn.height;
@@ -565,7 +506,7 @@
   }
 
   function drawHDExterior(x, M, ext, carType) {
-    if (carType === 'b') return; // На мотоциклах обвесы авто не рисуем
+    if (carType === 'b') return;
     const { minX, maxX, minY, bw, bh, wx1, wx2, wr, roofL, roofR, rearTopY, noseY, sillY, frontBotY, rearBotY, topY } = M;
     const isHatchOrSuv = carType === 'h' || carType === 'u';
 
@@ -664,8 +605,7 @@
     const x = cn.getContext('2d', { willReadFrequently: true });
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
     x.drawImage(im, pad, pad, cw, ch);
-stripWhiteBg(cn);
-    
+
     const M = analyzeSprite(cn, i);
     try {
       const imgD = x.getImageData(0, 0, cn.width, cn.height), a = imgD.data;
@@ -724,7 +664,6 @@ stripWhiteBg(cn);
       x.putImageData(imgD, 0, 0);
     } catch {}
 
-    // Для авто зачищаем ниши под сменные диски; для мотоциклов оставляем родную вилку/маятник
     if (!isBike) {
       x.save();
       x.globalCompositeOperation = 'source-atop';
@@ -755,7 +694,6 @@ stripWhiteBg(cn);
       const ox = baseX - sp.pad * sc, oy = gy - (sp.M.wy + sp.M.wr) * sc - airPx + flatDrop;
       const lowDrop = sp.isBike ? 0 : (((c.ext?.low || 0) * 0.0075 + (c.susLv || 0) * 0.0012 + (c.rideH || 0) * 0.003) * w);
       const squatPx = (c.squat || 0) * (w / 180), bouncePx = (c.bounce || 0) * (w / 240);
-      // Мотоциклы красиво задирают переднее колесо (вилли) при мощном разгоне!
       const pitch = (c.pitch || 0) * (sp.isBike ? 1.65 : 1.0) + (c.punctured ? 0.022 : 0);
       const yawScale = c.yaw != null ? Math.cos(c.yaw) : 1;
       const absYaw = Math.max(0.14, Math.abs(yawScale)), dir = yawScale >= 0 ? 1 : -1;
@@ -851,7 +789,6 @@ stripWhiteBg(cn);
         m.restore();
       };
 
-      // Для мотоцикла колёса рисуем ДО рамы/вилки (чтобы передняя вилка и маятник накладывались сверху как в жизни!)
       if (sp.isBike && motoLoaded) {
         drawWheelUnit(sp.M.wx1, true);
         drawWheelUnit(sp.M.wx2, false);
@@ -868,7 +805,6 @@ stripWhiteBg(cn);
         m.fillStyle = glow; m.beginPath(); m.arc(tx, ty + 2, w * 0.06, 0, 7); m.fill();
       }
 
-      // Для авто колёса рисуем поверх зачищенных арок
       if (!sp.isBike) {
         drawWheelUnit(sp.M.wx1, true);
         drawWheelUnit(sp.M.wx2, false);
@@ -929,7 +865,7 @@ stripWhiteBg(cn);
     }
   }
 
-  // ===== 2.5D ДРАГ-ТРАССА: 8 БИОМОВ, РЕЛЬЕФ, ЧЁТКИЙ АСФАЛЬТ И ОБЪЁМНЫЙ ФОН =====
+  // ===== 2.5D ДРАГ-ТРАССА =====
   const SKY_TOD = {
     1: ['#245ea6', '#5c9ad6', '#c6e0f7'], 2: ['#1c1429', '#8c3b43', '#e69b50'],
     3: ['#161e36', '#4c567a', '#e0a28e'], 4: ['#070912', '#111626', '#20263b']
@@ -955,7 +891,6 @@ stripWhiteBg(cn);
     m.fillStyle = sg; m.beginPath(); m.arc(sx, sy, sr * 3, 0, 7); m.fill();
     m.fillStyle = isNight ? '#eae8f5' : '#fff2cf'; m.beginPath(); m.arc(sx, sy, sr, 0, 7); m.fill();
 
-    // Дальний и ближний 2.5D силуэт окружения по биомам
     const sil1 = isDay ? '#476180' : '#181d2e', sil2 = isDay ? '#2c3f57' : '#101421';
     if (biome === 'mountain') {
       const drawPeaks = (sp, base, amp, col) => {
@@ -989,7 +924,6 @@ stripWhiteBg(cn);
       drawCityLayer(4.5, roadTop, 0.13, 0.30, sil1, 0, 1); drawCityLayer(12, roadTop, 0.10, 0.24, sil2, 1, 7);
     }
 
-    // Придорожные 2.5D-декорации и фонари
     const scStep = w * 0.24, scOff = camM * 22, s0 = Math.floor(scOff / scStep) - 1;
     for (let i = s0; i < s0 + w / scStep + 3; i++) {
       const x = i * scStep - scOff, r = hs(i * 3.7 + dk);
@@ -1015,7 +949,6 @@ stripWhiteBg(cn);
       }
     }
 
-    // 2.5D рельефный бордюр с объёмной верхней гранью
     const segPx = 10, elevPx = xm => -trackElevation(dk, xm).y * 1.35;
     for (let px = 0; px < w; px += segPx) {
       const xm = camM + (px - w * 0.52) / ppm, dy = elevPx(xm), bIdx = Math.floor(xm / 1.4);
@@ -1028,18 +961,15 @@ stripWhiteBg(cn);
     for (let px = 0; px <= w + segPx; px += segPx) { const xm = camM + (px - w * 0.52) / ppm; m.lineTo(px, roadTop + elevPx(xm)); }
     m.lineTo(w, roadBot); m.closePath(); m.clip();
 
-    // Текстура зернистого асфальта
     m.save(); m.translate(-(camM * ppm) % 192, roadTop - 22);
     m.fillStyle = getAsphaltPattern(isNight || wet); m.fillRect(-192, 0, w + 384, roadBot - roadTop + 56); m.restore();
 
-    // 2.5D перспектива полотна (затемнение дальнего края и светлее передний план)
     const roadDepth = m.createLinearGradient(0, roadTop, 0, roadBot);
     roadDepth.addColorStop(0, 'rgba(0,0,0,.36)');
     roadDepth.addColorStop(0.45, 'rgba(255,255,255,.03)');
     roadDepth.addColorStop(1, 'rgba(0,0,0,.20)');
     m.fillStyle = roadDepth; m.fillRect(0, roadTop - 16, w, roadBot - roadTop + 32);
 
-    // Отражение неба на мокром или гладком асфальте
     if (wet || biome === 'coast') {
       const refG = m.createLinearGradient(0, roadTop, 0, roadBot);
       refG.addColorStop(0, wet ? 'rgba(92,158,218,.18)' : 'rgba(255,190,120,.08)');
@@ -1063,7 +993,6 @@ stripWhiteBg(cn);
       }
     }
 
-    // Двойная разделительная разметка с рельефом
     m.strokeStyle = 'rgba(232,186,74,.65)'; m.lineWidth = 2; m.setLineDash([w * 0.065, w * 0.06]); m.lineDashOffset = camM * ppm;
     m.beginPath();
     for (let px = 0; px <= w + segPx; px += segPx) {
@@ -1072,7 +1001,6 @@ stripWhiteBg(cn);
     }
     m.stroke(); m.setLineDash([]);
 
-    // Опасные участки (трамплины, шипы, ямы)
     const hazards = getTrackHazards(dk, RT.R.D);
     for (const hz of hazards) {
       const hx = toX(hz.x), hw = hz.w * ppm;
@@ -1206,21 +1134,23 @@ stripWhiteBg(cn);
         const carBaseX = carRight - gw;
         const carGy = h * 0.82;
 
-        // Режим фокуса камеры в Гараже: 'hood' (мотор/турбо/n2o) или 'brake' (тормоза/слики/подвеска)
+        // Камера и анимация узлов в Гараже:
+        // focusPart 0 (Двигатель), 1 (Турбо), 4 (N2O) -> открывается капот и приближается моторный отсек
+        // focusPart 2 (Слики), 5 (Тормоза), 7 (Подвеска) -> приближается колесо, суппорт и стойка
         let focusMode = 'none';
         if (!isDyno && RT.garTab === 1 && RT.tunSub === 0) {
-          const selU = RT.focusPart;
-          if (selU === 0 || selU === 1 || selU === 4) focusMode = 'hood';
-          else if (selU === 2 || selU === 5 || selU === 7) focusMode = 'brake';
+          const fp = RT.focusPart;
+          if (fp === 0 || fp === 1 || fp === 4) focusMode = 'hood';
+          else if (fp === 2 || fp === 5 || fp === 7) focusMode = 'brake';
         }
 
         RT.garCamSc = RT.garCamSc || 1;
-        RT.garCamX = RT.garCamX || 0;
-        RT.garCamY = RT.garCamY || 0;
+        RT.garCamX = RT.garCamX || (w * 0.5);
+        RT.garCamY = RT.garCamY || (carGy - gw * 0.14);
         RT.hoodOpen = RT.hoodOpen || 0;
 
         const tgtSc = focusMode === 'hood' ? 1.55 : (focusMode === 'brake' ? 1.85 : 1.0);
-        const tgtCx = focusMode === 'hood' ? (carBaseX + gw * 0.76) : (focusMode === 'brake' ? (carBaseX + gw * 0.78) : (w * 0.5));
+        const tgtCx = focusMode === 'hood' ? (carBaseX + gw * 0.75) : (focusMode === 'brake' ? (carBaseX + gw * 0.78) : (w * 0.5));
         const tgtCy = focusMode === 'hood' ? (carGy - gw * 0.20) : (focusMode === 'brake' ? (carGy - gw * 0.08) : (carGy - gw * 0.14));
         const tgtHood = (focusMode === 'hood' && !isBike) ? 1.0 : 0.0;
 
@@ -1246,7 +1176,6 @@ stripWhiteBg(cn);
         });
         drawCars();
 
-        // Анимация открытого капота и моторного отсека
         if (RT.hoodOpen > 0.04 && !isBike) {
           const hx = carBaseX + gw * 0.62;
           const hy = carGy - gw * 0.15;
@@ -1254,19 +1183,16 @@ stripWhiteBg(cn);
           const hh = gw * 0.09;
           m.save();
           m.globalAlpha = Math.min(1, RT.hoodOpen * 1.15);
-          // Темная ниша моторного отсека
           m.fillStyle = '#090c12';
           rrect(m, hx, hy - hh * 0.4, hw, hh * 0.9, 4);
           m.fill();
-          // Блок двигателя
           m.fillStyle = '#394256';
           rrect(m, hx + hw * 0.14, hy - hh * 0.2, hw * 0.34, hh * 0.62, 3);
+          m.fill();
           m.fillStyle = '#d99a38';
           m.fillRect(hx + hw * 0.18, hy - hh * 0.12, hw * 0.26, hh * 0.14);
-          // Улитка турбины / баллон N2O
           m.fillStyle = RT.focusPart === 4 ? '#52a5e0' : '#9aa6ba';
           m.beginPath(); m.arc(hx + hw * 0.66, hy + hh * 0.08, hh * 0.26, 0, Math.PI * 2); m.fill();
-          // Поднятая крышка капота
           const liftAng = -0.58 * RT.hoodOpen;
           m.translate(hx, hy - hh * 0.4);
           m.rotate(liftAng);
@@ -1279,7 +1205,6 @@ stripWhiteBg(cn);
           m.restore();
         }
 
-        // Подсветка тормозного суппорта и диска при приближении к тормозам/подвеске
         if (focusMode === 'brake' && RT.garCamSc > 1.25 && !isBike) {
           const bx = carBaseX + gw * 0.78;
           const by = carGy - gw * 0.115;
@@ -1498,13 +1423,12 @@ stripWhiteBg(cn);
     x.fillStyle = '#8b95a8'; x.textAlign = 'center'; x.fillText(`${Math.round(curR * mx)} RPM · ${CARS[S.cur].drive.toUpperCase()} · ${CARS[S.cur].g} MT`, w / 2, h - 4);
   }
 
-  // ===== ГОРОД В СТИЛЕ GTA: КОЛЬЦЕВЫЕ РАЗВЯЗКИ, ИЗВИЛИСТЫЕ БУЛЬВАРЫ И РЕЗКИЕ ПОВОРОТЫ =====
+  // ===== ГОРОД В СТИЛЕ GTA =====
   const TS = 36, BLK = 16, RW = 4, BLK_PX = TS * BLK;
   const md = (a, n) => ((a % n) + n) % n;
   const JN = { delivery: 'ДОСТАВКА', checkpoints: 'ЧЕКПОИНТЫ', chase: 'ПОГОНЯ' };
   const curCityDk = () => (RT.cityLoc != null ? RT.cityLoc : 0);
 
-  // Типы кварталов (вкл. кольцевые площади 'roundabout', S-повороты 'scurve' и шиканы 'chicane')
   function blockType(bx, by) {
     if (bx === 0 && by === 0) return 'roundabout';
     if (bx === 1 && by === 0) return 'garage_hub';
@@ -1524,33 +1448,27 @@ stripWhiteBg(cn);
     const roadW = RW * TS;
     const bt = blockType(bx, by);
 
-    // Кольцевая развязка на перекрёстке: центральный островок твёрдый, кольцо вокруг проезжее!
     if (bt === 'roundabout') {
       const rCx = roadW * 0.5, rCy = roadW * 0.5;
       const dRing = Math.hypot(lx - rCx, ly - rCy);
-      if (dRing < TS * 0.95) return true; // центральная клумба кольца
-      if (dRing < TS * 2.55) return false; // широкое кольцо развязки
+      if (dRing < TS * 0.95) return true;
+      if (dRing < TS * 2.55) return false;
     }
 
-    // Дороги по периметру квартала
     if (lx < roadW || ly < roadW) return false;
 
     const sx = lx - roadW, sy = ly - roadW, sw = BLK_PX - roadW, sh = BLK_PX - roadW;
-    // Тротуары по краям квартала проезжие
     if (sx < TS * 0.7 || sy < TS * 0.7 || sx > sw - TS * 0.7 || sy > sh - TS * 0.7) return false;
 
-    // Внутренние извилистые проезды с резкими поворотами 90° (как в GTA!)
     if (bt === 'scurve') {
-      // Резкий S-образный проезд сквозь квартал
       if (sy > sh * 0.22 && sy < sh * 0.42 && sx < sw * 0.68) return false;
       if (sx > sw * 0.48 && sx < sw * 0.68 && sy >= sh * 0.22 && sy <= sh * 0.78) return false;
       if (sy > sh * 0.58 && sy < sh * 0.78 && sx > sw * 0.48) return false;
     } else if (bt === 'chicane') {
-      // Резкий L-поворот 90° внутри квартала
       if (sx > sw * 0.38 && sx < sw * 0.60 && sy < sh * 0.64) return false;
       if (sy > sh * 0.44 && sy < sh * 0.64 && sx >= sw * 0.38) return false;
     } else if (bt === 'gas' || bt === 'garage_hub') {
-      if (sy < sh * 0.45) return false; // заезд на парковку / АЗС / Гараж
+      if (sy < sh * 0.45) return false;
     }
     return true;
   }
@@ -1561,7 +1479,7 @@ stripWhiteBg(cn);
     const i = Math.round((v ? c.x : c.y) / BLK_PX) + Math.floor(Math.random() * 3) - 1;
     const al = v ? c.y : c.x, off = init ? Math.random() * 820 - 410 : (Math.random() < 0.5 ? 1 : -1) * (520 + Math.random() * 100);
     const sp = 58 + Math.random() * 44;
-    return { v, d, fix: i * BLK_PX + (v ? (d > 0 ? 34 : 108) : (d > 0 ? 108 : 34)), pos: al + off, sp, b: sp, c: Math.floor(Math.random() * COL.length), p: CARS[Math.floor(Math.random() * 40)].p };
+    return { v, d, fix: i * BLK_PX + (v ? (d > 0 ? 34 : 108) : (d > 0 ? 108 : 34)), pos: al + off, sp, b: sp, c: Math.floor(Math.random() * COL.length), p: CARS[Math.floor(Math.random() * Math.min(40, CARS.length))].p };
   }
 
   let hwyCars = [];
@@ -1579,7 +1497,6 @@ stripWhiteBg(cn);
     };
     if (RT.cityScene === 'grid') {
       const [sx, sy] = D.spawn || [0, 0];
-      // Ставим машину на кольцо развязки так, чтобы сразу было видно круговое движение и резкие повороты
       RT.C.x = sx * BLK_PX + RW * TS * 0.5 + 58;
       RT.C.y = sy * BLK_PX + RW * TS * 0.5;
       RT.C.a = -Math.PI / 2;
@@ -1590,7 +1507,7 @@ stripWhiteBg(cn);
       const lanes = [-108, -38, 38, 108];
       for (let k = 0; k < 10; k++) {
         const ln = lanes[k % 4], isTruck = k % 5 === 0;
-        hwyCars.push({ x: ln, y: -150 - k * 155, sp: isTruck ? 75 : (95 + Math.random() * 55), truck: isTruck, passed: false, c: Math.floor(Math.random() * COL.length), p: CARS[k % 40].p });
+        hwyCars.push({ x: ln, y: -150 - k * 155, sp: isTruck ? 75 : (95 + Math.random() * 55), truck: isTruck, passed: false, c: Math.floor(Math.random() * COL.length), p: CARS[k % Math.min(40, CARS.length)].p });
       }
     }
     RT.cam = { x: RT.C.x - innerWidth / 2, y: RT.C.y - innerHeight / 2 };
@@ -1702,7 +1619,6 @@ stripWhiteBg(cn);
       steer = (c.rt || K.KeyD || K.ArrowRight ? 1 : 0) - (c.lt || K.KeyA || K.ArrowLeft ? 1 : 0);
       th = (c.gasB || K.KeyW || K.ArrowUp) ? 1 : 0;
       rev = !!(c.brake || K.KeyS || K.ArrowDown || K.Space);
-      // Реалистичный отзывчивый руль для круговых развязок и резких поворотов 90°
       const spdFactor = Math.min(1, sp / 20), steerRate = (drf ? 4.3 : 3.4) + c.sus * 0.15;
       const targetAv = steer * steerRate * (sp > 4 ? (0.45 + 0.55 * spdFactor) : 0) * (c.vf < -5 ? -1 : 1);
       c.av = (c.av || 0) + (targetAv - (c.av || 0)) * Math.min(1, dt * (drf ? 9.5 : 16));
@@ -1853,7 +1769,6 @@ stripWhiteBg(cn);
     m.fillStyle = 'rgba(0,0,0,.48)'; rrect(m, -L / 2 + 2, -Wd / 2 + 3, L, Wd, 3); m.fill();
 
     if (f?.isBike) {
-      // Вид сверху для мотоцикла (2 колеса + бак + обтекатель)
       m.fillStyle = '#0c0e13';
       m.fillRect(-L * 0.45, -2.5, L * 0.26, 5);
       m.save(); m.translate(L * 0.32, 0); m.rotate(f.steer || 0); m.fillRect(-L * 0.12, -2.2, L * 0.24, 4.4); m.restore();
@@ -2009,7 +1924,6 @@ stripWhiteBg(cn);
         const [ox, oy] = P2(bx * BLK_PX, by * BLK_PX);
         const bt = blockType(bx, by);
 
-        // Разметка внешних дорог
         m.strokeStyle = 'rgba(224,180,68,0.52)'; m.lineWidth = Math.max(1.5, 2 * z);
         m.setLineDash([12 * z, 12 * z]); m.beginPath();
         m.moveTo(ox + roadW * 0.5, oy + roadW); m.lineTo(ox + roadW * 0.5, oy + blkSz);
@@ -2023,7 +1937,6 @@ stripWhiteBg(cn);
         const inX = sx + sidePad, inY = sy + sidePad, inW = sw - sidePad * 2, inH = sh - sidePad * 2;
 
         if (bt === 'scurve') {
-          // Отрисовка S-образной извилистой дороги с резкими поворотами 90° сквозь квартал!
           m.fillStyle = '#1b202b';
           m.fillRect(sx, sy + sh * 0.22, sw * 0.68, sh * 0.20);
           m.fillRect(sx + sw * 0.48, sy + sh * 0.22, sw * 0.20, sh * 0.56);
@@ -2037,7 +1950,6 @@ stripWhiteBg(cn);
           buildingsToDraw.push({ x: sx + sw * 0.72, y: inY, w: sw * 0.22, h: inH * 0.50, hk: 0.20, style: 'slate', sign: '', sc: '', seed: bx * 9 + by });
           buildingsToDraw.push({ x: inX, y: sy + sh * 0.46, w: sw * 0.42, h: inH * 0.48, hk: 0.18, style: 'brick', sign: '', sc: '', seed: bx * 13 + by });
         } else if (bt === 'chicane') {
-          // Резкий L-поворот 90° внутри квартала
           m.fillStyle = '#1b202b';
           m.fillRect(sx + sw * 0.38, sy, sw * 0.22, sh * 0.64);
           m.fillRect(sx + sw * 0.38, sy + sh * 0.44, sw * 0.62, sh * 0.20);
@@ -2066,7 +1978,6 @@ stripWhiteBg(cn);
           buildingsToDraw.push({ x: inX, y: inY + inH * 0.52, w: inW * 0.46, h: inH * 0.48, hk: 0.16, style: 'brick', sign: '', sc: '', seed: bx * 15 + by });
         }
 
-        // КРУГОВОЕ ДВИЖЕНИЕ (ROUNDABOUT) НА ПЕРЕКРЁСТКЕ!
         if (bt === 'roundabout') {
           const rCx = ox + roadW * 0.5, rCy = oy + roadW * 0.5;
           const outerR = TS * 2.55 * z, innerR = TS * 0.95 * z;
@@ -2077,7 +1988,6 @@ stripWhiteBg(cn);
           m.setLineDash([]);
           m.strokeStyle = '#d6dce6'; m.lineWidth = 2;
           m.beginPath(); m.arc(rCx, rCy, outerR, 0, Math.PI * 2); m.stroke();
-          // Центральный островок кольца с бордюром и зеленью
           m.fillStyle = '#4f5766'; m.beginPath(); m.arc(rCx, rCy, innerR, 0, Math.PI * 2); m.fill();
           m.fillStyle = '#1f4230'; m.beginPath(); m.arc(rCx, rCy, innerR - 4 * z, 0, Math.PI * 2); m.fill();
         }
@@ -2086,7 +1996,7 @@ stripWhiteBg(cn);
       drawCitySmoke(c, P2, z);
 
       RT.N.forEach(n => { const [wx, wy] = np(n), [p, q2] = P2(wx, wy); if (p > -60 && p < w + 60 && q2 > -60 && q2 < h + 60) carTop(p, q2, n.v ? (n.d > 0 ? Math.PI / 2 : -Math.PI / 2) : (n.d > 0 ? 0 : Math.PI), 44 * z, 20 * z, COL[n.c], n.p, 0, { hl: 1, isDay, wSpin: RT.T * 3, rimIdx: n.c % PACK_COUNT }); });
-      if (RT.COP) { const [cp, cq] = P2(RT.COP.x, RT.COP.y); carTop(cp, cq, RT.COP.a, 46 * z, 21 * z, COL[0], CARS[33].p, 0, { hl: 1, cop: 1, isDay, wSpin: RT.T * 5, rimIdx: 2 }); }
+      if (RT.COP) { const [cp, cq] = P2(RT.COP.x, RT.COP.y); carTop(cp, cq, RT.COP.a, 46 * z, 21 * z, COL[0], CARS[Math.min(33, CARS.length - 1)].p, 0, { hl: 1, cop: 1, isDay, wSpin: RT.T * 5, rimIdx: 2 }); }
       const [p0, q0] = P2(c.x, c.y), nit = (c.nit || RT.K.KeyN) && c.n2 > 0, hlc = ['#ffe9a8', '#9be2ff', '#ffe055', '#d93848'][q.ext.hl || 0];
       const topL = (isBike ? 3.2 : CARS[S.cur].len) * 9.8 * z;
       const topW = (isBike ? 11 : 21) * z;
@@ -2124,7 +2034,7 @@ stripWhiteBg(cn);
 
   function startWash(own) {
     if (!RT.C) return; RT.J = null; RT.COP = null;
-    const i = own ? S.cur : Math.floor(Math.random() * 40);
+    const i = own ? S.cur : Math.floor(Math.random() * Math.min(40, CARS.length));
     RT.WS = { own, ci: i, col: own ? st(i).c : Math.floor(Math.random() * COL.length), spots: [] };
     for (let k = 0; k < 36; k++) RT.WS.spots.push({ x: 0.5 + (Math.random() - 0.5) * 0.45, y: 0.5 + (Math.random() - 0.5) * 0.45, a: 3 });
     RT.WS.n = RT.WS.spots.length; RT.mode = 'wash';
