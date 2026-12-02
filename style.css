@@ -83,7 +83,7 @@ body.inrace #nav,body.city #nav{display:none}
 .mono{font-family:"JetBrains Mono",monospace}
 h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .badge{font:700 9px "JetBrains Mono",monospace;padding:2px 6px;border-radius:4px;background:#1e2433;color:#d6dce8;border:1px solid #323b50;white-space:nowrap}
-.r0{color:#cfd6e0;border-color:#4b5563}.r1{color:#5cb8ff;border-color:#3b82f6}.r2{color:#b08ef7;border-color:#7c5ce6}.r3{color:#e8ba4a;border-color:#b8861e}
+.r0{color:#cfd6e0;border-color:#4b5563}.r1{color:#6cb4e8;border-color:#3a6f9c}.r2{color:#b596e8;border-color:#694fa3}.r3{color:#e8ba4a;border-color:#9e731c}
 .pips{font:700 11px "JetBrains Mono",monospace;color:var(--acc);letter-spacing:1.5px}
 .tbar{height:6px;background:#1f2536;border-radius:4px;overflow:hidden;flex:1}
 .tbar>div{height:100%;border-radius:4px;transition:width .25s}
@@ -97,6 +97,9 @@ h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .rim-tile.on,.starter-card.on{border-color:var(--acc);background:rgba(217,154,56,.18)}
 .rim-tile img{width:46px;height:46px;object-fit:contain;border-radius:50%}
 .starter-card img{width:100%;height:42px;object-fit:contain}
+.owned-strip{display:flex;gap:5px;overflow-x:auto;padding-bottom:3px}
+.own-chip{flex:0 0 auto;padding:6px 9px;border-radius:7px;background:#121622;border:1px solid var(--line2);color:#cfd6e0;font:600 10px "JetBrains Mono",monospace;cursor:pointer;white-space:nowrap}
+.own-chip.on{border-color:var(--crim2);background:rgba(158,38,52,.24);color:#fff}
 .hidden{display:none!important}
 .ctag{font:700 9.5px "JetBrains Mono",monospace;padding:2px 5px;border-radius:4px;color:#fff;display:inline-block}
 .dot-on{width:7px;height:7px;border-radius:50%;background:var(--grn);display:inline-block}
@@ -140,6 +143,17 @@ h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .plate.st5{background:#f3f5f8;color:#111}.plate.st5 .eu{background:#1c4da1;color:#ffd84a;padding:2px 4px;font-size:7.5px;display:flex;align-items:center}
 .flag-ru{width:13px;height:5px;margin-top:2px;background:linear-gradient(180deg,#fff 0 33%,#1d4ed8 33% 66%,#dc2626 66% 100%);border:.5px solid rgba(0,0,0,.25)}
 
+/* КРАСИВОЕ ВСКРЫТИЕ КЕЙСА БЕЗ ЛЕНТЫ ПРОКРУТА */
+.crate-vault{position:relative;min-height:142px;border-radius:10px;border:1.5px solid var(--line2);background:radial-gradient(circle at 50% 35%,rgba(158,38,52,.22),#0c0f17 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px 10px;overflow:hidden;transition:border-color .35s,box-shadow .35s,background .35s}
+.crate-vault.open{border-color:var(--acc);background:radial-gradient(circle at 50% 35%,rgba(217,154,56,.22),#101420 75%);box-shadow:0 0 24px rgba(217,154,56,.18)}
+.crate-vault.shaking{animation:crateShake .48s ease-in-out infinite}
+.crate-box-ico{width:64px;height:46px;border-radius:8px;border:2px solid var(--acc);background:linear-gradient(180deg,#262d3f,#141824);display:flex;align-items:center;justify-content:center;font:700 10px "JetBrains Mono",monospace;color:var(--acc);letter-spacing:1px}
+.crate-reveal{display:flex;flex-direction:column;align-items:center;gap:5px;animation:dropPop .28s cubic-bezier(.2,1.25,.4,1)}
+.crate-reveal img{width:138px;height:66px;object-fit:contain}
+.crate-reveal svg{width:42px;height:42px;stroke:currentColor;fill:none;stroke-width:1.9}
+@keyframes crateShake{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-4px) rotate(-1.5deg)}75%{transform:translateX(4px) rotate(1.5deg)}}
+@keyframes dropPop{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+
 /* ДРАГ-УПРАВЛЕНИЕ */
 .race-bar{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0}
 .ctl3{display:grid;grid-template-columns:1fr 78px 1.45fr;gap:10px;flex:1;min-height:175px;touch-action:none}.ctl3,.ctl3 *{touch-action:none}
@@ -149,7 +163,7 @@ h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .ped.brake{border-color:#a82938;color:#f5c2c6}
 .pressed{transform:translateY(4px) scale(.97)!important;box-shadow:0 1px 0 #06080d!important;filter:brightness(1.25)}
 
-/* УДОБНОЕ КРУПНОЕ УПРАВЛЕНИЕ В ГОРОДЕ НА ТЕЛЕФОНЕ */
+/* УПРАВЛЕНИЕ В ГОРОДЕ */
 #cityRail{position:fixed;left:10px;top:calc(64px + env(safe-area-inset-top));display:none;flex-direction:column;gap:6px;z-index:10}
 body.city #cityRail{display:flex}
 .rail-btn{width:54px;padding:7px 4px;border-radius:9px;background:rgba(14,17,24,.92);border:1px solid var(--line2);color:#e6eaf2;display:flex;flex-direction:column;align-items:center;gap:3px;font:700 8.5px "Inter",sans-serif;cursor:pointer}
@@ -177,14 +191,4 @@ body.city.btnctl .cbtn.ped-g{display:inline-flex}
 .story-box{background:#0d1018;border:1px solid var(--line2);border-radius:8px;padding:10px;color:#e6eaf2;font-size:12px;line-height:1.5}
 .chat-box{max-height:150px;overflow-y:auto;background:#0c0f16;border:1px solid var(--line);border-radius:8px;padding:7px;display:flex;flex-direction:column;gap:4px}
 .chat-msg{font-size:11px;line-height:1.35}.chat-msg b{color:var(--acc)}
-.rl-wrap{position:relative;height:114px;background:linear-gradient(180deg,#080a10,#131722);border:1px solid var(--line2);border-radius:10px;overflow:hidden}
-.rl-ptr{position:absolute;left:50%;top:0;bottom:0;width:3px;background:var(--acc);z-index:4;transform:translateX(-50%)}
-.rl-track{display:flex;align-items:center;height:100%;gap:8px;padding:0 8px;will-change:transform}
-.rl-item{flex:0 0 106px;height:94px;border-radius:8px;background:linear-gradient(180deg,#1c2233,#121622);border:1px solid #353f57;border-bottom:3px solid currentColor;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px 5px;text-align:center}
-.rl-item.win{transform:scale(1.04);border-color:#fff}
-.rl-icon{width:46px;height:36px;display:flex;align-items:center;justify-content:center}
-.rl-icon svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.8}
-.rl-icon img{width:86px;height:38px;object-fit:contain}
-.rl-name{font:700 9px/1.15 "Inter",sans-serif;color:#eef2fa;max-width:96px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.rl-rar{font:700 8px "JetBrains Mono",monospace;opacity:.9}
 @keyframes slideUp{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
