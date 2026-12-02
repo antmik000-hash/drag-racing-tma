@@ -1,0 +1,37 @@
+name: Scan Cars
+
+on:
+  push:
+    paths:
+      - '**/cars/**'
+      - '**/scan_cars.js'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-list:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run scan_cars.js
+        run: |
+          if [ -f "scan_cars.js" ]; then
+            node scan_cars.js
+          elif [ -f "drag-tma/scan_cars.js" ]; then
+            node drag-tma/scan_cars.js
+          else
+            echo "scan_cars.js не найден"
+            exit 1
+          fi
+      - name: Commit cars_list.js
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if [ -f "cars_list.js" ]; then git add cars_list.js; fi
+          if [ -f "drag-tma/cars_list.js" ]; then git add drag-tma/cars_list.js; fi
+          git diff --staged --quiet || (git commit -m "Auto-update cars_list.js" && git push)
