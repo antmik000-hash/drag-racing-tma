@@ -2,12 +2,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>NIGHT DRAG · BLACKLIST</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#090b10;--panel:rgba(14,17,24,.95);--card:rgba(20,24,34,.93);--card2:#1a1f2d;
-  --line:#252c3d;--line2:#374159;--txt:#e6eaf2;--mut:#8b95a8;
+  --bg:#090b10;--panel:#10131c;--card:#161b27;--card2:#1c2232;
+  --line:#252c3d;--line2:#38425c;--txt:#e6eaf2;--mut:#8b95a8;
   --crim:#9e2634;--crim2:#b83242;--acc:#d99a38;--grn:#3fb977;--blu:#52a5e0;--pur:#8c6cf0;
 }
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -17,30 +16,30 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:12px/1
 #mapCv{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1;touch-action:none;background:#070a12}
 body.inrace #mapCv,body.city #mapCv{display:none}
 
-/* ВЕРХНИЙ HUD */
-#top{position:fixed;left:50%;transform:translateX(-50%);top:0;width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:calc(7px + env(safe-area-inset-top)) 10px 7px;background:linear-gradient(180deg,rgba(9,11,16,.96),rgba(9,11,16,.74));backdrop-filter:blur(8px);border-bottom:1px solid rgba(55,65,89,.45);z-index:20}
-.pill{display:inline-flex;align-items:center;gap:5px;background:rgba(20,24,34,.92);border:1px solid var(--line2);padding:5px 8px;border-radius:7px;font:700 11px "JetBrains Mono",monospace;color:#eef2fa;cursor:pointer;transition:transform .08s}
+/* ВЕРХНИЙ HUD (БЕЗ backdrop-filter ДЛЯ СТАБИЛЬНОСТИ WEBVIEW) */
+#top{position:fixed;left:50%;transform:translateX(-50%);top:0;width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:calc(7px + env(safe-area-inset-top)) 10px 7px;background:rgba(10,12,18,.95);border-bottom:1px solid var(--line);z-index:20}
+.pill{display:inline-flex;align-items:center;gap:5px;background:#171c28;border:1px solid var(--line2);padding:5px 8px;border-radius:7px;font:700 11px "JetBrains Mono",monospace;color:#eef2fa;cursor:pointer;transition:transform .08s}
 .pill:active{transform:scale(.96)}
 .pill svg{width:14px;height:14px;flex-shrink:0}
 #cash{color:#6ee0a0}
 #tro{color:var(--acc)}
-.ico-btn{width:31px;height:31px;padding:0;border-radius:7px;background:rgba(20,24,34,.92);border:1px solid var(--line2);color:#d8dfec;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.ico-btn{width:31px;height:31px;padding:0;border-radius:7px;background:#171c28;border:1px solid var(--line2);color:#d8dfec;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .ico-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
 .ico-btn:active{transform:scale(.94)}
 body.inrace #top .map-only,body.city #top .map-only{display:none}
 
-/* ИНСТРУМЕНТЫ КАРТЫ (ФИЛЬТРЫ И ЗУМ) */
+/* ИНСТРУМЕНТЫ КАРТЫ */
 #mapTools{position:fixed;left:50%;transform:translateX(-50%);top:calc(52px + env(safe-area-inset-top));width:100%;max-width:520px;padding:0 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:6px;pointer-events:none;z-index:8}
 #mapTools>*{pointer-events:auto}
 body.sheet-open #mapTools,body.inrace #mapTools,body.city #mapTools{display:none}
 .fbar{display:flex;gap:4px;flex-wrap:wrap}
-.fbtn{font:700 9.5px "Inter",sans-serif;padding:5px 8px;border-radius:6px;background:rgba(14,17,24,.9);border:1px solid var(--line2);color:var(--mut);cursor:pointer;backdrop-filter:blur(6px)}
+.fbtn{font:700 9.5px "Inter",sans-serif;padding:5px 8px;border-radius:6px;background:rgba(14,17,24,.94);border:1px solid var(--line2);color:var(--mut);cursor:pointer}
 .fbtn.on{background:var(--crim);border-color:#c94552;color:#fff}
 .zcol{display:flex;flex-direction:column;gap:4px}
-.zbtn{width:30px;height:30px;border-radius:6px;background:rgba(14,17,24,.92);border:1px solid var(--line2);color:#eef2fa;font:700 14px "JetBrains Mono",monospace;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.zbtn{width:30px;height:30px;border-radius:6px;background:rgba(14,17,24,.94);border:1px solid var(--line2);color:#eef2fa;font:700 14px "JetBrains Mono",monospace;display:flex;align-items:center;justify-content:center;cursor:pointer}
 
 /* КАРТОЧКА ВЫБРАННОЙ ТОЧКИ НА КАРТЕ */
-#poiCard{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom));width:min(calc(100% - 20px),500px);z-index:11;animation:slideUp .18s ease-out}
+#poiCard{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom));width:min(calc(100% - 20px),500px);z-index:11;animation:slideUp .16s ease-out}
 body.sheet-open #poiCard,body.inrace #poiCard,body.city #poiCard{display:none!important}
 
 /* СЦЕНА #c (ГАРАЖ 16:9 / ГОНКА 16:9 + ПЕДАЛИ / 2.5D ГОРОД FULLSCREEN) */
@@ -54,17 +53,17 @@ body.city #c{position:fixed;inset:0;width:100%;height:100%;aspect-ratio:auto}
 body.inrace #racePanel{display:flex}
 
 /* ПАНЕЛЬ РАЗДЕЛА ПОВЕРХ КАРТЫ */
-#sheet{position:fixed;left:50%;transform:translateX(-50%);top:calc(52px + env(safe-area-inset-top));bottom:calc(60px + env(safe-area-inset-bottom));width:min(calc(100% - 12px),508px);background:var(--panel);backdrop-filter:blur(12px);border:1px solid var(--line2);border-radius:12px;z-index:15;display:none;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.72);animation:slideUp .18s ease-out}
+#sheet{position:fixed;left:50%;transform:translateX(-50%);top:calc(52px + env(safe-area-inset-top));bottom:calc(60px + env(safe-area-inset-bottom));width:min(calc(100% - 12px),508px);background:rgba(14,17,24,.96);border:1px solid var(--line2);border-radius:12px;z-index:15;display:none;flex-direction:column;overflow:hidden;box-shadow:0 10px 28px rgba(0,0,0,.65);animation:slideUp .16s ease-out}
 body.sheet-open #sheet{display:flex}
 body.gar-open #sheet{top:calc(46px + env(safe-area-inset-top) + min(100vw,520px) * 0.5625);border-radius:0 0 12px 12px;border-top:0;width:min(100%,520px)}
 body.inrace #sheet,body.city #sheet{display:none!important}
-#sheetHead{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--line);background:rgba(12,15,22,.88);flex-shrink:0}
+#sheetHead{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--line);background:#0d1018;flex-shrink:0}
 #sheetBody{flex:1;min-height:0;overflow-y:auto;padding:9px 10px 14px;display:flex;flex-direction:column;gap:8px}
-#sheetBody::-webkit-scrollbar,#racePanel::-webkit-scrollbar,#dlg::-webkit-scrollbar{width:4px}
-#sheetBody::-webkit-scrollbar-thumb,#racePanel::-webkit-scrollbar-thumb,#dlg::-webkit-scrollbar-thumb{background:#2d3548;border-radius:4px}
+#sheetBody::-webkit-scrollbar,#racePanel::-webkit-scrollbar{width:4px}
+#sheetBody::-webkit-scrollbar-thumb,#racePanel::-webkit-scrollbar-thumb{background:#2d3548;border-radius:4px}
 
-/* НИЖНЯЯ ПОСТОЯННАЯ НАВИГАЦИЯ */
-#nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:520px;display:grid;grid-template-columns:repeat(6,1fr);background:rgba(12,15,22,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line2);padding-bottom:env(safe-area-inset-bottom);z-index:20}
+/* НИЖНЯЯ НАВИГАЦИЯ */
+#nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:520px;display:grid;grid-template-columns:repeat(6,1fr);background:#0d1018;border-top:1px solid var(--line2);padding-bottom:env(safe-area-inset-bottom);z-index:20}
 body.inrace #nav,body.city #nav{display:none}
 #nav button{border:0;background:none;padding:7px 2px 6px;font:700 8.5px "Inter",sans-serif;color:var(--mut);display:flex;flex-direction:column;gap:3px;align-items:center;cursor:pointer;position:relative}
 #nav button.on{color:#fff}
@@ -72,7 +71,7 @@ body.inrace #nav,body.city #nav{display:none}
 #nav svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9}
 
 /* КНОПКИ И КАРТОЧКИ */
-.b{font:600 11px "Inter",sans-serif;color:#eef2fa;border:1px solid var(--line2);background:linear-gradient(180deg,#232938,#171c28);padding:8px 10px;border-radius:7px;box-shadow:0 2px 0 #06080d;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:transform .07s,filter .12s}
+.b{font:600 11px "Inter",sans-serif;color:#eef2fa;border:1px solid var(--line2);background:linear-gradient(180deg,#232938,#171c28);padding:8px 10px;border-radius:7px;box-shadow:0 2px 0 #06080d;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:transform .07s}
 .b:active{transform:translateY(2px);box-shadow:none}
 .b.crim{border-color:#c94552;background:linear-gradient(180deg,#a82938,#751a25);color:#fff;box-shadow:0 2px 0 #380b11}
 .b.on{border-color:var(--acc);background:linear-gradient(180deg,#e0a542,#a87119);color:#140e05;box-shadow:0 2px 0 #472e05}
@@ -104,30 +103,29 @@ h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .ext-pr{font:700 8px "JetBrains Mono",monospace;opacity:.85}
 .hidden{display:none!important}
 .ctag{font:700 9.5px "JetBrains Mono",monospace;padding:2px 5px;border-radius:4px;color:#fff;display:inline-block}
-.dot-on{width:7px;height:7px;border-radius:50%;background:var(--grn);display:inline-block;box-shadow:0 0 6px var(--grn)}
+.dot-on{width:7px;height:7px;border-radius:50%;background:var(--grn);display:inline-block}
 .dot-off{width:7px;height:7px;border-radius:50%;background:#4a5266;display:inline-block}
 .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;font:600 10px "JetBrains Mono",monospace}
 .stat-box{background:#0e111a;border:1px solid var(--line);border-radius:6px;padding:5px 7px;display:flex;justify-content:space-between;align-items:center}
 .stat-bars{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#0f131d;border:1px solid var(--line);border-radius:8px;padding:7px 8px}
 .stat-bars .sb-lbl{font-size:9px;color:var(--mut);margin-bottom:3px;display:flex;justify-content:space-between}
 
-/* ПИКСЕЛЬ-АРТ ДИАЛОГ С БОССОМ В ПОЛНЫЙ РОСТ (ПО РЕФЕРЕНСУ) */
-.rpg-stage{display:flex;align-items:flex-end;gap:8px;padding:10px 6px 4px;background:radial-gradient(ellipse at 32% 88%,rgba(158,38,52,.22),rgba(12,15,22,.96) 72%);border:1px solid var(--line);border-radius:9px;position:relative;min-height:192px}
-.rpg-char{width:118px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;position:relative}
-.rpg-char::after{content:"";width:76px;height:10px;border-radius:50%;background:rgba(0,0,0,.62);margin-top:-7px}
-.boss-sprite{width:114px;height:192px;object-fit:contain;image-rendering:pixelated;image-rendering:crisp-edges;filter:drop-shadow(0 4px 8px rgba(0,0,0,.65))}
+/* ПИКСЕЛЬ-АРТ ДИАЛОГ С БОССОМ В ПОЛНЫЙ РОСТ (ПО РЕФЕРЕНСУ, БЕЗ ТЯЖЁЛЫХ ФИЛЬТРОВ) */
+.rpg-stage{display:flex;align-items:flex-end;gap:8px;padding:10px 6px 4px;background:linear-gradient(180deg,#161b29,#0d1018);border:1px solid var(--line);border-radius:9px;position:relative;min-height:186px}
+.rpg-char{width:116px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.rpg-char::after{content:"";width:72px;height:9px;border-radius:50%;background:rgba(0,0,0,.55);margin-top:-6px}
+.boss-sprite{width:110px;height:184px;object-fit:contain;image-rendering:pixelated;image-rendering:crisp-edges}
 .rpg-bubble-wrap{flex:1;min-width:0;align-self:flex-start;margin-top:4px;position:relative}
-.rpg-bubble{background:linear-gradient(180deg,#d8e8f2,#c0d6e6);border:2px solid #2b3344;border-radius:6px;box-shadow:0 4px 0 #10141f,inset 0 0 0 1px #eef6fc;overflow:hidden;position:relative}
+.rpg-bubble{background:linear-gradient(180deg,#d8e8f2,#c0d6e6);border:2px solid #2b3344;border-radius:6px;box-shadow:0 3px 0 #10141f;overflow:hidden;position:relative}
 .rpg-bhead{background:linear-gradient(180deg,#3d475c,#2c3445);color:#f0f4fa;padding:5px 8px;font:700 11px "Inter",sans-serif;border-bottom:2px solid #1d222e;display:flex;justify-content:space-between;align-items:center;gap:4px}
 .rpg-bbody{padding:8px 9px 14px;color:#141a26;font:600 11.5px/1.42 "Inter",sans-serif;position:relative}
 .rpg-bbody .sub{color:#2d3c52;font-size:10.5px;margin-top:6px;font-weight:500}
-.rpg-next-tri{position:absolute;right:7px;bottom:5px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid #2c3445;animation:bob 1s infinite}
+.rpg-next-tri{position:absolute;right:7px;bottom:5px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid #2c3445}
 .rpg-tail{position:absolute;left:-9px;top:38px;width:0;height:0;border-top:7px solid transparent;border-bottom:7px solid transparent;border-right:9px solid #2b3344}
 .rpg-tail::after{content:"";position:absolute;left:3px;top:-5px;width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-right:7px solid #cbe0ee}
-@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
 
-/* КАРТОЧКИ БОССОВ И СЮЖЕТА */
-.boss-card{display:flex;gap:9px;align-items:center;padding:8px;border-radius:9px;background:#141824;border:1px solid var(--line);cursor:pointer;transition:border-color .15s}
+/* КАРТОЧКИ БОССОВ */
+.boss-card{display:flex;gap:9px;align-items:center;padding:8px;border-radius:9px;background:#141824;border:1px solid var(--line);cursor:pointer}
 .boss-card.next{border-color:var(--crim2);background:linear-gradient(90deg,rgba(158,38,52,.22),#141824)}
 .boss-card.done{opacity:.68;border-color:#264a38}
 .boss-card.locked{opacity:.48}
@@ -157,11 +155,11 @@ h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .ped{font:700 14px "JetBrains Mono",monospace;border-radius:12px;border-width:3px;background:repeating-linear-gradient(180deg,#242a38 0 7px,#181c26 7px 14px);box-shadow:0 5px 0 #06080d}
 .ped.gas{background:repeating-linear-gradient(180deg,#213c2f 0 7px,#15281f 7px 14px);border-color:#4ec27d;font-size:17px;color:#c2f7d8}
 .ped.brake{border-color:#a82938;color:#f5c2c6}
-.pressed{transform:translateY(4px) scale(.97)!important;box-shadow:0 1px 0 #06080d!important;filter:brightness(1.3)}
+.pressed{transform:translateY(4px) scale(.97)!important;box-shadow:0 1px 0 #06080d!important;filter:brightness(1.25)}
 
 #cityRail{position:fixed;left:10px;top:calc(64px + env(safe-area-inset-top));display:none;flex-direction:column;gap:6px;z-index:10}
 body.city #cityRail{display:flex}
-.rail-btn{width:54px;padding:7px 4px;border-radius:9px;background:rgba(14,17,24,.9);border:1px solid var(--line2);color:#e6eaf2;display:flex;flex-direction:column;align-items:center;gap:3px;font:700 8.5px "Inter",sans-serif;cursor:pointer}
+.rail-btn{width:54px;padding:7px 4px;border-radius:9px;background:rgba(14,17,24,.92);border:1px solid var(--line2);color:#e6eaf2;display:flex;flex-direction:column;align-items:center;gap:3px;font:700 8.5px "Inter",sans-serif;cursor:pointer}
 .rail-btn svg{width:17px;height:17px;stroke:var(--acc);fill:none;stroke-width:2}
 #bSpot{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:11;padding:10px 18px;font-size:12px;border-radius:9px}
 #cbL{position:fixed;left:12px;bottom:calc(16px + env(safe-area-inset-bottom));display:none;gap:10px;z-index:10}
@@ -170,7 +168,7 @@ body.city #cb{display:flex}
 body.city.btnctl #cbL{display:flex}
 body.flip #cb{right:auto;left:12px;align-items:flex-start}
 body.flip.btnctl #cbL{left:auto;right:12px}
-.cbtn{background:rgba(18,22,32,.86);border:2px solid #3c465e;color:#eef2fa;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font:700 10px "JetBrains Mono",monospace;opacity:var(--al,.84);touch-action:none;cursor:pointer}
+.cbtn{background:rgba(18,22,32,.88);border:2px solid #3c465e;color:#eef2fa;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font:700 10px "JetBrains Mono",monospace;opacity:var(--al,.84);touch-action:none;cursor:pointer}
 .cbtn.steer{width:62px;height:56px;font-size:18px}
 .cbtn.ped-b{width:54px;height:60px;background:repeating-linear-gradient(90deg,rgba(36,42,58,.92) 0 6px,rgba(20,24,34,.92) 6px 12px);border-color:#a82938}
 .cbtn.ped-g{width:54px;height:78px;background:repeating-linear-gradient(90deg,rgba(32,60,46,.92) 0 6px,rgba(18,36,28,.92) 6px 12px);border-color:#4ec27d;display:none}
@@ -179,8 +177,11 @@ body.city.btnctl .cbtn.ped-g{display:inline-flex}
 .cbtn.n2{width:46px;height:38px;border-color:var(--blu);color:#8ad2ff;border-radius:9px}
 .cbtn.sm{height:28px;padding:0 9px;border-radius:14px;font-size:9px;border-width:1px}
 
-/* МОДАЛКИ, ЧАТ И РУЛЕТКА */
-#dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;width:min(94vw,420px);max-height:88vh;overflow:auto;box-shadow:0 0 0 100vmax rgba(4,6,10,.86);border-radius:12px}
+/* БЕЗОПАСНЫЙ ОВЕРЛЕЙ МОДАЛОК (БЕЗ 100vmax BOX-SHADOW!) */
+#dlg{position:fixed;inset:0;z-index:30;background:rgba(4,6,11,.84);display:flex;align-items:center;justify-content:center;padding:12px}
+#dlg>.card{width:min(94vw,420px);max-height:86vh;overflow-y:auto;box-shadow:0 12px 32px rgba(0,0,0,.65);background:#141824}
+#dlg>.card::-webkit-scrollbar{width:4px}
+#dlg>.card::-webkit-scrollbar-thumb{background:#2d3548;border-radius:4px}
 .story-box{background:#0d1018;border:1px solid var(--line2);border-radius:8px;padding:10px;color:#e6eaf2;font-size:12px;line-height:1.5}
 .chat-box{max-height:150px;overflow-y:auto;background:#0c0f16;border:1px solid var(--line);border-radius:8px;padding:7px;display:flex;flex-direction:column;gap:4px}
 .chat-msg{font-size:11px;line-height:1.35}.chat-msg b{color:var(--acc)}
@@ -188,13 +189,13 @@ body.city.btnctl .cbtn.ped-g{display:inline-flex}
 .rl-ptr{position:absolute;left:50%;top:0;bottom:0;width:3px;background:var(--acc);z-index:4;transform:translateX(-50%)}
 .rl-track{display:flex;align-items:center;height:100%;gap:8px;padding:0 8px;will-change:transform}
 .rl-item{flex:0 0 106px;height:94px;border-radius:8px;background:linear-gradient(180deg,#1c2233,#121622);border:1px solid #353f57;border-bottom:3px solid currentColor;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px 5px;text-align:center}
-.rl-item.win{box-shadow:0 0 18px currentColor;transform:scale(1.04)}
+.rl-item.win{transform:scale(1.04);border-color:#fff}
 .rl-icon{width:46px;height:36px;display:flex;align-items:center;justify-content:center}
 .rl-icon svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.8}
 .rl-icon img{width:86px;height:38px;object-fit:contain}
 .rl-name{font:700 9px/1.15 "Inter",sans-serif;color:#eef2fa;max-width:96px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .rl-rar{font:700 8px "JetBrains Mono",monospace;opacity:.9}
-@keyframes slideUp{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes slideUp{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 </style></head><body class="mapmode">
 
 <canvas id="mapCv"></canvas>
@@ -281,6 +282,19 @@ function fmt$(n,short=false){
   return '$'+n.toLocaleString('en-US');
 }
 
+// Ленивая подгрузка PeerJS только при входе в P2P-комнату
+let peerLoading=false;
+function ensurePeer(cb){
+  if(typeof Peer!=='undefined'){cb();return}
+  if(peerLoading){say('ЗАГРУЗКА P2P...',1.2);return}
+  peerLoading=true;say('ПОДКЛЮЧАЮ P2P...',1.4);
+  const sc=document.createElement('script');
+  sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+  sc.onload=()=>{peerLoading=false;cb()};
+  sc.onerror=()=>{peerLoading=false;say('НЕ УДАЛОСЬ ЗАГРУЗИТЬ P2P',1.6)};
+  document.head.appendChild(sc);
+}
+
 const {
   COL,LC,CLAN_COLS,GEAR_SETS,CARS,ORD,CLN,CC,DIST,trackElevation,trackGripAt,
   BOSSES,MAX_CHAR,bossPortraitImg,bossFullBodyImg,STORY_ACTS,STORY_EPISODES,
@@ -316,7 +330,7 @@ const reqLvl=c=>c.pr<=15000?1:Math.min(18,Math.max(1,Math.floor(Math.log10(c.pr/
 const LEAGUE=elo=>elo<1150?['БРОНЗА','#cd7f32']:elo<1350?['СЕРЕБРО','#cfd6e0']:elo<1600?['ЗОЛОТО','#e8ba4a']:elo<1900?['ПЛАТИНА','#5cb8ff']:elo<2250?['АЛМАЗ','#b08ef7']:['ЛЕГЕНДА','#e05252'];
 const MIS=[['Выиграй 3 заезда','w',3,6500],['Победи 3 боссов','bw',3,18000],['Купи 2 машины','b',2,15000],['Сделай 10 улучшений','u',10,20000],['Выполни 5 заказов','jobs',5,14000],['Выиграй 3 онлайн-заезда','ow',3,28000]];
 
-// ===== СОХРАНЕНИЕ (СОВМЕСТИМО С night_drag_v4 + СЮЖЕТ 18 ЭПИЗОДОВ И СЕРИЯ ПОБЕД) =====
+// ===== СОХРАНЕНИЕ (СОВМЕСТИМО С night_drag_v4) =====
 const KEY='night_drag_v4';let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
 S=Object.assign({
   cash:0,tro:0,cur:27,boss:0,bossDef:{},storyEp:0,streak:0,o:{},st:{},w:0,r:0,b:0,u:0,bw:0,ow:0,qc:{},best:{},
@@ -378,7 +392,6 @@ const stats=i=>{
   const hndBar=Math.min(100,Math.round(35+u[2]*6+u[7]*7+u[5]*4+q.suspStiff*1.5));
   return{hp,w,grip,pi,tire:q.tire,n2o:u[4],brk:1+.16*u[5],clt:u[6],sus:u[7],suspStiff:q.suspStiff,gears:c.g,drive:c.drive,spdBar,accBar,hndBar};
 };
-// Щедрый масштабируемый заработок с учётом района, мощности, серии побед и клана!
 function streetBasePrize(dk){
   const curS=stats(S.cur);
   const bestDk=dk!=null?dk:DIST.reduce((acc,d,k)=>(S.rep>=d.rep?k:acc),0);
@@ -404,7 +417,7 @@ const RT={
   cam:{x:0,y:0},zoom:.9,zb:.9,jy:{on:false,id:-1,x0:0,y0:0,x:0,y:0},K:{}
 };
 function addPart(x,y,vx,vy,life,col,sz,kind='dot',grow=0){
-  if(RT.PARTS.length>220)RT.PARTS.shift();
+  if(RT.PARTS.length>130)RT.PARTS.shift();
   RT.PARTS.push({x,y,vx,vy,l:life,ml:life,col,sz,kind,grow,alpha:.85,laneY:0});
 }
 function stepParts(dt){
@@ -506,7 +519,7 @@ function shiftDown(o,me){
   if(me){window.NDAudio?.beep(260,.05);window.NDAudio?.backfire(false);buzz();if(o.gear===0)say('НЕЙТРАЛЬ N',.6);if(o.gear===-1)say('ЗАДНЯЯ R',.7)}
 }
 
-// ===== УПРАВЛЕНИЕ ПАНЕЛЯМИ ПОВЕРХ КАРТЫ =====
+// ===== УПРАВЛЕНИЕ ПАНЕЛЯМИ ПОВЕРХ КАРТЫ (ТОЛЬКО 1 АКТИВНЫЙ CANVAS ЗА РАЗ!) =====
 const SHEET_TITLES={
   bosses:'СЮЖЕТ И ЧЁРНЫЙ СПИСОК',garage:'ГАРАЖ И ТЮНИНГ',orders:'ЗАКАЗЫ И КОНТРАКТЫ',
   shop:'АВТОСАЛОН И КЕЙСЫ',clan:'СИСТЕМА КЛАНОВ',online:'ОНЛАЙН И P2P-КОМНАТЫ',
@@ -519,12 +532,14 @@ function openSheet(name){
   document.body.classList.toggle('sheet-open',RT.sheet!=='map');
   document.body.classList.toggle('gar-open',RT.garOpen);
   if(RT.sheet!=='map'){$('#poiCard').classList.add('hidden');window.NDMap?.clearSelection()}
-  window.NDMap?.setActive(true);window.NDMap?.refreshPOIs();
+  // Карта анимируется только когда игрок на ней; за открытым окном/гаражом она остаётся фоном, но на паузе
+  window.NDMap?.setActive(RT.sheet==='map');
+  if(RT.sheet==='map')window.NDMap?.refreshPOIs();
   ui();
 }
 function enterGarage(){openSheet('garage')}
 
-// ===== ПИКСЕЛЬ-АРТ ДИАЛОГОВОЕ ОКНО ПО РЕФЕРЕНСУ (БОСС В ПОЛНЫЙ РОСТ + РЕЧЕВОЙ ПУЗЫРЬ) =====
+// ===== ПИКСЕЛЬ-АРТ ДИАЛОГОВОЕ ОКНО ПО РЕФЕРЕНСУ =====
 function rpgDialogHTML(charObj,titleTag,quote,subText,hasNextTri){
   return`<div class="rpg-stage">
     <div class="rpg-char">${bossFullBodyImg(charObj)}</div>
@@ -538,7 +553,6 @@ function rpgDialogHTML(charObj,titleTag,quote,subText,hasNextTri){
   </div>`;
 }
 
-// Диалог любого из 30 боссов Чёрного Списка
 function openBossModal(bossId){
   const b=BOSSES.find(x=>x.id===bossId);if(!b)return;
   const done=!!S.bossDef[b.id],locked=S.rep<b.repReq,d=DIST[b.distIdx];
@@ -559,7 +573,6 @@ function openBossModal(bossId){
   </div>`;
 }
 
-// Диалог 18-эпизодной сюжетной кампании (смена персонажей + выбор ответа)
 function openStoryEpisode(epIdx){
   const ep=STORY_EPISODES[epIdx];if(!ep)return;
   RT.storyDlg={epIdx,phase:'scene',si:0,won:false,choice:null};
@@ -608,7 +621,7 @@ function showPOICard(p){
   else if(p.kind==='order'&&p.order)btnHtml=`<button class="b go" data-poi="order" data-oid="${p.order.id}" ${p.locked||!S.o[S.cur]?'disabled':''}>ПРИНЯТЬ ЗАКАЗ</button>`;
   else btnHtml=`<div class="grid2"><button class="b crim" data-poi="race" data-dk="${p.dk}" ${p.locked||!S.o[S.cur]?'disabled':''}>ДРАГ (${fmt$(streetBasePrize(p.dk),true)})</button><button class="b on" data-poi="city" data-dk="${p.dk}" ${p.locked||!S.o[S.cur]?'disabled':''}>В 2.5D ГОРОД</button></div>`;
 
-  el.innerHTML=`<div class="card" style="border-color:${p.col};background:rgba(14,17,25,.97)">
+  el.innerHTML=`<div class="card" style="border-color:${p.col};background:#121622">
     <div class="row"><div><h2>${p.title}</h2><div class="m">${p.sub}</div></div><button class="b" style="padding:4px 8px" data-poi="close">✕</button></div>
     ${p.locked?`<div class="m mono" style="color:var(--acc)">Требуется репутация: ★${p.reqRep} (у тебя ★${S.rep})</div>`:''}
     ${btnHtml}
@@ -618,7 +631,7 @@ function showPOICard(p){
 function showDistrictCard(dk,d){
   const el=$('#poiCard');el.classList.remove('hidden');
   const open=S.rep>=d.rep,inLoc=window.NDOnline?.state?.byLoc?.[dk]||0;
-  el.innerHTML=`<div class="card" style="border-color:${d.col};background:rgba(14,17,25,.97)">
+  el.innerHTML=`<div class="card" style="border-color:${d.col};background:#121622">
     <div class="row"><div><h2>${d.full}</h2><div class="m">×${d.payMul} доход · ${d.surface} · ● ${inLoc}</div></div><button class="b" style="padding:4px 8px" data-poi="close">✕</button></div>
     <div class="m">${d.d}</div>
     <div class="grid2">
@@ -843,9 +856,19 @@ function resolveFinish(){
   R.ph='finish';R.finT=0;ui();
 }
 
-// ===== ГЛАВНЫЙ ЦИКЛ =====
-let last=performance.now();
+// ===== ГЛАВНЫЙ ЦИКЛ (С ЭНЕРГОСБЕРЕЖЕНИЕМ НА КАРТЕ И В ФОНЕ) =====
+let last=performance.now(),lastIdleTick=0;
 function frame(now){
+  requestAnimationFrame(frame);
+  if(document.hidden){last=now;return}
+  // На карте без открытого гаража не молотим 60 FPS — проверяем HUD 4 раза в секунду
+  if(RT.mode==='map'&&!RT.garOpen){
+    if(now-lastIdleTick<240)return;
+    lastIdleTick=now;last=now;
+    window.NDR?.draw();
+    return;
+  }
+
   const rawDt=Math.min((now-last)/1000,.05);last=now;RT.T+=rawDt;RT.toastT-=rawDt;
   const dy=RT.dy,R=RT.R;
 
@@ -911,7 +934,6 @@ function frame(now){
   else{stepParts(rawDt);window.NDAudio?.updateEngine({on:false})}
 
   window.NDR?.draw();
-  requestAnimationFrame(frame);
 }
 
 // ===== ИНТЕРФЕЙС =====
@@ -955,7 +977,7 @@ function ui(){
     h+=`<div class="card" style="border-color:var(--acc)"><div class="row"><b>ВЫЗОВ ОТ ${ic.from.nick}</b><span class="badge">${DIST[ic.ch.dk].n}</span></div><div class="grid2"><button class="b go" data-chrep="1" data-cid="${ic.ch.id}">ПРИНЯТЬ</button><button class="b crim" data-chrep="0" data-cid="${ic.ch.id}">ОТКЛОНИТЬ</button></div></div>`;
   }
 
-  // ===== 1. СЮЖЕТ (6 АКТОВ · 18 ЭПИЗОДОВ) И 30 БОССОВ =====
+  // ===== 1. СЮЖЕТ (18 ЭПИЗОДОВ) И 30 БОССОВ =====
   if(RT.sheet==='bosses'){
     const epDone=S.storyEp||0,defCnt=Object.keys(S.bossDef).filter(k=>S.bossDef[k]).length;
     h+=`<div class="pills"><button class="b ${RT.bossTab===0?'on':''}" data-a="btab" data-v="0">СЮЖЕТ (${epDone}/18)</button><button class="b ${RT.bossTab===1?'on':''}" data-a="btab" data-v="1">30 БОССОВ (${defCnt}/30)</button></div>`;
@@ -1067,7 +1089,7 @@ function ui(){
     }
   }
 
-  // ===== 3. ЗАКАЗЫ И КОНТРАКТЫ =====
+  // ===== 3. ЗАКАЗЫ =====
   if(RT.sheet==='orders'){
     h+=`<div class="card"><div class="row"><h2>БЫСТРЫЙ ДРАГ-ЗАЕЗД</h2><span class="badge mono">${fmt$(PR(streetBasePrize()),true)}${S.streak>0?` · ×${streakMult().toFixed(2)}`:''}</span></div>
     <div class="pills">${[['d',402,'402 м',S.opt.d==402],['d',804,'804 м',S.opt.d==804],['wet',S.opt.wet?0:1,'Дождь',S.opt.wet],['tod',(S.opt.tod+1)%5,'Свет: '+TOD_NAMES[S.opt.tod],S.opt.tod>0]].map(o=>`<button class="b ${o[3]?'on':''}" data-a="opt" data-f="${o[0]}" data-v="${o[1]}">${o[2]}</button>`).join('')}</div>
@@ -1080,7 +1102,7 @@ function ui(){
     }).join('');
   }
 
-  // ===== 4. АВТОСАЛОН, КЕЙСЫ И СКЛАД =====
+  // ===== 4. САЛОН, КЕЙСЫ И СКЛАД =====
   if(RT.sheet==='shop'){
     h+=`<div class="pills">${[['АВТОСАЛОН (40)',0],['КЕЙСЫ (5)',1],['СКЛАД ('+S.inv.length+')',2]].map(([lb,v])=>`<button class="b ${RT.shopSub===v?'on':''}" data-a="shsub" data-v="${v}">${lb}</button>`).join('')}</div>`;
     if(RT.shopSub===0){
@@ -1213,7 +1235,9 @@ const act={
   clach:e=>{const k=+e.dataset.v,a2=CLAN_ACH[k];if(!a2||S.clanAch[k])return;S.clanAch[k]=1;S.cash+=a2[4]},
   clleave:()=>{if(confirm('Покинуть клан?')){S.clan=null;window.NDOnline.clanAction('leave')}},
   quickon:()=>startQuickOnline(),chal:e=>window.NDOnline.challengePlayer(e.dataset.v,{dk:0,dist:S.opt.d,wet:S.opt.wet}),
-  p2phost:()=>window.NDOnline.p2pHost(),p2pjoin:()=>window.NDOnline.p2pJoin($('#p2p-code')?.value),p2pclose:()=>window.NDOnline.p2pLeave(),p2pready:()=>window.NDOnline.p2pReady(),
+  p2phost:()=>ensurePeer(()=>window.NDOnline.p2pHost()),
+  p2pjoin:()=>{const code=$('#p2p-code')?.value;ensurePeer(()=>window.NDOnline.p2pJoin(code))},
+  p2pclose:()=>window.NDOnline.p2pLeave(),p2pready:()=>window.NDOnline.p2pReady(),
   acceptord:e=>{const o=ORDER_POOL.find(x=>x.id===e.dataset.v);if(o)window.NDR?.startCityJob(o)},
   race:()=>startRace(null,null),
   again:()=>{const R=RT.R;if(R.online&&!R.live){openSheet('map');startQuickOnline();return}startRace(R.boss,R.rv)},
@@ -1295,7 +1319,7 @@ $('#dlg').addEventListener('click',e=>{
   const bd=e.target.closest('[data-bdlg]');
   if(bd&&!bd.disabled){
     el.classList.add('hidden');
-    if(bd.dataset.bdlg==='loc'){openSheet('map');window.NDMap?.focusDistrict(+bd.dataset.dk,1.08)}
+    if(bd.dataset.bdlg==='loc'){openSheet('map');window.NDMap?.focusDistrict(+bd.dataset.dk,1.35)}
     else{const bObj=BOSSES.find(x=>x.id===bd.dataset.bid);if(bObj)startRace(bObj,null)}
     return;
   }
@@ -1392,15 +1416,17 @@ window.ND={
   $,cv,m,hs,hsl,fmt$,S,save,st,stats,lvl,RT,addPart,say,ui,
   getTimeOfDay,wearTires,tireCost,startRace,streetBasePrize,clanDriftMult,clanCashMult,enterGarage,
   start:()=>{
-    window.NDMap.init($('#mapCv'),{
-      getState:()=>S,
-      getOnline:()=>window.NDOnline.state,
-      onSelectPOI:p=>showPOICard(p),
-      onSelectDistrict:(dk,d)=>showDistrictCard(dk,d),
-      onTapEmpty:()=>$('#poiCard').classList.add('hidden')
-    });
+    try{
+      window.NDMap.init($('#mapCv'),{
+        getState:()=>S,
+        getOnline:()=>window.NDOnline.state,
+        onSelectPOI:p=>showPOICard(p),
+        onSelectDistrict:(dk,d)=>showDistrictCard(dk,d),
+        onTapEmpty:()=>$('#poiCard').classList.add('hidden')
+      });
+    }catch{}
     openSheet('map');
-    if(!S.intro)openStoryEpisode(0);
+    if(!S.intro)setTimeout(()=>openStoryEpisode(0),180);
     requestAnimationFrame(frame);
   }
 };
