@@ -98,7 +98,6 @@
     ['Выиграй 3 онлайн-заезда', 'ow', 3, 22000]
   ];
 
-  // ===== СОХРАНЕНИЕ =====
   const KEY = 'night_drag_v5';
   let S;
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch {}
@@ -127,6 +126,13 @@
   if (!S.claimedGifts) S.claimedGifts = {};
   if (!Array.isArray(S.giftLog)) S.giftLog = [];
   if (!CARS[S.cur]) S.cur = clampCar(25);
+
+  // Список только своих машин для Гаража
+  const ownedCars = () => Object.keys(S.o).map(Number).filter(k => S.o[k] && CARS[k]);
+  function syncGarageCar() {
+    const mine = ownedCars();
+    if (mine.length && !S.o[S.cur]) S.cur = mine[0];
+  }
 
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
@@ -389,15 +395,15 @@
     }
   }
 
-  // ===== НАВИГАЦИЯ ПАНЕЛЕЙ =====
   const SHEET_TITLES = {
-    bosses: 'ЧЁРНЫЙ СПИСОК И СЮЖЕТ', garage: 'ГАРАЖ И МАСТЕРСКАЯ', orders: 'ЗАКАЗЫ И КОНТРАКТЫ',
-    shop: 'АВТОСАЛОН И КЕЙСЫ', clan: 'КЛАНЫ ИГРОКОВ', online: 'ОНЛАЙН-ЛИГА',
+    bosses: 'ЧЁРНЫЙ СПИСОК И СЮЖЕТ', garage: 'ГАРАЖ', orders: 'ЗАКАЗЫ И КОНТРАКТЫ',
+    shop: 'АВТОСАЛОН', clan: 'КЛАНЫ ИГРОКОВ', online: 'ОНЛАЙН-ЛИГА',
     profile: 'ПРОФИЛЬ ПИЛОТА', settings: 'НАСТРОЙКИ И ГРАФИКА'
   };
 
   function openSheet(name) {
     if (RT.mode === 'city') window.NDR?.exitCity();
+    if (name === 'garage') syncGarageCar();
     RT.mode = 'map'; RT.sheet = name || 'map'; RT.garOpen = (RT.sheet === 'garage');
     document.body.classList.add('mapmode'); document.body.classList.remove('inrace', 'city', 'poi-open');
     document.body.classList.toggle('sheet-open', RT.sheet !== 'map');
@@ -410,7 +416,6 @@
   }
   function enterGarage() { openSheet('garage'); }
 
-  // ===== ДИАЛОГИ С БОССАМИ И СЮЖЕТОМ =====
   function rpgDialogHTML(charObj, titleTag, quote, subText, hasNextTri) {
     return `<div class="rpg-stage">
       <div class="rpg-char">${safeBossFullBody(charObj)}</div>
@@ -597,7 +602,7 @@
     say((fromNet ? 'ПОДАРОК ОТ АДМИНА: ' : 'ПОЛУЧЕНО: ') + desc, 2.5); ui(); return true;
   }
 
-  // ===== КЕЙСЫ И КРАФТ =====
+  // ===== КРАСИВОЕ ВСКРЫТИЕ КЕЙСА БЕЗ БЕГУЩЕЙ ЛЕНТЫ =====
   function rollPart(tier) { const u = Math.floor(Math.random() * UP.length); return { kind: 'part', id: Date.now() + Math.random(), u, tier, name: UP[u][3][tier], sell: RAR[tier][3] }; }
   function rollCarByTier(tier, hyper) {
     const ranges = hyper ? [[0, 450000], [450001, 12000000], [12000001, 95000000], [95000001, 1500000000]] : [[0, 65000], [65001, 450000], [450001, 12000000], [12000001, 1500000000]];
@@ -624,33 +629,66 @@
     if (free) { if ((S.cases[cid] || 0) <= 0) return; S.cases[cid]--; }
     else { if (S.cash < cs.pr) return; S.cash -= cs.pr; }
     S.co = (S.co || 0) + 1;
-    const winIdx = 30, winItem = rollCaseItem(cid); let dupPay = 0, isNewCar = false;
+
+    const winItem = rollCaseItem(cid); let dupPay = 0, isNewCar = false;
     if (winItem.kind === 'car') {
       if (S.o[winItem.ci]) { dupPay = Math.round(winItem.pr * 0.50); S.cash += dupPay; S.rep += 25; }
       else { S.o[winItem.ci] = 1; S.b++; isNewCar = true; }
     } else S.inv.push(winItem);
     save(); openingCase = true; window.NDAudio?.init();
 
-    const items = []; for (let k = 0; k < 38; k++) items.push(k === winIdx ? winItem : rollCaseItem(cid));
     const el = $('#dlg'); el.classList.remove('hidden');
-    el.innerHTML = `<div class="card"><div class="row"><h2>${cs.n}</h2><span class="badge">${cs.type === 'car' ? 'ТЕХНИКА' : 'ДЕТАЛИ'}</span></div><div class="rl-wrap"><div class="rl-ptr"></div><div class="rl-track" id="rlt">${items.map((it, k) => { const col = RAR[it.tier][1], ico = it.kind === 'car' ? `<img src="${carSrc(it.ci)}">` : PART_SVG[it.u]; return `<div class="rl-item" id="rli-${k}" style="color:${col}"><div class="rl-rar">${RAR[it.tier][0]}</div><div class="rl-icon">${ico}</div><div class="rl-name">${it.name}</div></div>`; }).join('')}</div></div><div id="rl-res" class="m" style="text-align:center">Прокрутка кейса...</div><div class="grid2 hidden" id="rl-btns"></div></div>`;
-    const tr = $('#rlt'), stepW = 114, wrapW = tr.parentElement.clientWidth || 340;
-    const targetX = 8 + winIdx * stepW + 53 - wrapW / 2 + (Math.random() - 0.5) * 46, t0 = performance.now(); let lastTk = -1;
+    el.innerHTML = `<div class="card" style="border-color:var(--acc)">
+      <div class="row"><h2>${cs.n}</h2><span class="badge">${cs.type === 'car' ? 'ТЕХНИКА' : 'ДЕТАЛИ'}</span></div>
+      <div class="crate-vault shaking" id="crVault">
+        <div class="crate-box-ico">CASE</div>
+        <div class="m mono" id="crStatus">Вскрываем контейнер...</div>
+      </div>
+      <div class="grid2 hidden" id="rl-btns"></div>
+    </div>`;
+
+    const t0 = performance.now(); let lastTick = 0;
     const anim = now => {
-      const p = Math.min(1, (now - t0) / 3400), ease = 1 - Math.pow(1 - p, 4.1), cx = targetX * ease;
-      tr.style.transform = `translateX(${-cx}px)`;
-      const tk = Math.floor((cx + wrapW / 2) / stepW);
-      if (tk > lastTk) { lastTk = tk; window.NDAudio?.beep(460 + Math.min(35, tk) * 10, 0.025, 'triangle', 0.035); buzz(); }
-      if (p < 1) requestAnimationFrame(anim);
-      else {
-        openingCase = false; window.NDAudio?.beep(880, 0.2, 'triangle', 0.08); buzz('heavy');
-        $('#rli-' + winIdx)?.classList.add('win'); const col = RAR[winItem.tier][1];
-        if (winItem.kind === 'car') {
-          $('#rl-res').innerHTML = isNewCar ? `НОВАЯ ТЕХНИКА: <b style="color:${col}">${winItem.name}</b>` : `ДУБЛИКАТ: <b style="color:${col}">${winItem.name}</b> (+${fmt$(dupPay)})`;
-          $('#rl-btns').innerHTML = isNewCar ? '<button class="b" id="rl-ok">ЗАКРЫТЬ</button><button class="b go" id="rl-equip">В ГАРАЖ</button>' : '<button class="b go" style="grid-column:span 2" id="rl-ok">ЗАБРАТЬ</button>';
-        } else {
-          $('#rl-res').innerHTML = `ДЕТАЛЬ: <b style="color:${col}">${winItem.name}</b> (${UP[winItem.u][0]})`;
-          $('#rl-btns').innerHTML = `<button class="b" id="rl-sell">ПРОДАТЬ ${fmt$(winItem.sell)}</button><button class="b go" id="rl-ok">НА СКЛАД</button>`;
+      const elapsed = now - t0;
+      if (elapsed - lastTick > 140) {
+        lastTick = elapsed;
+        window.NDAudio?.beep(420 + Math.min(24, Math.floor(elapsed / 60)) * 12, 0.03, 'triangle', 0.035);
+        buzz();
+      }
+      if (elapsed < 1250) {
+        requestAnimationFrame(anim);
+      } else {
+        openingCase = false;
+        window.NDAudio?.beep(880, 0.22, 'triangle', 0.08);
+        buzz('heavy');
+
+        const vault = $('#crVault');
+        const col = RAR[winItem.tier][1];
+        if (vault) {
+          vault.classList.remove('shaking');
+          vault.classList.add('open');
+          vault.style.borderColor = col;
+          if (winItem.kind === 'car') {
+            const cObj = CARS[winItem.ci] || CARS[0];
+            vault.innerHTML = `<div class="crate-reveal" style="color:${col}">
+              <span class="badge r${winItem.tier}">${RAR[winItem.tier][0]}</span>
+              <img src="${carSrc(winItem.ci)}" alt="">
+              <b style="font-size:13px;color:#fff">${cObj.n}</b>
+              <span class="mono" style="font-size:10px;color:#aeb7cc">${cObj.hp} л.с. · ${cObj.w} кг · ${cObj.bike ? 'MOTO' : cObj.drive.toUpperCase()}</span>
+              <span class="mono" style="font-size:10px;color:${isNewCar ? '#6ee0a0' : 'var(--acc)'}">${isNewCar ? 'НОВАЯ ЕДИНИЦА В ГАРАЖЕ' : 'ДУБЛИКАТ · КОМПЕНСАЦИЯ +' + fmt$(dupPay)}</span>
+            </div>`;
+            $('#rl-btns').innerHTML = isNewCar
+              ? '<button class="b" id="rl-ok">ЗАКРЫТЬ</button><button class="b go" id="rl-equip">ОТКРЫТЬ В ГАРАЖЕ</button>'
+              : '<button class="b go" style="grid-column:span 2" id="rl-ok">ЗАБРАТЬ</button>';
+          } else {
+            vault.innerHTML = `<div class="crate-reveal" style="color:${col}">
+              <span class="badge r${winItem.tier}">${RAR[winItem.tier][0]}</span>
+              ${PART_SVG[winItem.u]}
+              <b style="font-size:13px;color:#fff">${winItem.name}</b>
+              <span class="mono" style="font-size:10px;color:#aeb7cc">Узел: ${UP[winItem.u][0]} · +${RAR[winItem.tier][2]} ур.</span>
+            </div>`;
+            $('#rl-btns').innerHTML = `<button class="b" id="rl-sell">ПРОДАТЬ ${fmt$(winItem.sell)}</button><button class="b go" id="rl-ok">НА СКЛАД</button>`;
+          }
         }
         $('#rl-btns').classList.remove('hidden');
         $('#rl-ok')?.addEventListener('click', () => { el.classList.add('hidden'); ui(); });
@@ -661,7 +699,6 @@
     requestAnimationFrame(anim);
   }
 
-  // ===== ЗАПУСК И ФИНИШ ЗАЕЗДА =====
   function startRace(bossObj, rv) {
     if (!S.o[S.cur] && !(rv && rv.intro)) return;
     const s = stats(S.cur), q = st(S.cur), mx = CARS[S.cur].rpmMax || 7800;
@@ -775,7 +812,6 @@
     R.ph = 'finish'; R.finT = 0; ui();
   }
 
-  // ===== ГЛАВНЫЙ ЦИКЛ =====
   let last = performance.now(), lastIdleTick = 0;
   function frame(now) {
     requestAnimationFrame(frame);
@@ -853,8 +889,8 @@
     window.NDR?.draw();
   }
 
-  // ===== ИНТЕРФЕЙС =====
   function ui() {
+    syncGarageCar();
     S.cars = Object.keys(S.o).length; S.lvl = lvl();
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.sh === RT.sheet));
 
@@ -898,7 +934,8 @@
     if (RT.sheet === 'map') return;
     $('#sheetTitle').textContent = SHEET_TITLES[RT.sheet] || 'МЕНЮ';
     const body = $('#sheetBody'), ost = window.NDOnline.state;
-    const i = S.cur, c = CARS[i] || CARS[0], s = stats(i), q = st(i), own = S.o[i];
+    const mine = ownedCars();
+    const i = S.cur, c = CARS[i] || CARS[0], s = stats(i), q = st(i), own = !!S.o[i];
     const tCol = q.tire > 55 ? '#3fb977' : (q.tire > 25 ? '#d99a38' : '#c94552'), tFee = tireCost(i);
     const pathTxt = S.align > 1 ? 'ПУТЬ ЧЕСТИ' : (S.align < -1 ? 'ПУТЬ СИНДИКАТА' : 'НЕЙТРАЛЬНЫЙ ПУТЬ');
     let h = '';
@@ -945,118 +982,125 @@
       }
     }
 
+    // ГАРАЖ: только твоя техника (никакого прокрута по чужим/некупленным машинам из салона!)
     if (RT.sheet === 'garage') {
-      const gt = RT.garTab;
-      h += `<div class="tabs">${[['ОБЗОР', 0], ['ДЕТАЛИ', 1], ['НАКЛЕЙКИ', 2], ['ВИД', 3], ['ДИНО', 4]].map(([lb, v]) => `<button class="b ${gt === v ? 'on' : ''}" data-a="gtab" data-v="${v}">${lb}</button>`).join('')}</div>`;
-      if (gt === 0) {
-        const canSell = own && Object.keys(S.o).length > 1 && c.pr > 0, rl = reqLvl(c);
-        h += `<div class="card"><div class="row"><button class="b" data-a="prev">◀</button><div style="text-align:center"><h2>${c.n}</h2><div class="m mono"><span class="badge">${c.cls}</span> ${s.hp} л.с. · ${s.w} кг · <b>${c.bike ? 'MOTO' : c.drive.toUpperCase()}</b> · ${c.g} MT</div></div><button class="b" data-a="next">▶</button></div>
-        <div class="stat-bars">
-          <div><div class="sb-lbl"><span>Скорость</span><b>${s.spdBar}</b></div><div class="tbar"><div style="width:${s.spdBar}%;background:var(--acc)"></div></div></div>
-          <div><div class="sb-lbl"><span>Ускорение</span><b>${s.accBar}</b></div><div class="tbar"><div style="width:${s.accBar}%;background:var(--crim2)"></div></div></div>
-          <div><div class="sb-lbl"><span>Управление</span><b>${s.hndBar}</b></div><div class="tbar"><div style="width:${s.hndBar}%;background:#3fb977"></div></div></div>
-        </div>
-        <div class="m">${c.desc}</div>
-        <div class="row"><span class="m mono">PI ${s.pi} · ${own ? 'В ГАРАЖЕ' : 'САЛОН'}</span>${c.bike ? '<span class="badge">МОТОЦИКЛ</span>' : plateHtml(q.plate)}</div>
-        ${own ? `<div class="row"><span class="m mono">ШИНЫ ${Math.round(q.tire)}%</span><div class="tbar"><div style="width:${q.tire}%;background:${tCol}"></div></div><button class="b ${q.tire < 45 ? 'on' : ''}" style="padding:5px 8px;font-size:10px" data-a="fixtire" ${q.tire >= 99 || S.cash < tFee ? 'disabled' : ''}>${q.tire >= 99 ? '100%' : 'СМЕНА ' + fmt$(tFee)}</button></div>
-        <div class="grid2"><button class="b crim" data-a="race">БЫСТРЫЙ ДРАГ</button><button class="b on" data-a="gocity">В ГОРОД ▸</button></div>
-        ${canSell ? `<button class="b" data-a="sell">ПРОДАТЬ · ${fmt$(c.pr * 0.50, true)}</button>` : ''}`
-        : `<button class="b go" data-a="buy" ${S.cash < c.pr || lvl() < rl ? 'disabled' : ''}>${lvl() < rl ? 'НУЖЕН УРОВЕНЬ ' + rl : (c.pr ? 'КУПИТЬ · ' + fmt$(c.pr, c.pr >= 1e8) : 'ЗАБРАТЬ')}</button>`}</div>`;
-      }
-      if (gt === 1) {
-        h += `<div class="pills">${[['УЗЛЫ (ДЕТАЛИ)', 0], ['КПП (' + c.g + ' MT)', 1], ['ПОДВЕСКА / СЕТЫ', 2]].map(([lb, v]) => `<button class="b ${RT.tunSub === v ? 'on' : ''}" data-a="tsub" data-v="${v}">${lb}</button>`).join('')}</div>`;
-        if (RT.tunSub === 0) {
-          h += `<div class="card"><div class="row"><b>Резина и сцепление</b><span class="mono" style="color:${tCol}">${Math.round(q.tire)}%</span></div><div class="row"><div class="tbar"><div style="width:${q.tire}%;background:${tCol}"></div></div><button class="b ${q.tire < 50 ? 'go' : ''}" style="padding:6px 10px" data-a="fixtire" ${!own || q.tire >= 99 || S.cash < tFee ? 'disabled' : ''}>${q.tire >= 99 ? '100%' : 'СМЕНИТЬ · ' + fmt$(tFee)}</button></div></div>
-          <div class="card" style="border-color:var(--acc)"><div class="row"><h2>УЛУЧШЕНИЕ ТОЛЬКО ДЕТАЛЯМИ</h2><span class="badge mono">СКЛАД: ${S.inv.length}</span></div><div class="m">Узлы нельзя купить за деньги — выбивай детали в <b>гонках</b>, <b>кейсах</b> или крафти 3→1 на Складе!</div></div>` +
-          UP.map((u, k) => {
-            const l = q.u[k] || 0, mx = 5;
-            const matching = S.inv.filter(p => p.u === k).sort((a, b) => b.tier - a.tier);
-            const bestPart = matching[0];
-            return `<div class="card"><div class="row"><div><b>${u[0]}</b> <span class="m">${u[2]}</span></div><span class="pips">${'■'.repeat(l) + '□'.repeat(mx - l)}</span></div>
-            ${l >= mx ? '<div class="badge" style="text-align:center">МАКСИМАЛЬНЫЙ УРОВЕНЬ</div>'
-              : (bestPart && own
-                ? `<button class="b go" data-a="usep" data-v="${bestPart.id}">УСТАНОВИТЬ: ${bestPart.name} (+${RAR[bestPart.tier][2]} ур.) · в наличии ${matching.length}</button>`
-                : '<div class="m mono" style="color:#8b95a8">Нет детали на складе · выбивай в гонках и кейсах</div>')}</div>`;
-          }).join('');
-        } else if (RT.tunSub === 1) {
-          h += `<div class="card"><div class="row"><h2>КПП · ${c.g} передач</h2><button class="b" style="padding:5px 8px;font-size:10px" data-a="kppreset">СБРОС</button></div>
-          <div class="row"><span class="m">Главная пара</span><b class="mono">${q.fd.toFixed(2)}</b></div>
-          <input type="range" id="fd" min="2.8" max="4.8" step="0.05" value="${q.fd}" style="width:100%;accent-color:#d99a38">
-          ${q.gr.map((gv, gi) => `<div class="row"><span class="m mono">${gi + 1}-я передача</span><input type="range" data-gi="${gi}" min="0.55" max="4.3" step="0.04" value="${gv}" style="flex:1;accent-color:#d99a38"><b class="mono" style="width:38px;text-align:right">${gv.toFixed(2)}</b></div>`).join('')}</div>`;
-        } else {
-          h += `<div class="card"><h2>НАСТРОЙКА ПОДВЕСКИ</h2>
-          <div class="row"><span class="m">Высота клиренса</span><b class="mono" id="rideh-v">${q.rideH > 0 ? '-' : (q.rideH < 0 ? '+' : '')}${Math.abs(q.rideH) * 5} мм</b></div>
-          <input type="range" id="rideh" min="-3" max="5" step="1" value="${q.rideH}" style="width:100%;accent-color:#d99a38">
-          <div class="row"><span class="m">Жёсткость амортизаторов</span><b class="mono" id="stiff-v">${q.suspStiff}/10</b></div>
-          <input type="range" id="stiff" min="1" max="10" step="1" value="${q.suspStiff}" style="width:100%;accent-color:#d99a38"></div>
-          <div class="card"><h2>КОНФИГУРАЦИИ (3 СЛОТА)</h2>${[0, 1, 2].map(sl => { const pv = q.presets[sl]; return `<div class="row"><span class="m">Сет #${sl + 1}: ${pv ? `FD ${pv.fd.toFixed(2)} · Жёстк. ${pv.suspStiff}` : 'пусто'}</span><div class="row"><button class="b" style="padding:5px 8px;font-size:10px" data-a="psave" data-v="${sl}">СОХР</button><button class="b ${pv ? 'on' : ''}" style="padding:5px 8px;font-size:10px" data-a="pload" data-v="${sl}" ${pv ? '' : 'disabled'}>ЗАГР</button></div></div>`; }).join('')}</div>`;
+      if (!mine.length) {
+        h += `<div class="card"><h2>ГАРАЖ ПУСТ</h2><div class="m">Загляни в Автосалон или пройди первую миссию сюжета, чтобы получить машину.</div><button class="b go" data-a="goshop">ОТКРЫТЬ АВТОСАЛОН</button></div>`;
+      } else {
+        const gt = RT.garTab;
+        h += `<div class="tabs">${[['ОБЗОР', 0], ['ДЕТАЛИ', 1], ['НАКЛЕЙКИ', 2], ['ВИД', 3], ['ДИНО', 4]].map(([lb, v]) => `<button class="b ${gt === v ? 'on' : ''}" data-a="gtab" data-v="${v}">${lb}</button>`).join('')}</div>`;
+        if (mine.length > 1) {
+          h += `<div class="owned-strip">${mine.map(idx => `<button class="own-chip ${idx === i ? 'on' : ''}" data-a="pickown" data-v="${idx}">${CARS[idx].n}</button>`).join('')}</div>`;
         }
-      }
-      if (gt === 2) {
-        const stkApi = window.NDStickers;
-        if (!stkApi) {
-          h += '<div class="card"><div class="m">Модуль наклеек не загрузился (проверь stickers.js).</div></div>';
-        } else {
-          const layers = q.stickers, selIdx = RT.stkSel >= layers.length ? layers.length - 1 : RT.stkSel; RT.stkSel = selIdx;
-          const sel = selIdx >= 0 ? layers[selIdx] : null;
-          h += `<div class="card"><div class="row"><h2>СЛОИ НА КУЗОВЕ (${layers.length}/10)</h2>${layers.length ? '<button class="b crim" style="padding:4px 8px;font-size:9px" data-a="stkclear">ОЧИСТИТЬ</button>' : ''}</div>
-          ${c.bike ? '<div class="m" style="color:var(--acc)">На мотоциклах наклейки недоступны — выбери автомобиль.</div>' : ''}
-          <div style="display:flex;gap:4px;overflow-x:auto;padding-bottom:2px">${layers.length ? layers.map((ly, idx) => { const it = stkApi.BY_ID[ly.id]; return `<button class="layer-chip ${idx === selIdx ? 'on' : ''}" data-a="stksel" data-v="${idx}">#${idx + 1} ${it?.name || ly.id}</button>`; }).join('') : '<span class="m">Выбери наклейку из каталога ниже.</span>'}</div>
-          ${sel ? `<div style="border-top:1px solid var(--line);padding-top:7px;display:flex;flex-direction:column;gap:5px">
-            <div class="row"><span class="m mono">X</span><input type="range" data-sk="x" min="0.06" max="0.94" step="0.01" value="${sel.x}" style="flex:1;accent-color:#d99a38"><span class="m mono">Y</span><input type="range" data-sk="y" min="0.20" max="0.86" step="0.01" value="${sel.y}" style="flex:1;accent-color:#d99a38"></div>
-            <div class="row"><span class="m mono">РАЗМ</span><input type="range" data-sk="sc" min="0.3" max="2.4" step="0.05" value="${sel.sc}" style="flex:1;accent-color:#d99a38"><span class="m mono">УГОЛ</span><input type="range" data-sk="rot" min="-180" max="180" step="3" value="${sel.rot || 0}" style="flex:1;accent-color:#d99a38"></div>
-            <div class="row"><span class="m mono">ПРОЗР</span><input type="range" data-sk="op" min="0.2" max="1" step="0.05" value="${sel.op ?? 0.95}" style="flex:1;accent-color:#d99a38"></div>
-            <div class="row" style="justify-content:flex-start;flex-wrap:wrap">${LC.map(cc => `<button class="sw ${sel.col === cc ? 'on' : ''}" style="background:${cc};width:24px;height:24px" data-a="stkcol" data-v="${cc}"></button>`).join('')}</div>
-            <div class="grid4"><button class="b ${sel.fx ? 'on' : ''}" style="padding:6px 3px;font-size:9px" data-a="stkfx">ОТР. X</button><button class="b ${sel.fy ? 'on' : ''}" style="padding:6px 3px;font-size:9px" data-a="stkfy">ОТР. Y</button><button class="b" style="padding:6px 3px;font-size:9px" data-a="stkdup">КОПИЯ</button><button class="b crim" style="padding:6px 3px;font-size:9px" data-a="stkdel">УДАЛИТЬ</button></div>
-          </div>` : ''}</div>
-          <div class="card"><h2>КАТАЛОГ НАКЛЕЕК</h2>
-          <div class="pills" style="flex-wrap:wrap">${stkApi.CATS.map(([cid, cn]) => `<button class="b ${RT.stkCat === cid ? 'on' : ''}" style="flex:0 1 auto;padding:5px 7px" data-a="stkcat" data-v="${cid}">${cn}</button>`).join('')}</div>
-          <div class="grid3">${stkApi.ITEMS.filter(it => it.cat === RT.stkCat).map(it => { const has = !!S.ownStickers[it.id]; return `<div class="stk-tile" data-a="stkadd" data-v="${it.id}"><img src="${stkApi.previewDataUrl(it.id)}"><div style="font-size:9.5px;font-weight:700;color:#fff">${it.name}</div><div class="mono" style="font-size:8.5px;color:${has ? '#6ee0a0' : 'var(--acc)'}">${has ? 'ДОБАВИТЬ' : fmt$(it.pr)}</div></div>`; }).join('')}</div></div>
-          <div class="card"><h2>ЛИВРЕИ (3 СЛОТА)</h2>${[0, 1, 2].map(sl => { const sp = S.stickerPresets[sl]; return `<div class="row"><span class="m">Слот #${sl + 1}: ${sp ? sp.length + ' слоёв' : 'пусто'}</span><div class="row"><button class="b" style="padding:5px 8px;font-size:10px" data-a="stksave" data-v="${sl}">СОХР</button><button class="b ${sp ? 'on' : ''}" style="padding:5px 8px;font-size:10px" data-a="stkload" data-v="${sl}" ${sp ? '' : 'disabled'}>ЗАГР</button></div></div>`; }).join('')}</div>`;
+        if (gt === 0) {
+          const canSell = mine.length > 1 && c.pr > 0;
+          h += `<div class="card"><div class="row"><div><h2>${c.n}</h2><div class="m mono"><span class="badge">${c.cls}</span> ${s.hp} л.с. · ${s.w} кг · <b>${c.bike ? 'MOTO' : c.drive.toUpperCase()}</b> · ${c.g} MT</div></div><span class="badge mono">PI ${s.pi}</span></div>
+          <div class="stat-bars">
+            <div><div class="sb-lbl"><span>Скорость</span><b>${s.spdBar}</b></div><div class="tbar"><div style="width:${s.spdBar}%;background:var(--acc)"></div></div></div>
+            <div><div class="sb-lbl"><span>Ускорение</span><b>${s.accBar}</b></div><div class="tbar"><div style="width:${s.accBar}%;background:var(--crim2)"></div></div></div>
+            <div><div class="sb-lbl"><span>Управление</span><b>${s.hndBar}</b></div><div class="tbar"><div style="width:${s.hndBar}%;background:#3fb977"></div></div></div>
+          </div>
+          <div class="m">${c.desc}</div>
+          ${!c.bike ? `<div class="row"><span class="m mono">НОМЕР</span>${plateHtml(q.plate)}</div>` : '<div class="row"><span class="badge">МОТОЦИКЛ</span></div>'}
+          <div class="row"><span class="m mono">ШИНЫ ${Math.round(q.tire)}%</span><div class="tbar"><div style="width:${q.tire}%;background:${tCol}"></div></div><button class="b ${q.tire < 45 ? 'on' : ''}" style="padding:5px 8px;font-size:10px" data-a="fixtire" ${q.tire >= 99 || S.cash < tFee ? 'disabled' : ''}>${q.tire >= 99 ? '100%' : 'СМЕНА ' + fmt$(tFee)}</button></div>
+          <div class="grid2"><button class="b crim" data-a="race">БЫСТРЫЙ ДРАГ</button><button class="b on" data-a="gocity">В ГОРОД ▸</button></div>
+          ${canSell ? `<button class="b" data-a="sell">ПРОДАТЬ · ${fmt$(c.pr * 0.50, true)}</button>` : ''}</div>`;
         }
-      }
-      if (gt === 3) {
-        const ss = RT.styleSub;
-        h += `<div class="pills">${[['ПОКРАСКА, ДИСКИ И ОБВЕС', 0], ['ГОСНОМЕРА', 1]].map(([lb, v]) => `<button class="b ${ss === v ? 'on' : ''}" data-a="ssub" data-v="${v}">${lb}</button>`).join('')}</div>`;
-        if (ss === 0) {
-          if (c.bike) {
-            const curMRim = q.ext.mrim ?? 1, mNames = window.NDR?.MOTO_WHEEL_NAMES || [];
-            h += `<div class="card"><div class="row"><span class="m">МОТО-КОЛЁСА (2)</span><span class="badge mono">${fmt$(RIM_PRICE)}</span></div>
-              <div class="grid2">${[0, 1].map(k => {
-                const has = k === 0 || !!q.ownExt['mrim_' + k], actv = curMRim === k;
-                const th = window.NDR?.getWheelThumb?.(k, true) || '';
-                return `<div class="rim-tile ${actv ? 'on' : ''}" data-a="mrimsel" data-v="${k}">
-                  ${th ? `<img src="${th}" alt="">` : `<div class="mono" style="width:46px;height:46px;line-height:46px;border-radius:50%;background:#1b202e;color:#fff">#${k + 1}</div>`}
-                  <div style="font-size:9.5px;font-weight:700;color:#fff">${mNames[k] || ('Мото-диск ' + (k + 1))}</div>
-                  <div class="mono" style="font-size:8px;color:${actv ? 'var(--acc)' : (has ? '#6ee0a0' : '#aeb7cc')}">${actv ? 'СТОИТ' : (has ? 'КУПЛЕНО' : fmt$(RIM_PRICE))}</div>
-                </div>`;
-              }).join('')}</div></div>`;
+        if (gt === 1) {
+          h += `<div class="pills">${[['УЗЛЫ (ДЕТАЛИ)', 0], ['КПП (' + c.g + ' MT)', 1], ['ПОДВЕСКА / СЕТЫ', 2]].map(([lb, v]) => `<button class="b ${RT.tunSub === v ? 'on' : ''}" data-a="tsub" data-v="${v}">${lb}</button>`).join('')}</div>`;
+          if (RT.tunSub === 0) {
+            h += `<div class="card"><div class="row"><b>Резина и сцепление</b><span class="mono" style="color:${tCol}">${Math.round(q.tire)}%</span></div><div class="row"><div class="tbar"><div style="width:${q.tire}%;background:${tCol}"></div></div><button class="b ${q.tire < 50 ? 'go' : ''}" style="padding:6px 10px" data-a="fixtire" ${q.tire >= 99 || S.cash < tFee ? 'disabled' : ''}>${q.tire >= 99 ? '100%' : 'СМЕНИТЬ · ' + fmt$(tFee)}</button></div></div>
+            <div class="card" style="border-color:var(--acc)"><div class="row"><h2>УЛУЧШЕНИЕ ТОЛЬКО ДЕТАЛЯМИ</h2><span class="badge mono">СКЛАД: ${S.inv.length}</span></div><div class="m">Узлы нельзя купить за деньги — добывай детали в <b>гонках</b>, <b>кейсах</b> или крафти 3→1 на Складе!</div></div>` +
+            UP.map((u, k) => {
+              const l = q.u[k] || 0, mx = 5;
+              const matching = S.inv.filter(p => p.u === k).sort((a, b) => b.tier - a.tier);
+              const bestPart = matching[0];
+              return `<div class="card"><div class="row"><div><b>${u[0]}</b> <span class="m">${u[2]}</span></div><span class="pips">${'■'.repeat(l) + '□'.repeat(mx - l)}</span></div>
+              ${l >= mx ? '<div class="badge" style="text-align:center">МАКСИМАЛЬНЫЙ УРОВЕНЬ</div>'
+                : (bestPart
+                  ? `<button class="b go" data-a="usep" data-v="${bestPart.id}">УСТАНОВИТЬ: ${bestPart.name} (+${RAR[bestPart.tier][2]} ур.) · в наличии ${matching.length}</button>`
+                  : '<div class="m mono" style="color:#8b95a8">Нет детали на складе · выбивай в гонках и кейсах</div>')}</div>`;
+            }).join('');
+          } else if (RT.tunSub === 1) {
+            h += `<div class="card"><div class="row"><h2>КПП · ${c.g} передач</h2><button class="b" style="padding:5px 8px;font-size:10px" data-a="kppreset">СБРОС</button></div>
+            <div class="row"><span class="m">Главная пара</span><b class="mono">${q.fd.toFixed(2)}</b></div>
+            <input type="range" id="fd" min="2.8" max="4.8" step="0.05" value="${q.fd}" style="width:100%;accent-color:#d99a38">
+            ${q.gr.map((gv, gi) => `<div class="row"><span class="m mono">${gi + 1}-я передача</span><input type="range" data-gi="${gi}" min="0.55" max="4.3" step="0.04" value="${gv}" style="flex:1;accent-color:#d99a38"><b class="mono" style="width:38px;text-align:right">${gv.toFixed(2)}</b></div>`).join('')}</div>`;
           } else {
-            const curRim = q.ext.rim || 0, wNames = window.NDR?.WHEEL_NAMES || [];
-            h += `<div class="card"><div class="row"><span class="m">ДИСКИ И КОЛЁСА (15)</span><span class="badge mono">${fmt$(RIM_PRICE)}</span></div>
-              <div class="grid3">${Array.from({ length: 15 }, (_, k) => {
-                const has = k === 0 || !!q.ownExt['rim_' + k], actv = curRim === k;
-                const th = window.NDR?.getWheelThumb?.(k, false) || '';
-                return `<div class="rim-tile ${actv ? 'on' : ''}" data-a="rimsel" data-v="${k}" style="${!own && !has ? 'opacity:.4' : ''}">
-                  ${th ? `<img src="${th}" alt="">` : `<div class="mono" style="width:46px;height:46px;line-height:46px;border-radius:50%;background:#1b202e;color:#fff">#${k + 1}</div>`}
-                  <div style="font-size:9px;font-weight:700;color:#fff">${wNames[k] || ('Диск ' + (k + 1))}</div>
-                  <div class="mono" style="font-size:8px;color:${actv ? 'var(--acc)' : (has ? '#6ee0a0' : '#aeb7cc')}">${actv ? 'СТОИТ' : (has ? 'КУПЛЕНО' : fmt$(RIM_PRICE))}</div>
-                </div>`;
-              }).join('')}</div></div>`;
+            h += `<div class="card"><h2>НАСТРОЙКА ПОДВЕСКИ</h2>
+            <div class="row"><span class="m">Высота клиренса</span><b class="mono" id="rideh-v">${q.rideH > 0 ? '-' : (q.rideH < 0 ? '+' : '')}${Math.abs(q.rideH) * 5} мм</b></div>
+            <input type="range" id="rideh" min="-3" max="5" step="1" value="${q.rideH}" style="width:100%;accent-color:#d99a38">
+            <div class="row"><span class="m">Жёсткость амортизаторов</span><b class="mono" id="stiff-v">${q.suspStiff}/10</b></div>
+            <input type="range" id="stiff" min="1" max="10" step="1" value="${q.suspStiff}" style="width:100%;accent-color:#d99a38"></div>
+            <div class="card"><h2>КОНФИГУРАЦИИ (3 СЛОТА)</h2>${[0, 1, 2].map(sl => { const pv = q.presets[sl]; return `<div class="row"><span class="m">Сет #${sl + 1}: ${pv ? `FD ${pv.fd.toFixed(2)} · Жёстк. ${pv.suspStiff}` : 'пусто'}</span><div class="row"><button class="b" style="padding:5px 8px;font-size:10px" data-a="psave" data-v="${sl}">СОХР</button><button class="b ${pv ? 'on' : ''}" style="padding:5px 8px;font-size:10px" data-a="pload" data-v="${sl}" ${pv ? '' : 'disabled'}>ЗАГР</button></div></div>`; }).join('')}</div>`;
           }
-          h += `<div class="card"><div class="row"><span class="m">ЦВЕТ ПОКРАСКИ</span><span class="badge mono">${fmt$(COL_PRICE)}</span></div><div class="row" style="justify-content:flex-start;flex-wrap:wrap">${COL.map((cc, k) => `<button class="sw ${q.c === k ? 'on' : ''} ${q.ownCol[k] ? '' : 'locked'}" style="background:${hsl(cc, 0)}" data-a="sty" data-f="c" data-v="${k}"></button>`).join('')}</div></div>` +
-            (c.bike ? [] : EXT_OPTS.map(([f, nm, arr, prs]) => `<div class="card"><div class="m">${nm}</div><div class="grid3">${arr.map((t, k) => { const key = f + '_' + k, has = k === 0 || !!q.ownExt[key], actv = (q.ext[f] || 0) === k, pr = prs[k]; return `<button class="b ext-btn ${actv ? 'on' : ''}" data-a="ext" data-f="${f}" data-v="${k}" ${!own && !has ? 'disabled' : ''}><span>${t}</span><span class="ext-pr">${actv ? 'СТОИТ' : (has ? 'КУПЛЕНО' : fmt$(pr))}</span></button>`; }).join('')}</div></div>`)).join('');
-        } else {
-          const pl = q.plate;
-          h += `<div class="card"><div class="row"><h2>ГОСНОМЕР</h2>${plateHtml(pl)}</div>
-          <div class="grid2">${PLATE_STYLES.map(([nm, pr], k) => { const has = !!pl.own[k], actv = pl.style === k; return `<button class="b ext-btn ${actv ? 'on' : ''}" data-a="plst" data-v="${k}" ${!own && !has ? 'disabled' : ''}><span>${nm}</span><span class="ext-pr">${actv ? 'СТОИТ' : (has ? 'КУПЛЕНО' : fmt$(pr))}</span></button>`; }).join('')}</div>
-          <div class="m">Свой номер: $3,500 · Блат (777/001/АМР/ВОР): $35,000</div>
-          <div class="row"><input class="text-input" id="pl-txt" maxlength="6" value="${pl.txt}" placeholder="А777АА" style="flex:1"><input class="text-input" id="pl-reg" maxlength="3" value="${pl.reg}" placeholder="77" style="width:68px"></div>
-          <div class="grid2"><button class="b" data-a="plrand" ${own ? '' : 'disabled'}>СЛУЧАЙНЫЙ ($500)</button><button class="b go" data-a="plbuy" ${own ? '' : 'disabled'}>ОФОРМИТЬ</button></div></div>`;
         }
-      }
-      if (gt === 4) {
-        h += `<canvas id="dy" style="width:100%;height:136px;flex-shrink:0;background:#0c0f16;border:1px solid var(--line);border-radius:8px"></canvas><button class="b on" data-a="dyno">${RT.dy.run ? 'ИДЁТ ЗАМЕР...' : 'ЗАМЕР НА ДИНОСТЕНДЕ'}</button>`;
+        if (gt === 2) {
+          const stkApi = window.NDStickers;
+          if (!stkApi) {
+            h += '<div class="card"><div class="m">Модуль наклеек не загрузился (проверь stickers.js).</div></div>';
+          } else {
+            const layers = q.stickers, selIdx = RT.stkSel >= layers.length ? layers.length - 1 : RT.stkSel; RT.stkSel = selIdx;
+            const sel = selIdx >= 0 ? layers[selIdx] : null;
+            h += `<div class="card"><div class="row"><h2>СЛОИ НА КУЗОВЕ (${layers.length}/10)</h2>${layers.length ? '<button class="b crim" style="padding:4px 8px;font-size:9px" data-a="stkclear">ОЧИСТИТЬ</button>' : ''}</div>
+            ${c.bike ? '<div class="m" style="color:var(--acc)">На мотоциклах наклейки недоступны — выбери автомобиль.</div>' : ''}
+            <div style="display:flex;gap:4px;overflow-x:auto;padding-bottom:2px">${layers.length ? layers.map((ly, idx) => { const it = stkApi.BY_ID[ly.id]; return `<button class="layer-chip ${idx === selIdx ? 'on' : ''}" data-a="stksel" data-v="${idx}">#${idx + 1} ${it?.name || ly.id}</button>`; }).join('') : '<span class="m">Выбери наклейку из каталога ниже.</span>'}</div>
+            ${sel ? `<div style="border-top:1px solid var(--line);padding-top:7px;display:flex;flex-direction:column;gap:5px">
+              <div class="row"><span class="m mono">X</span><input type="range" data-sk="x" min="0.06" max="0.94" step="0.01" value="${sel.x}" style="flex:1;accent-color:#d99a38"><span class="m mono">Y</span><input type="range" data-sk="y" min="0.20" max="0.86" step="0.01" value="${sel.y}" style="flex:1;accent-color:#d99a38"></div>
+              <div class="row"><span class="m mono">РАЗМ</span><input type="range" data-sk="sc" min="0.3" max="2.4" step="0.05" value="${sel.sc}" style="flex:1;accent-color:#d99a38"><span class="m mono">УГОЛ</span><input type="range" data-sk="rot" min="-180" max="180" step="3" value="${sel.rot || 0}" style="flex:1;accent-color:#d99a38"></div>
+              <div class="row"><span class="m mono">ПРОЗР</span><input type="range" data-sk="op" min="0.2" max="1" step="0.05" value="${sel.op ?? 0.95}" style="flex:1;accent-color:#d99a38"></div>
+              <div class="row" style="justify-content:flex-start;flex-wrap:wrap">${LC.map(cc => `<button class="sw ${sel.col === cc ? 'on' : ''}" style="background:${cc};width:24px;height:24px" data-a="stkcol" data-v="${cc}"></button>`).join('')}</div>
+              <div class="grid4"><button class="b ${sel.fx ? 'on' : ''}" style="padding:6px 3px;font-size:9px" data-a="stkfx">ОТР. X</button><button class="b ${sel.fy ? 'on' : ''}" style="padding:6px 3px;font-size:9px" data-a="stkfy">ОТР. Y</button><button class="b" style="padding:6px 3px;font-size:9px" data-a="stkdup">КОПИЯ</button><button class="b crim" style="padding:6px 3px;font-size:9px" data-a="stkdel">УДАЛИТЬ</button></div>
+            </div>` : ''}</div>
+            <div class="card"><h2>КАТАЛОГ НАКЛЕЕК</h2>
+            <div class="pills" style="flex-wrap:wrap">${stkApi.CATS.map(([cid, cn]) => `<button class="b ${RT.stkCat === cid ? 'on' : ''}" style="flex:0 1 auto;padding:5px 7px" data-a="stkcat" data-v="${cid}">${cn}</button>`).join('')}</div>
+            <div class="grid3">${stkApi.ITEMS.filter(it => it.cat === RT.stkCat).map(it => { const has = !!S.ownStickers[it.id]; return `<div class="stk-tile" data-a="stkadd" data-v="${it.id}"><img src="${stkApi.previewDataUrl(it.id)}"><div style="font-size:9.5px;font-weight:700;color:#fff">${it.name}</div><div class="mono" style="font-size:8.5px;color:${has ? '#6ee0a0' : 'var(--acc)'}">${has ? 'ДОБАВИТЬ' : fmt$(it.pr)}</div></div>`; }).join('')}</div></div>
+            <div class="card"><h2>ЛИВРЕИ (3 СЛОТА)</h2>${[0, 1, 2].map(sl => { const sp = S.stickerPresets[sl]; return `<div class="row"><span class="m">Слот #${sl + 1}: ${sp ? sp.length + ' слоёв' : 'пусто'}</span><div class="row"><button class="b" style="padding:5px 8px;font-size:10px" data-a="stksave" data-v="${sl}">СОХР</button><button class="b ${sp ? 'on' : ''}" style="padding:5px 8px;font-size:10px" data-a="stkload" data-v="${sl}" ${sp ? '' : 'disabled'}>ЗАГР</button></div></div>`; }).join('')}</div>`;
+          }
+        }
+        if (gt === 3) {
+          const ss = RT.styleSub;
+          h += `<div class="pills">${[['ПОКРАСКА, ДИСКИ И ОБВЕС', 0], ['ГОСНОМЕРА', 1]].map(([lb, v]) => `<button class="b ${ss === v ? 'on' : ''}" data-a="ssub" data-v="${v}">${lb}</button>`).join('')}</div>`;
+          if (ss === 0) {
+            if (c.bike) {
+              const curMRim = q.ext.mrim ?? 1, mNames = window.NDR?.MOTO_WHEEL_NAMES || [];
+              h += `<div class="card"><div class="row"><span class="m">МОТО-КОЛЁСА (2)</span><span class="badge mono">${fmt$(RIM_PRICE)}</span></div>
+                <div class="grid2">${[0, 1].map(k => {
+                  const has = k === 0 || !!q.ownExt['mrim_' + k], actv = curMRim === k;
+                  const th = window.NDR?.getWheelThumb?.(k, true) || '';
+                  return `<div class="rim-tile ${actv ? 'on' : ''}" data-a="mrimsel" data-v="${k}">
+                    ${th ? `<img src="${th}" alt="">` : `<div class="mono" style="width:46px;height:46px;line-height:46px;border-radius:50%;background:#1b202e;color:#fff">#${k + 1}</div>`}
+                    <div style="font-size:9.5px;font-weight:700;color:#fff">${mNames[k] || ('Мото-диск ' + (k + 1))}</div>
+                    <div class="mono" style="font-size:8px;color:${actv ? 'var(--acc)' : (has ? '#6ee0a0' : '#aeb7cc')}">${actv ? 'СТОИТ' : (has ? 'КУПЛЕНО' : fmt$(RIM_PRICE))}</div>
+                  </div>`;
+                }).join('')}</div></div>`;
+            } else {
+              const curRim = q.ext.rim || 0, wNames = window.NDR?.WHEEL_NAMES || [];
+              h += `<div class="card"><div class="row"><span class="m">ДИСКИ И КОЛЁСА (15)</span><span class="badge mono">${fmt$(RIM_PRICE)}</span></div>
+                <div class="grid3">${Array.from({ length: 15 }, (_, k) => {
+                  const has = k === 0 || !!q.ownExt['rim_' + k], actv = curRim === k;
+                  const th = window.NDR?.getWheelThumb?.(k, false) || '';
+                  return `<div class="rim-tile ${actv ? 'on' : ''}" data-a="rimsel" data-v="${k}">
+                    ${th ? `<img src="${th}" alt="">` : `<div class="mono" style="width:46px;height:46px;line-height:46px;border-radius:50%;background:#1b202e;color:#fff">#${k + 1}</div>`}
+                    <div style="font-size:9px;font-weight:700;color:#fff">${wNames[k] || ('Диск ' + (k + 1))}</div>
+                    <div class="mono" style="font-size:8px;color:${actv ? 'var(--acc)' : (has ? '#6ee0a0' : '#aeb7cc')}">${actv ? 'СТОИТ' : (has ? 'КУПЛЕНО' : fmt$(RIM_PRICE))}</div>
+                  </div>`;
+                }).join('')}</div></div>`;
+            }
+            h += `<div class="card"><div class="row"><span class="m">ЦВЕТ ПОКРАСКИ</span><span class="badge mono">${fmt$(COL_PRICE)}</span></div><div class="row" style="justify-content:flex-start;flex-wrap:wrap">${COL.map((cc, k) => `<button class="sw ${q.c === k ? 'on' : ''} ${q.ownCol[k] ? '' : 'locked'}" style="background:${hsl(cc, 0)}" data-a="sty" data-f="c" data-v="${k}"></button>`).join('')}</div></div>` +
+              (c.bike ? [] : EXT_OPTS.map(([f, nm, arr, prs]) => `<div class="card"><div class="m">${nm}</div><div class="grid3">${arr.map((t, k) => { const key = f + '_' + k, has = k === 0 || !!q.ownExt[key], actv = (q.ext[f] || 0) === k, pr = prs[k]; return `<button class="b ext-btn ${actv ? 'on' : ''}" data-a="ext" data-f="${f}" data-v="${k}"><span>${t}</span><span class="ext-pr">${actv ? 'СТОИТ' : (has ? 'КУПЛЕНО' : fmt$(pr))}</span></button>`; }).join('')}</div></div>`)).join('');
+          } else {
+            const pl = q.plate;
+            h += `<div class="card"><div class="row"><h2>ГОСНОМЕР</h2>${plateHtml(pl)}</div>
+            <div class="grid2">${PLATE_STYLES.map(([nm, pr], k) => { const has = !!pl.own[k], actv = pl.style === k; return `<button class="b ext-btn ${actv ? 'on' : ''}" data-a="plst" data-v="${k}"><span>${nm}</span><span class="ext-pr">${actv ? 'СТОИТ' : (has ? 'КУПЛЕНО' : fmt$(pr))}</span></button>`; }).join('')}</div>
+            <div class="m">Свой номер: $3,500 · Блат (777/001/АМР/ВОР): $35,000</div>
+            <div class="row"><input class="text-input" id="pl-txt" maxlength="6" value="${pl.txt}" placeholder="А777АА" style="flex:1"><input class="text-input" id="pl-reg" maxlength="3" value="${pl.reg}" placeholder="77" style="width:68px"></div>
+            <div class="grid2"><button class="b" data-a="plrand">СЛУЧАЙНЫЙ ($500)</button><button class="b go" data-a="plbuy">ОФОРМИТЬ</button></div></div>`;
+          }
+        }
+        if (gt === 4) {
+          h += `<canvas id="dy" style="width:100%;height:136px;flex-shrink:0;background:#0c0f16;border:1px solid var(--line);border-radius:8px"></canvas><button class="b on" data-a="dyno">${RT.dy.run ? 'ИДЁТ ЗАМЕР...' : 'ЗАМЕР НА ДИНОСТЕНДЕ'}</button>`;
+        }
       }
     }
 
@@ -1074,17 +1118,18 @@
       }).join('');
     }
 
+    // АВТОСАЛОН: полный каталог техники, кейсы и склад/крафт
     if (RT.sheet === 'shop') {
-      h += `<div class="pills">${[['САЛОН (' + CARS.length + ')', 0], ['КЕЙСЫ (5)', 1], ['СКЛАД И КРАФТ (' + S.inv.length + ')', 2]].map(([lb, v]) => `<button class="b ${RT.shopSub === v ? 'on' : ''}" data-a="shsub" data-v="${v}">${lb}</button>`).join('')}</div>`;
+      h += `<div class="pills">${[['АВТОСАЛОН (' + CARS.length + ')', 0], ['КЕЙСЫ (5)', 1], ['СКЛАД И КРАФТ (' + S.inv.length + ')', 2]].map(([lb, v]) => `<button class="b ${RT.shopSub === v ? 'on' : ''}" data-a="shsub" data-v="${v}">${lb}</button>`).join('')}</div>`;
       if (RT.shopSub === 0) {
         const f = S.cf || 'ALL';
         h += `<div class="pills" style="flex-wrap:wrap">${['ALL', 'JDM', 'MUS', 'EU', 'CLS', 'MOD', 'SUP', 'MOTO'].map(cc => `<button class="b ${f === cc ? 'on' : ''}" data-a="cf" data-v="${cc}">${cc === 'ALL' ? 'ВСЕ' : CLN[cc]}</button>`).join('')}</div>` +
         ORD.filter(ii => f === 'ALL' || CC[ii] === f).map(ii => {
-          const cc = CARS[ii], n = reqLvl(cc), ok = S.o[ii], can = S.cash >= cc.pr && S.lvl >= n;
-          return `<div class="card"><div class="row"><img loading="lazy" src="${carSrc(ii)}" style="width:104px;height:56px;object-fit:contain;border-radius:6px;background:rgba(255,255,255,.04)"><div style="flex:1;margin-left:8px"><div class="row"><h2>${cc.n}</h2><span class="badge">${cc.cls}</span></div><div class="m mono">${cc.hp} л.с. · ${cc.w} кг · ${cc.bike ? 'MOTO' : cc.drive.toUpperCase()} · ${cc.g} MT</div><div class="m" style="font-size:10px">${cc.desc}</div></div></div><button class="b ${ok ? '' : 'go'}" data-a="shopbuy" data-v="${ii}" ${ok || can ? '' : 'disabled'}>${ok ? (S.cur === ii ? 'В ГАРАЖЕ (АКТИВНА)' : 'ВЫБРАТЬ') : (S.lvl < n ? 'НУЖЕН УРОВЕНЬ ' + n : (cc.pr ? 'КУПИТЬ · ' + fmt$(cc.pr, cc.pr >= 1e8) : 'БЕСПЛАТНО'))}</button></div>`;
+          const cc = CARS[ii], n = reqLvl(cc), ok = !!S.o[ii], can = S.cash >= cc.pr && S.lvl >= n;
+          return `<div class="card"><div class="row"><img loading="lazy" src="${carSrc(ii)}" style="width:108px;height:58px;object-fit:contain;border-radius:6px;background:#10141e;border:1px solid var(--line)"><div style="flex:1;margin-left:8px"><div class="row"><h2>${cc.n}</h2><span class="badge">${cc.cls}</span></div><div class="m mono">${cc.hp} л.с. · ${cc.w} кг · ${cc.bike ? 'MOTO' : cc.drive.toUpperCase()} · ${cc.g} MT</div><div class="m" style="font-size:10px">${cc.desc}</div></div></div><button class="b ${ok ? 'on' : 'go'}" data-a="shopbuy" data-v="${ii}" ${ok || can ? '' : 'disabled'}>${ok ? 'В ГАРАЖЕ · ОТКРЫТЬ' : (S.lvl < n ? 'ОТКРОЕТСЯ НА LV' + n : (cc.pr ? 'КУПИТЬ · ' + fmt$(cc.pr, cc.pr >= 1e8) : 'ЗАБРАТЬ'))}</button></div>`;
         }).join('');
       } else if (RT.shopSub === 1) {
-        h += CASES.map(cs => { const free = S.cases[cs.id] || 0; return `<div class="card"><div class="row"><h2>${cs.n}</h2><span class="badge mono">${free ? 'БЕСПЛАТНО: ' + free : fmt$(cs.pr, cs.pr >= 1e6)}</span></div><div class="m">${cs.d}</div><div class="row">${free ? `<button class="b go" style="flex:1" data-a="copenf" data-v="${cs.id}">ОТКРЫТЬ (${free})</button>` : ''}<button class="b on" style="flex:1" data-a="copen" data-v="${cs.id}" ${S.cash < cs.pr ? 'disabled' : ''}>КУПИТЬ · ${fmt$(cs.pr, cs.pr >= 1e6)}</button></div></div>`; }).join('');
+        h += CASES.map(cs => { const free = S.cases[cs.id] || 0; return `<div class="card"><div class="row"><h2>${cs.n}</h2><span class="badge mono">${free ? 'БЕСПЛАТНО: ' + free : fmt$(cs.pr, cs.pr >= 1e6)}</span></div><div class="m">${cs.d}</div><div class="row">${free ? `<button class="b go" style="flex:1" data-a="copenf" data-v="${cs.id}">ВСКРЫТЬ (${free})</button>` : ''}<button class="b on" style="flex:1" data-a="copen" data-v="${cs.id}" ${S.cash < cs.pr ? 'disabled' : ''}>КУПИТЬ · ${fmt$(cs.pr, cs.pr >= 1e6)}</button></div></div>`; }).join('');
       } else {
         const craftBtns = [0, 1, 2].map(tr => {
           const cnt = S.inv.filter(p => p.tier === tr).length;
@@ -1177,7 +1222,6 @@
     body.innerHTML = h;
   }
 
-  // ===== ОБРАБОТЧИКИ =====
   const act = {
     btab: e => { RT.bossTab = +e.dataset.v; },
     bfilt: e => { RT.bossFilter = e.dataset.v; },
@@ -1189,9 +1233,8 @@
     shsub: e => { RT.shopSub = +e.dataset.v; },
     clsub: e => { RT.clanSub = +e.dataset.v; },
     gocity: () => window.NDR?.enterCity(RT.cityLoc || 0),
-    prev: () => { S.cur = ORD[(ORD.indexOf(S.cur) + ORD.length - 1) % ORD.length]; RT.garYaw = 0; RT.stkSel = -1; },
-    next: () => { S.cur = ORD[(ORD.indexOf(S.cur) + 1) % ORD.length]; RT.garYaw = 0; RT.stkSel = -1; },
-    buy: () => { const c = CARS[S.cur]; if (S.cash >= c.pr && lvl() >= reqLvl(c)) { S.cash -= c.pr; S.o[S.cur] = 1; S.b++; } },
+    goshop: () => openSheet('shop'),
+    pickown: e => { const idx = +e.dataset.v; if (S.o[idx]) { S.cur = idx; RT.garYaw = 0; RT.stkSel = -1; window.NDR?.clearSpr(); } },
     fixtire: () => { const i = S.cur, q = st(i), fee = tireCost(i); if (S.o[i] && q.tire < 99 && S.cash >= fee) { S.cash -= fee; q.tire = 100; window.NDAudio?.beep(780, 0.1); say('НОВАЯ РЕЗИНА 100%!', 1.1); } },
     usep: e => { const id = +e.dataset.v, idx = S.inv.findIndex(p => p.id === id); if (idx < 0) return; const p = S.inv[idx], u = st(S.cur).u; if ((u[p.u] || 0) >= 5) return; u[p.u] = Math.min(5, (u[p.u] || 0) + RAR[p.tier][2]); S.inv.splice(idx, 1); S.u++; window.NDAudio?.beep(880, 0.12); say('ДЕТАЛЬ УСТАНОВЛЕНА!', 1.1); },
     sellp: e => { const id = +e.dataset.v, idx = S.inv.findIndex(p => p.id === id); if (idx < 0) return; S.cash += S.inv[idx].sell; S.inv.splice(idx, 1); },
@@ -1208,8 +1251,8 @@
     kppreset: () => { const c = CARS[S.cur], q = st(S.cur); q.gr = (GEAR_SETS[c.g] || GEAR_SETS[5]).slice(1); q.fd = c.g <= 4 ? 4.1 : (c.g >= 7 ? 3.45 : 3.85); say('КПП СБРОШЕНА', 0.8); },
     psave: e => { const sl = +e.dataset.v, q = st(S.cur); q.presets[sl] = { fd: q.fd, gr: [...q.gr], rideH: q.rideH, suspStiff: q.suspStiff }; say('СЕТ #' + (sl + 1) + ' СОХРАНЁН', 1); },
     pload: e => { const sl = +e.dataset.v, q = st(S.cur), pv = q.presets[sl]; if (!pv) return; q.fd = pv.fd; q.gr = [...pv.gr]; q.rideH = pv.rideH; q.suspStiff = pv.suspStiff; say('СЕТ #' + (sl + 1) + ' ЗАГРУЖЕН', 1); },
-    rimsel: e => { if (!S.o[S.cur]) { say('СНАЧАЛА КУПИ АВТО', 1); return; } const q = st(S.cur), v = +e.dataset.v, key = 'rim_' + v; if (v > 0 && !q.ownExt[key]) { if (S.cash < RIM_PRICE) { say('НУЖНО ' + fmt$(RIM_PRICE), 1); return; } S.cash -= RIM_PRICE; q.ownExt[key] = 1; } q.ext.rim = v; window.NDR?.clearSpr(); },
-    mrimsel: e => { if (!S.o[S.cur]) { say('СНАЧАЛА КУПИ БАЙК', 1); return; } const q = st(S.cur), v = +e.dataset.v, key = 'mrim_' + v; if (v > 0 && !q.ownExt[key]) { if (S.cash < RIM_PRICE) { say('НУЖНО ' + fmt$(RIM_PRICE), 1); return; } S.cash -= RIM_PRICE; q.ownExt[key] = 1; } q.ext.mrim = v; window.NDR?.clearSpr(); },
+    rimsel: e => { if (!S.o[S.cur]) return; const q = st(S.cur), v = +e.dataset.v, key = 'rim_' + v; if (v > 0 && !q.ownExt[key]) { if (S.cash < RIM_PRICE) { say('НУЖНО ' + fmt$(RIM_PRICE), 1); return; } S.cash -= RIM_PRICE; q.ownExt[key] = 1; } q.ext.rim = v; window.NDR?.clearSpr(); },
+    mrimsel: e => { if (!S.o[S.cur]) return; const q = st(S.cur), v = +e.dataset.v, key = 'mrim_' + v; if (v > 0 && !q.ownExt[key]) { if (S.cash < RIM_PRICE) { say('НУЖНО ' + fmt$(RIM_PRICE), 1); return; } S.cash -= RIM_PRICE; q.ownExt[key] = 1; } q.ext.mrim = v; window.NDR?.clearSpr(); },
     sty: e => { if (!S.o[S.cur]) return; const q = st(S.cur), v = +e.dataset.v; if (!q.ownCol[v]) { if (S.cash < COL_PRICE) { say('НУЖНО ' + fmt$(COL_PRICE), 1); return; } S.cash -= COL_PRICE; q.ownCol[v] = 1; } q.c = v; window.NDR?.clearSpr(); },
     ext: e => { if (!S.o[S.cur]) return; const q = st(S.cur), f = e.dataset.f, v = +e.dataset.v, key = f + '_' + v, def = EXT_OPTS.find(x => x[0] === f), pr = def ? def[3][v] : 0; if (v > 0 && !q.ownExt[key]) { if (S.cash < pr) { say('НУЖНО ' + fmt$(pr), 1); return; } S.cash -= pr; q.ownExt[key] = 1; } q.ext[f] = v; window.NDR?.clearSpr(); },
     plst: e => { if (!S.o[S.cur]) return; const pl = st(S.cur).plate, v = +e.dataset.v, pr = PLATE_STYLES[v][1]; if (!pl.own[v]) { if (S.cash < pr) { say('НУЖНО ' + fmt$(pr), 1); return; } S.cash -= pr; pl.own[v] = 1; } pl.style = v; },
@@ -1218,7 +1261,7 @@
     stkcat: e => { RT.stkCat = e.dataset.v; },
     stksel: e => { RT.stkSel = +e.dataset.v; },
     stkadd: e => {
-      if (!S.o[S.cur]) { say('СНАЧАЛА КУПИ АВТО', 1); return; }
+      if (!S.o[S.cur]) return;
       if (CARS[S.cur].bike) { say('НА МОТО НЕДОСТУПНО', 1); return; }
       const id = e.dataset.v, it = window.NDStickers?.BY_ID?.[id]; if (!it) return;
       const q = st(S.cur); if (q.stickers.length >= 10) { say('МАКС 10 СЛОЁВ', 1); return; }
@@ -1252,11 +1295,21 @@
     set: e => { S.set[e.dataset.f] = +e.dataset.v; window.NDAudio?.setConfig(S.set.snd, S.set.vol); },
     setctl: e => { S.set.ctl = e.dataset.v; },
     setlowq: e => { S.set.lowQ = +e.dataset.v; applyGraphicsMode(); say(S.set.lowQ ? 'УПРОЩЁННАЯ ГРАФИКА' : 'ЧЁТКИЙ HD ВКЛ', 1.3); },
-    shopbuy: e => { const ii = +e.dataset.v, cc = CARS[ii]; if (S.o[ii]) { S.cur = ii; openSheet('garage'); } else if (S.cash >= cc.pr && lvl() >= reqLvl(cc)) { S.cash -= cc.pr; S.o[ii] = 1; S.b++; S.cur = ii; openSheet('garage'); } },
+    shopbuy: e => {
+      const ii = +e.dataset.v, cc = CARS[ii];
+      if (S.o[ii]) { S.cur = ii; openSheet('garage'); }
+      else if (S.cash >= cc.pr && lvl() >= reqLvl(cc)) { S.cash -= cc.pr; S.o[ii] = 1; S.b++; S.cur = ii; openSheet('garage'); }
+    },
     flip: () => { S.set.flip = S.set.flip ? 0 : 1; document.body.classList.toggle('flip', !!S.set.flip); },
     opt: e => { S.opt[e.dataset.f] = +e.dataset.v; },
     dyno: () => { RT.dy.run = true; RT.dy.p = 0; RT.dy.flame = 0; window.NDAudio?.init(); },
-    sell: () => { const i = S.cur; if (Object.keys(S.o).length > 1 && S.o[i] && CARS[i].pr > 0) { S.cash += Math.round(CARS[i].pr * 0.50); delete S.o[i]; delete S.st[i]; S.cur = +Object.keys(S.o)[0]; } },
+    sell: () => {
+      const i = S.cur, mine = ownedCars();
+      if (mine.length > 1 && S.o[i] && CARS[i].pr > 0) {
+        S.cash += Math.round(CARS[i].pr * 0.50); delete S.o[i]; delete S.st[i];
+        S.cur = ownedCars()[0];
+      }
+    },
     daily: () => { const dn = today(); if (S.day !== dn) { S.day = dn; const base = [4500, 8000, 14000, 24000, 45000][Math.floor(Math.random() * 5)]; S.lb = base * Math.max(1, Math.floor(lvl() / 2)); S.cash += S.lb; } },
     claim: e => { const k = +e.dataset.v, x = MIS[k]; if ((S[x[1]] || 0) >= x[2] && !S.qc[k]) { S.qc[k] = 1; S.cash += x[3]; } },
     exit: () => { RT.R = null; RT.res = null; openSheet('map'); },
