@@ -12,7 +12,7 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:12px/1.35 "Inter",system-ui,sans-serif;overflow:hidden}
 #app{max-width:520px;height:100%;margin:0 auto;display:flex;flex-direction:column;background:var(--bg)}
 #top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--line);font:700 12px "JetBrains Mono",monospace;color:var(--acc);flex-shrink:0}
-#c{width:100%;aspect-ratio:16/9;display:block;background:#07090d;border-bottom:1px solid var(--line);flex-shrink:0}
+#c{width:100%;aspect-ratio:16/9;display:block;background:#07090d;border-bottom:2px solid var(--line);flex-shrink:0}
 #p{flex:1;min-height:0;overflow-y:auto;padding:8px 10px 76px;display:flex;flex-direction:column;gap:8px;background:linear-gradient(180deg,#0f131b,#090b0f)}
 #p::-webkit-scrollbar{width:4px}#p::-webkit-scrollbar-thumb{background:#252d3b;border-radius:4px}
 .tabs{display:flex;gap:4px;flex-shrink:0}.tabs:empty{display:none}
@@ -39,17 +39,17 @@ h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.25}
 .r0{color:#cfd6e0;border-color:#4b5563}.r1{color:#5cb8ff;border-color:#3b82f6}.r2{color:#c084fc;border-color:#9333ea}.r3{color:#f5c249;border-color:#d97706}
 .text-input{width:100%;background:#0c0f14;border:1px solid var(--line2);border-radius:6px;padding:7px 8px;color:#eef2f7;font:600 11px "JetBrains Mono",monospace}
 
-/* КЛАССИЧЕСКОЕ 16:9 ОКНО ЗАЕЗДА + КОМПАКТНОЕ УПРАВЛЕНИЕ СНИЗУ */
+/* КЛАССИЧЕСКОЕ 16:9 ОКНО ЗАЕЗДА + КРУПНЫЕ УДОБНЫЕ ПЕДАЛИ И ПРИБОРКА БЕЗ ЧЁРНОЙ ПУСТОТЫ */
 body.inrace #nav{display:none}
-body.inrace #c{width:100%;aspect-ratio:16/9;flex-shrink:0;border-bottom:1px solid var(--line)}
-body.inrace #p{flex:1;min-height:0;padding:8px 10px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:flex-end;gap:8px;overflow-y:auto}
-.race-bar{display:flex;flex-direction:column;gap:7px;margin-top:auto}
-.ctl3{display:grid;grid-template-columns:.92fr 68px 1.35fr;gap:7px;height:112px;touch-action:none}.ctl3,.ctl3 *{touch-action:none}
-.ctl3 .mid{display:flex;flex-direction:column;gap:5px}.ctl3 .mid .b{flex:1;padding:0;font:700 13px "JetBrains Mono",monospace}
-.ped{font:700 11px "JetBrains Mono",monospace;border-radius:10px;border-width:2px;background:repeating-linear-gradient(180deg,#242b37 0 5px,#191f28 5px 10px);box-shadow:0 3px 0 #07090d}
-.ped.gas{background:repeating-linear-gradient(180deg,#243a2c 0 5px,#18281e 5px 10px);border-color:#53c67f;font-size:13px;color:#b8f5cd}
-.ped.brake{border-color:#d9534f;color:#ffc4c2}
-.pressed{transform:translateY(3px) scale(.97)!important;box-shadow:none!important;filter:brightness(1.3)}
+body.inrace #c{width:100%;aspect-ratio:16/9;flex-shrink:0;border-bottom:2px solid var(--line)}
+body.inrace #p{flex:1;min-height:0;padding:10px 10px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.race-bar{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0}
+.ctl3{display:grid;grid-template-columns:1fr 78px 1.45fr;gap:10px;flex:1;min-height:175px;touch-action:none}.ctl3,.ctl3 *{touch-action:none}
+.ctl3 .mid{display:flex;flex-direction:column;gap:8px}.ctl3 .mid .b{flex:1;padding:0;font:700 17px "JetBrains Mono",monospace;border-radius:10px}
+.ped{font:700 14px "JetBrains Mono",monospace;border-radius:12px;border-width:3px;background:repeating-linear-gradient(180deg,#252c38 0 7px,#191f29 7px 14px);box-shadow:0 5px 0 #07090d}
+.ped.gas{background:repeating-linear-gradient(180deg,#243d2d 0 7px,#182a1f 7px 14px);border-color:#53c67f;font-size:17px;color:#c2f7d4}
+.ped.brake{border-color:#e05a56;color:#ffc4c2}
+.pressed{transform:translateY(4px) scale(.97)!important;box-shadow:0 1px 0 #07090d!important;filter:brightness(1.32)}
 
 /* РЕЖИМ ГОРОДА */
 body.city #c{position:fixed;inset:0;width:100%;height:100%;aspect-ratio:auto;border:0;z-index:0;touch-action:none}
@@ -65,8 +65,10 @@ body.city #cb{display:flex}body.flip #cb{right:auto;left:10px;align-items:flex-s
 #nav button{border:0;border-radius:0;background:none;box-shadow:none;padding:8px 0 7px;font:700 9px "Inter",sans-serif;color:var(--mut);display:flex;flex-direction:column;gap:4px;align-items:center;cursor:pointer}
 #nav button.on{color:var(--acc);box-shadow:inset 0 2px 0 var(--acc)}#nav svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2}
 
-/* МОДАЛКИ И РУЛЕТКА КЕЙСОВ */
-#ord,#dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;width:min(94vw,390px);max-height:86vh;overflow:auto;box-shadow:0 0 0 100vmax rgba(0,0,0,.8)}
+/* МОДАЛКИ, СЮЖЕТ И РУЛЕТКА КЕЙСОВ */
+#ord,#dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;width:min(94vw,390px);max-height:86vh;overflow:auto;box-shadow:0 0 0 100vmax rgba(0,0,0,.82)}
+.ava{width:52px;height:52px;border-radius:10px;border:2px solid var(--acc);background:linear-gradient(180deg,#242c3b,#141822);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
+.story-box{background:#0e121a;border:1px solid var(--line2);border-radius:8px;padding:10px;color:#e6eaf0;font-size:12px;line-height:1.55}
 .rl-wrap{position:relative;height:114px;background:linear-gradient(180deg,#090c12,#111622);border:1px solid var(--line2);border-radius:10px;overflow:hidden;box-shadow:inset 0 0 24px rgba(0,0,0,.85)}
 .rl-wrap::before,.rl-wrap::after{content:"";position:absolute;top:0;bottom:0;width:44px;z-index:2;pointer-events:none}
 .rl-wrap::before{left:0;background:linear-gradient(90deg,#090c12,transparent)}
@@ -104,8 +106,8 @@ const COL=[[355,74,42],[215,70,40],[45,88,50],[150,48,32],[210,10,64],[0,0,90],[
 const LC=['#f2f2f2','#14171c','#e8a33d','#d9383a','#3a8be8','#3bc46c','#a34de8','#ff6a1a'];
 const TP={c:[60,11,13,24,32,20,42,50,15],d:[62,11,13,26,33,21,46,50,16],h:[50,10,12,18,28,19,40,43,18],u:[52,13,15,18,24,26,44,50,25],s:[60,7,9,14,28,15,42,54,14],m:[64,10,12,30,38,19,48,54,15]};
 
-// Индексы 0..39 строго соответствуют cars/car_01.webp .. cars/car_40.webp
-// Индекс 27 (Lara Niva 4x4, 100 л.с.) — стартовая машина с минимальной мощностью
+// Индексы 0..39 соответствуют cars/car_01.webp .. cars/car_40.webp
+// Индекс 27 (Lara Niva 4x4, 100 л.с.) — стартовая машина по сюжету
 const DB=[
   ['Nissei Skyrunner R-34',300,1500,38000,4.6,'c'],['Toyoda Supreme MK-4',330,1520,16000,4.5,'c'],
   ['Hondo NX-Racer',290,1340,22000,4.4,'s'],['Mazdo RZ-7 Rotary',320,1280,28000,4.3,'c'],
@@ -155,6 +157,8 @@ const PART_SVG=[
   '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 4v4m0 8v4M4 12h4m8 0h4"/></svg>',
   '<svg viewBox="0 0 24 24"><path d="M9 3h6M12 3v3m-4 2l8 2-8 2 8 2-8 2 8 2M12 18v3m-3 0h6"/></svg>'
 ];
+const MAX_AVA='<svg viewBox="0 0 48 48" width="48" height="48"><rect width="48" height="48" fill="#171d29"/><circle cx="24" cy="19" r="9" fill="#d9a784"/><path d="M14 15c2-6 18-6 20 0-3-2-17-2-20 0z" fill="#e8a33d"/><path d="M14 14h20v3H14z" fill="#232b3a"/><path d="M10 46c1-10 7-15 14-15s13 5 14 15z" fill="#2b3547"/><path d="M20 31l4 7 4-7z" fill="#e8a33d"/><rect x="19" y="18" width="3" height="2" fill="#141822"/><rect x="26" y="18" width="3" height="2" fill="#141822"/><path d="M21 24q3 2 6 0" stroke="#7d4a30" stroke-width="1.6" fill="none"/></svg>';
+
 const RAR=[['ОБЫЧНАЯ','#9aa4b4',1,1200],['РЕДКАЯ','#4ea3e0',1,2800],['ЭПИЧЕСКАЯ','#a86ef0',2,6500],['ЛЕГЕНДАРНАЯ','#f2bc3f',2,14000]];
 const CASES=[
   {id:0,type:'part',n:'Уличный кейс',pr:3500,d:'Обычные и редкие детали для узлов тюнинга',w:[62,30,7,1]},
@@ -179,10 +183,10 @@ const EXT_OPTS=[
 const KEY='night_drag_v3';let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
 const isNew=!S;
 S=Object.assign({
-  cash:isNew?4500:25000,tro:0,cur:isNew?27:0,boss:0,o:isNew?{27:1}:{0:1},st:{},
+  cash:isNew?0:25000,tro:0,cur:isNew?27:0,boss:0,o:isNew?{}:{0:1},st:{},
   w:0,r:0,b:0,u:0,bw:0,qc:{},best:{},opt:{d:402,wet:0},day:'',lb:0,jobs:0,shine:0,
   xp:0,rep:0,rv:{},dst:0,liv:{},lslots:[null,null,null],ta:{},taw:0,ch:{},ev:{},
-  cityDk:-1,cf:'ALL',inv:[],cases:[1,0,0,1],co:0,set:{}
+  cityDk:-1,cf:'ALL',inv:[],cases:[1,0,0,1],co:0,intro:isNew?0:1,set:{}
 },S||{});
 S.set=Object.assign({js:1,al:.65,flip:0,snd:1,vol:.6,vib:1},S.set);
 if(!Array.isArray(S.lslots))S.lslots=[null,null,null];
@@ -214,8 +218,8 @@ const DIST=[
   {n:'Racing District',d:'Площадка легенд. Здесь правит один человек.',rep:310,dist:402,wet:0,riv:['king'],ct:{road:'#1a1618',bldg:['#3d2024','#4a252a','#2c1d22','#542d26'],lamp:'#ffd84a',acc:'#e8a33d'}}
 ].map((d,k)=>({...d,sky:PALS[k]}));
 const RIV={
-mika:{name:'Мика Лис',team:'Red Foxes',car:26,hp:130,prize:2800,bio:'Бывшая картингистка. Не терпит новичков на районе.',lines:['Новенький? Центр города — не парковка.','Проиграешь — освободишь мой угол.']},
-dan:{name:'Дэн Мотор',team:'Red Foxes',car:25,hp:160,prize:3500,bio:'Механик из гаража на углу. Его «копейка» едет быстрее паспорта.',lines:['Думаешь, старьё не едет? Сейчас увидишь.','Деньги на бочку, если уступишь на финише.']},
+mika:{name:'Мика Лис',team:'Red Foxes',car:26,hp:128,prize:2800,bio:'Бывшая картингистка. Не терпит новичков на районе.',lines:['Новенький? Центр города — не парковка.','Проиграешь — освободишь мой угол.']},
+dan:{name:'Дэн Мотор',team:'Red Foxes',car:25,hp:155,prize:3500,bio:'Механик из гаража на углу. Его «копейка» едет быстрее паспорта.',lines:['Думаешь, старьё не едет? Сейчас увидишь.','Деньги на бочку, если уступишь на финише.']},
 bork:{name:'Борк',team:'Steel Pistons',car:18,hp:275,prize:5000,bio:'Бригадир с завода. Обожает тяжёлый старт.',lines:['Здесь асфальт рабочих.','Тяга решает. Давай проверим.']},
 lena:{name:'Лена Искра',team:'Steel Pistons',car:16,hp:320,prize:6200,bio:'Инженер-электрик. Собрала «Гольф» с турбиной по своим чертежам.',lines:['Расчёты не врут: ты проиграешь на 402 метрах.','Попробуй удивить меня.']},
 saito:{name:'Сайто',team:'Midnight Run',car:0,hp:380,prize:9000,bio:'Тихий ночной гонщик.',lines:['Трасса длинная. Ошибка на передаче — и ты проиграл.','Гоняй чисто.']},
@@ -231,7 +235,7 @@ king:{name:'Король Стрита',team:'Black Crown',car:39,hp:1000,prize:8
 DIST.forEach((d,k)=>d.riv.forEach(r=>Object.assign(RIV[r],{id:r,dk:k,dist:d.dist,wet:d.wet,c:['#a3262d','#2b5fa8','#d7a21e','#2f5d45','#8a4fa0','#d9732b'][(k+d.riv.indexOf(r))%6]})));
 
 const CHAMPS=[
-  {id:'c1',n:'Кубок Улиц',d:'4 этапа · 402 м · для старта',pr:18000,rep:45,st:[{nm:'Этап 1 · Стрит',car:25,hp:135,dist:402,wet:0,dk:0},{nm:'Этап 2 · Промзона',car:16,hp:220,dist:402,wet:0,dk:1},{nm:'Этап 3 · Трасса',car:6,hp:295,dist:402,wet:0,dk:2},{nm:'Финал · Кубок',car:4,hp:380,dist:402,wet:0,dk:6}]},
+  {id:'c1',n:'Кубок Улиц',d:'4 этапа · 402 м · для старта',pr:18000,rep:45,st:[{nm:'Этап 1 · Стрит',car:25,hp:130,dist:402,wet:0,dk:0},{nm:'Этап 2 · Промзона',car:16,hp:220,dist:402,wet:0,dk:1},{nm:'Этап 3 · Трасса',car:6,hp:295,dist:402,wet:0,dk:2},{nm:'Финал · Кубок',car:4,hp:380,dist:402,wet:0,dk:6}]},
   {id:'c2',n:'Турбо-Серия',d:'4 этапа · 402/804 м · высокая тяга',pr:42000,rep:80,st:[{nm:'Этап 1 · Паркинг',car:7,hp:420,dist:402,wet:0,dk:3},{nm:'Этап 2 · Доки',car:29,hp:475,dist:402,wet:1,dk:4},{nm:'Этап 3 · Шоссе',car:1,hp:530,dist:804,wet:0,dk:2},{nm:'Финал · Турбо',car:33,hp:600,dist:804,wet:0,dk:6}]},
   {id:'c3',n:'Гран-При Легенд',d:'4 этапа · гиперкары и дождь',pr:95000,rep:140,st:[{nm:'Этап 1 · Пригород',car:23,hp:670,dist:804,wet:0,dk:5},{nm:'Этап 2 · Порт',car:36,hp:740,dist:402,wet:1,dk:4},{nm:'Этап 3 · Трек',car:24,hp:840,dist:804,wet:0,dk:6},{nm:'Финал · Легенда',car:14,hp:980,dist:804,wet:0,dk:6}]}
 ];
@@ -245,9 +249,8 @@ const dh=()=>{let h=0;for(const c of today())h=(h*31+c.charCodeAt(0))%9973;retur
 const dailyRv=()=>({id:null,dly:1,name:'Ежедневный вызов',car:dh()%40,hp:CARS[dh()%40].hp*1.2,prize:15000,dist:804,wet:dh()%2,dk:dh()%7});
 const tourRv=r=>{const ci=Math.floor(Math.random()*40),f=[.9,1.05,1.2][r-1];return{id:null,tr:r,name:'Турнир · раунд '+r,car:ci,hp:CARS[ci].hp*f,prize:[2500,5000,14000][r-1],dist:402,wet:0,dk:Math.floor(Math.random()*7)}};
 
-// Общее состояние рантайма (доступно из render.js через window.ND.RT)
 const RT={
-  mode:'garage',tab:0,sec:0,R:null,T:0,res:null,toast:'',toastT:0,dlg:null,
+  mode:'garage',tab:0,sec:0,R:null,T:0,res:null,toast:'',toastT:0,dlg:null,story:null,
   dy:{run:false,p:1,rpm:1100,spin:0,pitch:0,flame:0,boost:0},
   PARTS:[],C:null,J:null,N:[],WS:null,cam:{x:0,y:0},zoom:.9,zb:.9,
   jy:{on:false,id:-1,x0:0,y0:0,x:0,y:0},K:{}
@@ -263,6 +266,66 @@ function audio(){if(ac)return;try{ac=new(window.AudioContext||window.webkitAudio
 function snd(on,rpm){if(!ac)return;if(!on){og.gain.setTargetAtTime(0,ac.currentTime,.06);return}osc.frequency.setTargetAtTime(34+rpm/8500*185,ac.currentTime,.03);og.gain.setTargetAtTime(.075*S.set.vol*S.set.snd,ac.currentTime,.05)}
 function beep(f,d,t,v){if(!ac||!S.set.snd)return;try{const o=ac.createOscillator(),g3=ac.createGain();o.type=t||'square';o.frequency.value=f;g3.gain.value=(v||.05)*S.set.vol;g3.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g3);g3.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch{}}
 function buzz(t){if(!S.set.vib)return;try{tg?.HapticFeedback?.impactOccurred(t||'light')}catch{}}
+
+// ===== СЮЖЕТНЫЙ ПРОЛОГ ДЛЯ НОВИЧКА =====
+const PROLOGUE_PRE=[
+  'Добро пожаловать в ночной город, салага! Я Макс — держу этот гараж и знаю здесь каждую прямую.',
+  'Улицы поделены между 7 бандами, а на вершине сидит Король Стрита. Без своей тачки тебя даже на старт не пустят.',
+  'У меня в боксе стоит проверенная Lara Niva 4x4 (100 л.с.). Выкатывай её на 402 метра против местного выскочки — покажешь характер, ключи твои!',
+  'Совет перед стартом: на жёлтом держи газ в середине тахометра, а передачи переключай ▲ строго в зелёной зоне.'
+];
+function startPrologue(isReplay=false){
+  RT.story={phase:'pre',i:0,replay:isReplay,prevCur:S.cur};
+  S.cur=27; // Показываем Lara Niva 4x4 в гараже
+  RT.mode='garage';RT.sec=0;RT.tab=0;
+  showStoryDlg();
+}
+function showStoryDlg(){
+  const stg=RT.story;if(!stg)return;
+  const el=$('#dlg');el.classList.remove('hidden');
+  if(stg.phase=='pre'){
+    const last=stg.i>=PROLOGUE_PRE.length-1;
+    el.innerHTML=`<div class="card" style="border-color:var(--acc)">
+      <div class="row" style="justify-content:flex-start"><div class="ava">${MAX_AVA}</div><div style="margin-left:8px"><h2>Макс «Механик»</h2><div class="m">Глава гаража · Пролог (${stg.i+1}/${PROLOGUE_PRE.length})</div></div></div>
+      <div class="story-box">«${PROLOGUE_PRE[stg.i]}»</div>
+      <div class="row">${stg.replay?`<button class="b" data-st="skip">ЗАКРЫТЬ</button>`:''}<button class="b ${last?'go':'on'}" style="flex:1" data-st="${last?'race':'next'}">${last?'НА СТАРТОВЫЙ ЗАЕЗД ▸':'ДАЛЬШЕ'}</button></div>
+    </div>`;
+  }else if(stg.phase=='post'){
+    const win=stg.won,replay=stg.replay;
+    const msg=win
+      ?'Вот это был заезд! Отлично держишь обороты. Как и обещал — ключи от Lara Niva 4x4 теперь твои. Сверху держи $4,500 на первые апгрейды и Уличный кейс!'
+      :'Ничего страшного, для первого раза достойно! Потенциал у тебя есть — забирай ключи от этой Lara Niva 4x4, $4,500 на тюнинг и Уличный кейс. Прокачайся и бери реванш!';
+    el.innerHTML=`<div class="card" style="border-color:#5ed48c">
+      <div class="row" style="justify-content:flex-start"><div class="ava">${MAX_AVA}</div><div style="margin-left:8px"><h2>Макс «Механик»</h2><div class="m">Добро пожаловать в команду!</div></div></div>
+      <div class="story-box">«${msg}»</div>
+      <div class="card" style="background:#0d121a;padding:8px">
+        <div class="row"><img src="cars/car_28.webp" style="width:94px"><div style="flex:1;margin-left:8px"><b style="color:#5ed48c">ПОЛУЧЕНО: Lara Niva 4x4</b><div class="m mono">${replay?'Пролог переигран · +$1,000 бонус':'100 л.с. · +$4,500 · +1 Уличный кейс'}</div></div></div>
+      </div>
+      <button class="b go" data-st="finish">В СВОЙ ГАРАЖ</button>
+    </div>`;
+  }
+}
+$('#dlg').addEventListener('click',e=>{
+  const sb=e.target.closest('[data-st]');if(!sb)return;
+  const a=sb.dataset.st;audio();beep(540,.03);
+  if(a=='next'){RT.story.i++;showStoryDlg()}
+  else if(a=='skip'){$('#dlg').classList.add('hidden');S.cur=RT.story.prevCur;RT.story=null;ui()}
+  else if(a=='race'){
+    $('#dlg').classList.add('hidden');
+    S.cur=27;
+    startRace(false,{intro:1,name:'Шурик (Новичок)',car:25,hp:86,prize:1200,dist:402,wet:0,dk:0});
+  }else if(a=='finish'){
+    $('#dlg').classList.add('hidden');
+    if(!RT.story.replay){
+      S.o[27]=1;S.cur=27;S.cash=Math.max(S.cash,4500);
+      if(!S.intro){S.cases[0]=(S.cases[0]||0)+1;S.intro=1}
+    }else{
+      S.o[27]=1;S.cash+=1000;S.cur=RT.story.prevCur;
+    }
+    RT.story=null;RT.mode='garage';RT.R=null;RT.res=null;save();ui();
+    say('LARA NIVA 4x4 В ГАРАЖЕ!',1.6);
+  }
+});
 
 // ===== ФИЗИКА ЗАЕЗДА =====
 const mkO=(hp,w,grip,n2o,max,brk=1,clt=0,sus=0)=>({
@@ -291,24 +354,24 @@ function phys(o,dt){
   const wSpd=o.slip>0&&o.gas&&o.gear>0?Math.max(o.v,28):o.v;
   o.spin+=wSpd*dt*1.9;
   const acc=(o.v-oldV)/Math.max(dt,.006),stiff=1+.14*o.sus;
-  const tgtP=Math.max(-.05,Math.min(.045,-acc*.0022/stiff));
+  const tgtP=Math.max(-.042,Math.min(.038,-acc*.0019/stiff));
   o.pv+=(tgtP-o.pitch)*36*stiff*dt;o.pv*=Math.exp(-7.5*stiff*dt);o.pitch+=o.pv*dt;
-  const bump=Math.abs(o.v)>6?Math.sin(o.x*1.7+RT.T*18)*Math.min(.9,Math.abs(o.v)/75)/stiff:0;
-  const tgtB=Math.max(-1.4,Math.min(2.1,acc*.04/stiff))+bump;
+  const bump=Math.abs(o.v)>6?Math.sin(o.x*1.7+RT.T*18)*Math.min(.8,Math.abs(o.v)/80)/stiff:0;
+  const tgtB=Math.max(-1.2,Math.min(1.8,acc*.035/stiff))+bump;
   o.bv+=(tgtB-o.bounce)*42*dt;o.bv*=Math.exp(-8.5*dt);o.bounce+=o.bv*dt;
 }
 function shiftUp(o,me){
   if(o.gear>=6)return;
   if(o.gear<1){o.gear++;o.sf=.15;if(me){beep(540,.05);buzz();say(o.gear==0?'НЕЙТРАЛЬ N':'1-Я ПЕРЕДАЧА',.5)}return}
   const r=o.rpm/o.max,gz=.86-.012*o.clt;
-  o.gear++;o.sf=.26;o.pv-=.22;
+  o.gear++;o.sf=.26;o.pv-=.18;
   if(me){beep(r>gz&&r<.985?900:300,.06);buzz()}
   if(r>gz&&r<.985){o.lock=Math.max(.02,.06-.008*o.clt);o.v+=1.2+.25*o.clt;if(me){RT.R.perf++;say('ИДЕАЛЬНО!')}}
   else{o.lock=Math.max(.07,.16-.015*o.clt);if(me)say(r<=gz?'РАНО':'ПОЗДНО')}
 }
 function shiftDown(o,me){
   if(o.gear<=-1)return;
-  o.gear--;o.lock=.08;o.sf=.2;o.pv+=.12;
+  o.gear--;o.lock=.08;o.sf=.2;o.pv+=.1;
   if(me){beep(260,.05);buzz();if(o.gear==0)say('НЕЙТРАЛЬ N',.6);if(o.gear==-1)say('ЗАДНЯЯ R',.7)}
 }
 
@@ -392,7 +455,7 @@ function openCase(cid,free){
 
 // ===== ЗАПУСК И ФИНИШ ЗАЕЗДА =====
 function startRace(boss,rv){
-  if(!S.o[S.cur])return;
+  if(!S.o[S.cur]&&!(rv&&rv.intro))return;
   const s=stats(S.cur),mx=CARS[S.cur].hp>500?8800:7800;
   let ci=0,f=1,pr=2200+Math.round(S.tro/4),nm='Уличный гонщик';
   if(rv){ci=rv.car;pr=rv.id&&S.rv[rv.id]?Math.round(rv.prize*.3):rv.prize;nm=rv.name}
@@ -400,14 +463,14 @@ function startRace(boss,rv){
   else{const nr=CARS.map((c,i)=>i).filter(i=>Math.abs(CARS[i].hp-s.hp)<Math.max(45,s.hp*.36));ci=nr.length?nr[Math.floor(Math.random()*nr.length)]:Math.floor(Math.random()*CARS.length);f=.9+Math.random()*.2}
   const oh=rv?rv.hp:CARS[ci].hp*f,ow=CARS[ci].w*(rv?.95:1),wetR=rv?rv.wet:S.opt.wet;
   const me=mkO(s.hp,s.w,s.grip,s.n2o,mx,s.brk,s.clt,s.sus);
-  const ai=mkO(oh,ow,1.08,0,mx,1,1,1);
+  const ai=mkO(oh,ow,rv&&rv.intro?.96:1.08,0,mx,1,1,1);
   me.fd=st(S.cur).fd;
   if(rv&&rv.mod=='infnit'){me.infNit=true;me.nt=me.nt0=3}
   if(wetR){me.grip*=rv&&rv.mod=='storm'?.72:.82;ai.grip*=.82}
   const dk=rv&&rv.dk!=null?rv.dk:Math.floor(Math.random()*7);
   RT.R={
     me,ai,ci,boss,rv,dk,pal:DIST[dk].sky,nm,pr:rv?pr:PR(pr),D:rv?rv.dist:S.opt.d,wet:wetR,
-    ph:'stage',t:0,clock:0,aiReact:.12+Math.random()*.18,ta:!!(rv&&rv.ta),pb:rv&&rv.ta?(S.ta[dk]?.t||0):0,
+    ph:'stage',t:0,clock:0,aiReact:rv&&rv.intro?.26:(.12+Math.random()*.18),ta:!!(rv&&rv.ta),pb:rv&&rv.ta?(S.ta[dk]?.t||0):0,
     myT:0,aiT:0,t100:0,trap:0,perf:0,startTxt:'—',zoom:1,pf:false,finT:0
   };
   RT.PARTS.length=0;RT.mode='race';RT.res=null;ui();
@@ -424,7 +487,9 @@ function resolveFinish(){
   const my=R.myT||R.clock,op=R.ta?0:(R.aiT||(R.clock+(R.D-ai.x)/Math.max(ai.v,20)));
   let win=R.ta?true:(my<=op),pr=0,medal='',dropTxt='';
   S.r++;
-  if(R.ta){
+  if(R.rv&&R.rv.intro){
+    pr=win?1200:500;if(win){S.w++;S.tro+=15}
+  }else if(R.ta){
     const tgts=taTargets(R.dk),prev=S.ta[R.dk]||{t:999,m:0};
     let mIdx=0;if(my<=tgts[2])mIdx=3;else if(my<=tgts[1])mIdx=2;else if(my<=tgts[0])mIdx=1;
     medal=['БЕЗ МЕДАЛИ','БРОНЗА','СЕРЕБРО','ЗОЛОТО'][mIdx];
@@ -455,7 +520,7 @@ function resolveFinish(){
   post(win);save();
   me.gas=false;me.nit=false;me.brkOn=true;ai.gas=false;ai.brkOn=true;
   if(st(S.cur).ext.sp==4&&me.v>25)me.chute=1;
-  RT.res={win,pr,my,op,boss:R.boss,ta:R.ta,medal,trap:R.trap||Math.round(me.v*3.6),t100:R.t100,perf:R.perf,startTxt:R.startTxt,dropTxt};
+  RT.res={win,pr,my,op,boss:R.boss,ta:R.ta,medal,intro:!!(R.rv&&R.rv.intro),trap:R.trap||Math.round(me.v*3.6),t100:R.t100,perf:R.perf,startTxt:R.startTxt,dropTxt};
   R.ph='finish';R.finT=0;ui();
 }
 
@@ -469,7 +534,7 @@ function frame(now){
     if(dy.run){
       dy.p=Math.min(1,dy.p+rawDt*.26);dy.rpm=1200+dy.p*(mx-1200);
       dy.boost=Math.max(0,(dy.p-.18)*(1.1+st(S.cur).u[1]*.22));
-      dy.spin+=rawDt*(14+dy.p*70);dy.pitch=-.026*Math.sin(dy.p*Math.PI);
+      dy.spin+=rawDt*(14+dy.p*70);dy.pitch=-.022*Math.sin(dy.p*Math.PI);
       if(dy.p>.95&&dy.flame<=0){dy.flame=.3;beep(155,.09,'sawtooth',.06)}
       if(dy.p>=1)dy.run=false;
       snd(true,dy.rpm);
@@ -490,7 +555,7 @@ function frame(now){
     stepParts(dt);R.t+=dt;
     if(R.ph=='stage'){
       me.rpm+=((me.gas?9000:-5000))*dt;me.rpm=Math.max(1000,Math.min(me.max,me.rpm));
-      if(me.gas&&me.rpm>me.max*.5){me.spin+=dt*26;me.pitch=-.018;if(Math.random()<.5)addPart(me.x-.8,0,-12-Math.random()*14,-10-Math.random()*14,.48,'rgba(205,212,224,.45)',6)}
+      if(me.gas&&me.rpm>me.max*.5){me.spin+=dt*26;me.pitch=-.015;if(Math.random()<.5)addPart(me.x-.8,0,-12-Math.random()*14,-10-Math.random()*14,.48,'rgba(205,212,224,.45)',6)}
       else me.pitch*=.85;
       R.bp=R.bp||0;for(const bt of[1,1.5,2])if(R.t>bt&&R.bp<bt){R.bp=bt;beep(440,.12)}
       if(R.t>2.6){
@@ -498,7 +563,7 @@ function frame(now){
         const r=me.rpm/me.max,slLim=.8+.02*me.clt+.02*me.sus;
         if(r>slLim){me.slip=Math.max(.4,1.1-.1*me.sus);R.startTxt='ПРОБУКСОВКА';say('БУКСУЕШЬ')}
         else if(r<.45){me.bog=1;R.startTxt='СЛАБЫЙ';say('СЛАБЫЙ СТАРТ')}
-        else{R.startTxt='ИДЕАЛЬНЫЙ';say('ОТЛИЧНЫЙ СТАРТ');me.v+=2.2+.3*me.clt;me.pv-=.35}
+        else{R.startTxt='ИДЕАЛЬНЫЙ';say('ОТЛИЧНЫЙ СТАРТ');me.v+=2.2+.3*me.clt;me.pv-=.28}
         ai.launch=ai.max*.65;
       }
     }else if(R.ph=='go'){
@@ -561,10 +626,13 @@ function ui(){
         <div class="stat-box"><span class="m">ИДЕАЛ ШИФТ</span><b>${res.perf}</b></div>
       </div>
       <div class="m mono">${gapStr}${res.dropTxt?` · <b style="color:#e8a33d">ДРОП: ${res.dropTxt}</b>`:''}</div>
-      <div class="grid2"><button class="b" data-a="exit">В ГАРАЖ</button><button class="b go" data-a="again">${R.rv&&R.rv.tr&&res.win&&R.rv.tr<3?'СЛЕД. РАУНД':'ЕЩЁ РАЗ'}</button></div></div>`;
+      ${res.intro
+        ?`<button class="b go" data-a="storypost">ПОГОВОРИТЬ С МАКСОМ ▸</button>`
+        :`<div class="grid2"><button class="b" data-a="exit">В ГАРАЖ</button><button class="b go" data-a="again">${R.rv&&R.rv.tr&&res.win&&R.rv.tr<3?'СЛЕД. РАУНД':'ЕЩЁ РАЗ'}</button></div>`}
+      </div>`;
     }else{
-      h=`<div class="race-bar"><canvas id="gg" style="width:100%;height:84px;flex-shrink:0;background:#0d1118;border:1px solid var(--line);border-radius:8px"></canvas>
-      <div class="ctl3"><button class="b ped brake" data-h="brake">ТОРМОЗ</button><div class="mid"><button class="b on" data-h="up">▲</button><button class="b blu" data-h="n2o" style="font-size:10px">N2O</button><button class="b" data-h="down">▼</button></div><button class="b ped gas" data-h="gas">ГАЗ</button></div></div>`;
+      h=`<div class="race-bar"><canvas id="gg" style="width:100%;height:132px;flex-shrink:0;background:#0d1118;border:2px solid var(--line);border-radius:10px"></canvas>
+      <div class="ctl3"><button class="b ped brake" data-h="brake">ТОРМОЗ</button><div class="mid"><button class="b on" data-h="up">▲</button><button class="b blu" data-h="n2o" style="font-size:12px">N2O</button><button class="b" data-h="down">▼</button></div><button class="b ped gas" data-h="gas">ГАЗ</button></div></div>`;
     }
   }else{
     const i=S.cur,c=CARS[i],s=stats(i),q=st(i),own=S.o[i],tab=RT.tab;
@@ -616,7 +684,8 @@ function ui(){
       h+=EVENTS.map(ev=>{const done=S.ev[ev.id]==dn;return`<div class="card"><div class="row"><h2>${ev.n}</h2><span class="badge">$${ev.pr.toLocaleString('en-US')}</span></div><div class="m">${ev.d}<br>Соперник: ${CARS[ev.car].n} (${ev.hp} л.с.)</div><button class="b ${done?'':'go'}" data-a="ev" data-v="${ev.id}" ${!own||done?'disabled':''}>${done?'ПРОЙДЕНО СЕГОДНЯ':'УЧАСТВОВАТЬ'}</button></div>`}).join('');
     }
     if(tab==8){
-      h+=DIST.map((d,k)=>{const prev=k==0||DIST[k-1].riv.every(r=>S.rv[r]),open=S.rep>=d.rep&&prev;return`<div class="card" style="opacity:${open?1:.5}"><div class="row"><h2>${k+1}. ${d.n}</h2><span class="badge">${open?'ОТКРЫТ':prev?'РЕП '+d.rep:'ЗАКРЫТ'}</span></div><div class="m">${d.d}${d.dist==804?' · 1/2 мили':''}${d.wet?' · дождь':''}</div>${open?d.riv.map(r=>{const v=RIV[r];return`<div class="row"><span class="m">${S.rv[r]?'✓ ':''}<b style="color:#fff">${v.name}</b> · ${v.team}<br>${CARS[v.car].n} · ${v.hp} л.с.</span><button class="b ${S.rv[r]?'':'on'}" data-a="rival" data-v="${r}" ${S.o[S.cur]?'':'disabled'}>${S.rv[r]?'ЕЩЁ РАЗ':'ВЫЗОВ'}</button></div>`}).join(''):''}</div>`}).join('')+`<div class="m">Репутация: ${S.rep}</div>`;
+      h+=`<div class="card" style="border-color:var(--acc)"><div class="row"><div><h2>Пролог: Знакомство с Максом</h2><div class="m">Сюжетный старт на Lara Niva 4x4</div></div><button class="b on" data-a="prologue">ИГРАТЬ</button></div></div>`+
+      DIST.map((d,k)=>{const prev=k==0||DIST[k-1].riv.every(r=>S.rv[r]),open=S.rep>=d.rep&&prev;return`<div class="card" style="opacity:${open?1:.5}"><div class="row"><h2>${k+1}. ${d.n}</h2><span class="badge">${open?'ОТКРЫТ':prev?'РЕП '+d.rep:'ЗАКРЫТ'}</span></div><div class="m">${d.d}${d.dist==804?' · 1/2 мили':''}${d.wet?' · дождь':''}</div>${open?d.riv.map(r=>{const v=RIV[r];return`<div class="row"><span class="m">${S.rv[r]?'✓ ':''}<b style="color:#fff">${v.name}</b> · ${v.team}<br>${CARS[v.car].n} · ${v.hp} л.с.</span><button class="b ${S.rv[r]?'':'on'}" data-a="rival" data-v="${r}" ${S.o[S.cur]?'':'disabled'}>${S.rv[r]?'ЕЩЁ РАЗ':'ВЫЗОВ'}</button></div>`}).join(''):''}</div>`}).join('')+`<div class="m">Репутация: ${S.rep}</div>`;
     }
     if(tab==9){
       const f=S.cf||'ALL';
@@ -646,7 +715,9 @@ function ui(){
     }
     if(tab==7){
       h+=`<div class="card"><div class="row"><span>Размер джойстика</span><b class="mono">${S.set.js.toFixed(1)}</b></div><input type="range" id="sj" min=".7" max="1.5" step=".1" value="${S.set.js}" style="width:100%;accent-color:#e8a33d"><div class="row"><span>Прозрачность кнопок</span><b class="mono">${S.set.al.toFixed(1)}</b></div><input type="range" id="sa" min=".2" max=".9" step=".1" value="${S.set.al}" style="width:100%;accent-color:#e8a33d"><button class="b ${S.set.flip?'on':''}" data-a="flip">ЛЕВША: джойстик справа</button></div>
-      <div class="card"><div class="row"><span>Звук</span><button class="b ${S.set.snd?'on':''}" data-a="set" data-f="snd" data-v="${S.set.snd?0:1}">${S.set.snd?'ВКЛ':'ВЫКЛ'}</button></div><div class="row"><span>Громкость</span><b class="mono">${S.set.vol.toFixed(1)}</b></div><input type="range" id="sv" min="0" max="1" step=".1" value="${S.set.vol}" style="width:100%;accent-color:#e8a33d"><div class="row"><span>Вибрация</span><button class="b ${S.set.vib?'on':''}" data-a="set" data-f="vib" data-v="${S.set.vib?0:1}">${S.set.vib?'ВКЛ':'ВЫКЛ'}</button></div><button class="b danger" data-a="reset">СБРОС ПРОГРЕССА (СТАРТ С NIVA 100 Л.С.)</button></div>`;
+      <div class="card"><div class="row"><span>Звук</span><button class="b ${S.set.snd?'on':''}" data-a="set" data-f="snd" data-v="${S.set.snd?0:1}">${S.set.snd?'ВКЛ':'ВЫКЛ'}</button></div><div class="row"><span>Громкость</span><b class="mono">${S.set.vol.toFixed(1)}</b></div><input type="range" id="sv" min="0" max="1" step=".1" value="${S.set.vol}" style="width:100%;accent-color:#e8a33d"><div class="row"><span>Вибрация</span><button class="b ${S.set.vib?'on':''}" data-a="set" data-f="vib" data-v="${S.set.vib?0:1}">${S.set.vib?'ВКЛ':'ВЫКЛ'}</button></div>
+      <button class="b on" data-a="prologue">ПЕРЕИГРАТЬ СЮЖЕТНЫЙ ПРОЛОГ</button>
+      <button class="b danger" data-a="reset">СБРОС ПРОГРЕССА (СТАРТ С ПРОЛОГА)</button></div>`;
     }
   }
   P.innerHTML=h;
@@ -671,6 +742,8 @@ const act={
   ev:e=>{const ev=EVENTS.find(x=>x.id==e.dataset.v);startRace(false,{ev:ev.id,name:ev.n,car:ev.car,hp:ev.hp,prize:ev.pr,rep:ev.rep,dist:ev.dist,wet:ev.wet,dk:ev.dk,mod:ev.mod})},
   cf:e=>{S.cf=e.dataset.v},set:e=>{S.set[e.dataset.f]=+e.dataset.v},
   rival:e=>{RT.dlg={r:e.dataset.v,i:0};showDlg()},
+  prologue:()=>startPrologue(!!S.intro),
+  storypost:()=>{if(RT.story){RT.story.phase='post';RT.story.won=!!RT.res?.win;showStoryDlg()}else{RT.mode='garage';RT.R=null;RT.res=null}},
   lv:e=>{const l=S.liv[S.cur]=S.liv[S.cur]||{};l[e.dataset.f]=+e.dataset.v;window.NDR?.clearSpr()},
   lsave:e=>{const sl=+e.dataset.v;S.lslots[sl]={...(S.liv[S.cur]||{}),col:st(S.cur).c};say('ЛИВРЕЯ СОХРАНЕНА',1)},
   lload:e=>{const sl=+e.dataset.v,sv=S.lslots[sl];if(!sv)return;S.liv[S.cur]={...sv};if(sv.col!=null)st(S.cur).c=sv.col;window.NDR?.clearSpr();say('ЛИВРЕЯ ЗАГРУЖЕНА',1)},
@@ -682,7 +755,7 @@ const act={
   daily:()=>{const dn=today();if(S.day!=dn){S.day=dn;const a=[1500,2500,4000,6000,10000];S.lb=a[Math.floor(Math.random()*a.length)];S.cash+=S.lb}},
   claim:e=>{const k=+e.dataset.v,x=MIS[k];if((S[x[1]]||0)>=x[2]&&!S.qc[k]){S.qc[k]=1;S.cash+=x[3]}},
   exit:()=>{RT.mode='garage';RT.R=null;RT.res=null},
-  reset:()=>{if(confirm('Сбросить прогресс и начать с Lara Niva 4x4 (100 л.с.)?')){localStorage.removeItem(KEY);location.reload()}}
+  reset:()=>{if(confirm('Сбросить прогресс и начать с сюжетного пролога?')){localStorage.removeItem(KEY);location.reload()}}
 };
 P.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;audio();act[b.dataset.a](b);save();ui()});
 P.addEventListener('input',e=>{
@@ -712,8 +785,10 @@ addEventListener('keydown',e=>{RT.K[e.code]=1;if(e.repeat)return;if(e.code=='Spa
 addEventListener('keyup',e=>{RT.K[e.code]=0;if(e.code=='Space')hold('gas',false)});
 document.documentElement.style.setProperty('--al',S.set.al);document.body.classList.toggle('flip',!!S.set.flip);
 
-// Экспорт в window.ND для render.js (Часть 2)
-window.ND={$,cv,m,hs,hsl,COL,LC,CARS,DIST,UP,S,save,st,stats,lvl,RT,addPart,say,audio,beep,buzz,ui,VIN_NAMES,DEC_NAMES,start:()=>{ui();requestAnimationFrame(frame)}};
+window.ND={
+  $,cv,m,hs,hsl,COL,LC,CARS,DIST,UP,S,save,st,stats,lvl,RT,addPart,say,audio,beep,buzz,ui,VIN_NAMES,DEC_NAMES,
+  start:()=>{ui();if(!S.intro)startPrologue(false);requestAnimationFrame(frame)}
+};
 </script>
 <script src="./render.js"></script>
 </body></html>
