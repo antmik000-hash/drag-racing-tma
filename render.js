@@ -399,9 +399,62 @@
     if (!im) {
       im = RAWI[i] = new Image();
       im.onload = () => { im.ok = 1; };
-      im.src = 'cars/car_' + String(i + 1).padStart(2, '0') + '.webp';
+      im.src = (CARS[i]?.src) || ('cars/car_' + String(i + 1).padStart(2, '0') + '.webp');
     }
     return im;
+  }
+
+  // Автоматически вырезает белый фон и тонкую чёрную линию под колёсами у .jpg картинок
+  function stripWhiteBg(cn) {
+    const w = cn.width, h = cn.height;
+    const ctx2 = cn.getContext('2d', { willReadFrequently: true });
+    let imgD;
+    try { imgD = ctx2.getImageData(0, 0, w, h); } catch { return; }
+    const d = imgD.data;
+
+    // Проверяем, есть ли вообще белый фон (смотрим крайние пиксели с отступом)
+    const isLight = p => d[p + 3] < 20 || (d[p] > 224 && d[p + 1] > 224 && d[p + 2] > 224 && (Math.max(d[p], d[p + 1], d[p + 2]) - Math.min(d[p], d[p + 1], d[p + 2])) < 32);
+    const pad = Math.round(w * 0.105);
+    const c1 = (pad * w + pad) * 4;
+    const c2 = (pad * w + (w - pad - 1)) * 4;
+    if (d[c1 + 3] < 20 && d[c2 + 3] < 20) return; // Уже прозрачный .webp / .png!
+    if (!isLight(c1) && !isLight(c2)) return;
+
+    const vis = new Uint8Array(w * h);
+    const q = new Int32Array(w * h);
+    let head = 0, tail = 0;
+
+    const push = idx => {
+      if (vis[idx]) return;
+      if (isLight(idx * 4)) { vis[idx] = 1; q[tail++] = idx; }
+    };
+
+    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { push(y * w); push(y * w + (w - 1)); }
+
+    while (head < tail) {
+      const idx = q[head++];
+      d[idx * 4 + 3] = 0;
+      const x = idx % w, y = (idx - x) / w;
+      if (x > 0) push(idx - 1);
+      if (x < w - 1) push(idx + 1);
+      if (y > 0) push(idx - w);
+      if (y < h - 1) push(idx + w);
+    }
+
+    // Убираем белую окантовку 1px и тонкую чёрную линию горизонта под шинами
+    for (let x = 0; x < w; x++) {
+      let bot = -1;
+      for (let y = h - 1; y >= 0; y--) { if (d[(y * w + x) * 4 + 3] > 80) { bot = y; break; } }
+      if (bot > 8) {
+        let topBar = bot;
+        while (topBar > 0 && d[(topBar * w + x) * 4 + 3] > 80 && bot - topBar < 6) topBar--;
+        if (bot - topBar <= 5 && d[(topBar * w + x) * 4 + 3] < 30) {
+          for (let y = topBar; y <= bot; y++) d[(y * w + x) * 4 + 3] = 0;
+        }
+      }
+    }
+    ctx2.putImageData(imgD, 0, 0);
   }
 
   // ===== ДЕТЕКТОР КОЛЁСНЫХ ОСЕЙ (ДЛЯ АВТО И МОТОЦИКЛОВ) =====
