@@ -664,7 +664,8 @@
     const x = cn.getContext('2d', { willReadFrequently: true });
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
     x.drawImage(im, pad, pad, cw, ch);
-
+stripWhiteBg(cn);
+    
     const M = analyzeSprite(cn, i);
     try {
       const imgD = x.getImageData(0, 0, cn.width, cn.height), a = imgD.data;
