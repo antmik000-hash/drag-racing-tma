@@ -3,7 +3,7 @@
   const {
     $, cv, m, hs, hsl, fmt$, COL, LC, CARS, DIST, S, save, st, stats, lvl,
     RT, say, audio, beep, buzz, ui, DEC_NAMES, getTimeOfDay, wearTires,
-    tireCost, startRace, TOD_NAMES, streetBasePrize, start
+    tireCost, startRace, TOD_NAMES, streetBasePrize, clanDriftMult, clanCashMult, start
   } = window.ND;
 
   // Безопасный скруглённый прямоугольник для всех версий iOS Safari
@@ -18,7 +18,7 @@
     ctx.closePath();
   }
 
-  // ===== ОТРИСОВКА ГОСНОМЕРА НА CANVAS (ГАРАЖ И ОНЛАЙН-ЗАЕЗДЫ) =====
+  // ===== ОТРИСОВКА ГОСНОМЕРА НА CANVAS =====
   function drawPlateCanvas(ctx, x, y, pl, sc = 1) {
     if (!pl || !pl.style) return;
     const w = 96 * sc, h = 21 * sc, s = pl.style;
@@ -55,7 +55,7 @@
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(pl.txt || 'А001АА', txOff + (w - regW - txOff) * .5, h * .54);
 
-    ctx.fillStyle = s === 2 ? '#e8a33d' : (s === 4 ? '#fff' : '#111');
+    ctx.fillStyle = s === 2 ? '#d99a38' : (s === 4 ? '#fff' : '#111');
     ctx.font = `700 ${Math.round(8 * sc)}px "JetBrains Mono",monospace`;
     ctx.fillText(pl.reg || '77', w - regW * .5, s === 1 ? h * .36 : h * .53);
 
@@ -116,7 +116,7 @@
     return im;
   }
 
-  // ===== ТОЧНЫЙ ПОИСК ЦЕНТРОВ СТУПИЦ И КОНТУРА ДЛЯ КАЖДОЙ ИЗ 40 МАШИН =====
+  // ===== ТОЧНЫЙ ПОИСК ЦЕНТРОВ СТУПИЦ И КОНТУРА ДЛЯ ВСЕХ 40 МАШИН =====
   function analyzeSprite(cn, carIdx) {
     if (GEO[carIdx]) return GEO[carIdx];
     const w = cn.width, h = cn.height;
@@ -357,7 +357,7 @@
     }
   }
 
-  // ===== ИДЕАЛЬНО КОНЦЕНТРИЧНЫЙ HD-ДИСК (0.00px БИЕНИЯ) =====
+  // ===== ИДЕАЛЬНО КОНЦЕНТРИЧНЫЙ HD-ДИСК (БЕЗ ВОСЬМЁРКИ) =====
   function buildRimCanvas(hubR, style, stockTone = .55) {
     const sz = Math.max(28, Math.ceil(hubR * 2) + 4), c = document.createElement('canvas');
     c.width = c.height = sz;
@@ -438,7 +438,7 @@
         x.beginPath(); x.moveTo(cx + Math.cos(a) * rr * .42, cy + Math.sin(a) * rr * .42);
         x.lineTo(cx + Math.cos(a + .22) * rr * .72, cy + Math.sin(a + .22) * rr * .72); x.stroke();
       }
-      x.strokeStyle = '#e8a33d'; x.lineWidth = 1.3;
+      x.strokeStyle = '#d99a38'; x.lineWidth = 1.3;
       x.beginPath(); x.arc(cx, cy, rr * .36, 0, 7); x.stroke();
     }
 
@@ -448,7 +448,7 @@
       const a = k * Math.PI * 2 / 5;
       x.beginPath(); x.arc(cx + Math.cos(a) * rr * .145, cy + Math.sin(a) * rr * .145, Math.max(1, rr * .04), 0, 7); x.fill();
     }
-    x.fillStyle = style === 0 ? '#9aa4b4' : '#e8a33d';
+    x.fillStyle = style === 0 ? '#9aa4b4' : '#d99a38';
     x.beginPath(); x.arc(cx, cy, rr * .072, 0, 7); x.fill();
     return c;
   }
@@ -494,10 +494,10 @@
         }
       }
       if (ext.kit === 3) {
-        x.fillStyle = '#c94242';
+        x.fillStyle = '#9e2834';
         if (maxX + fExt > fStart + 4) x.fillRect(fStart + 1, fy + fh - 1.5, maxX + fExt - fStart - 3, 1.5);
         if (sX2 > sX1 + 10) x.fillRect(sX1 + 2, sy + fh - 1.5, sX2 - sX1 - 4, 1.5);
-        x.fillStyle = '#e8a33d'; x.fillRect(maxX + 1, fy - bh * .048, bw * .024, 3);
+        x.fillStyle = '#d99a38'; x.fillRect(maxX + 1, fy - bh * .048, bw * .024, 3);
       }
     }
 
@@ -527,7 +527,7 @@
         x.fillStyle = wingGrad(anchorY - bh * .235, anchorY - bh * .165);
         x.beginPath(); x.moveTo(anchorX - bw * .06, anchorY - bh * .23); x.lineTo(anchorX + bw * .085, anchorY - bh * .18);
         x.lineTo(anchorX + bw * .08, anchorY - bh * .158); x.lineTo(anchorX - bw * .066, anchorY - bh * .19); x.closePath(); x.fill();
-        x.fillStyle = '#141821'; x.strokeStyle = '#c94242'; x.lineWidth = 1.2;
+        x.fillStyle = '#141821'; x.strokeStyle = '#9e2834'; x.lineWidth = 1.2;
         x.beginPath(); x.moveTo(anchorX - bw * .07, anchorY - bh * .25); x.lineTo(anchorX - bw * .018, anchorY - bh * .232);
         x.lineTo(anchorX - bw * .028, anchorY - bh * .142); x.lineTo(anchorX - bw * .075, anchorY - bh * .162); x.closePath(); x.fill(); x.stroke();
       } else if (ext.sp === 4) {
@@ -538,7 +538,7 @@
         x.beginPath(); x.moveTo(anchorX - bw * .062, anchorY - bh * .034); x.lineTo(minX + bw * .015, anchorY + bh * .085); x.stroke();
         const px = minX - bw * .046, py = rearBotY - bh * .185;
         x.fillStyle = '#1b202b'; x.fillRect(px, py, bw * .05, bh * .095);
-        x.strokeStyle = '#e8a33d'; x.lineWidth = 1.3; x.strokeRect(px, py, bw * .05, bh * .095);
+        x.strokeStyle = '#d99a38'; x.lineWidth = 1.3; x.strokeRect(px, py, bw * .05, bh * .095);
       }
     }
 
@@ -574,15 +574,15 @@
         bg.addColorStop(0, '#ffffff'); bg.addColorStop(.45, '#99a3b5'); bg.addColorStop(1, '#2a303d');
         x.fillStyle = bg; rrect(x, hx, hy - hh, hw, hh, 3); x.fill();
         x.strokeStyle = '#11151d'; x.lineWidth = 1.3; x.stroke();
-        x.fillStyle = '#c94242'; x.beginPath(); x.ellipse(hx + hw * .88, hy - hh * .5, hw * .14, hh * .32, 0, 0, 7); x.fill();
+        x.fillStyle = '#9e2834'; x.beginPath(); x.ellipse(hx + hw * .88, hy - hh * .5, hw * .14, hh * .32, 0, 0, 7); x.fill();
       }
     }
 
     if (ext.exh > 0) {
       const ex = minX - bw * .03, ey = rearBotY - bh * .085, ew = bw * .046, eh = ext.exh === 2 ? bh * .076 : bh * .046;
       const eg = x.createLinearGradient(ex, ey, ex + ew, ey);
-      if (ext.exh === 1) { eg.addColorStop(0, '#4ea3e0'); eg.addColorStop(.45, '#9f6df0'); eg.addColorStop(1, '#cfd6e0'); }
-      else if (ext.exh === 3) { eg.addColorStop(0, '#e8a33d'); eg.addColorStop(1, '#586273'); }
+      if (ext.exh === 1) { eg.addColorStop(0, '#4692cc'); eg.addColorStop(.45, '#8b5fd9'); eg.addColorStop(1, '#cfd6e0'); }
+      else if (ext.exh === 3) { eg.addColorStop(0, '#d99a38'); eg.addColorStop(1, '#586273'); }
       else { eg.addColorStop(0, '#f4f7fc'); eg.addColorStop(.55, '#8b95a6'); eg.addColorStop(1, '#323a48'); }
       x.fillStyle = eg; x.fillRect(ex, ey, ew, eh);
       x.strokeStyle = '#0b0e13'; x.lineWidth = 1; x.strokeRect(ex, ey, ew, eh);
@@ -590,7 +590,7 @@
     }
 
     if (ext.hl > 0) {
-      const hc = ['', '#9be2ff', '#ffe055', '#ff3648'][ext.hl];
+      const hc = ['', '#9be2ff', '#ffe055', '#d93848'][ext.hl];
       const fx = maxX - bw * .03, fy = noseY, fr = bw * .04;
       const hg = x.createRadialGradient(fx, fy, 1, fx, fy, fr);
       hg.addColorStop(0, hc); hg.addColorStop(.55, hc); hg.addColorStop(1, 'rgba(0,0,0,0)');
@@ -697,7 +697,7 @@
       const pitch = c.pitch || 0;
 
       m.save();
-      const neoCols = ['', 'rgba(232,163,61,.42)', 'rgba(78,210,255,.42)', 'rgba(220,65,75,.42)', 'rgba(170,95,255,.42)', 'rgba(65,220,120,.42)'];
+      const neoCols = ['', 'rgba(217,154,56,.4)', 'rgba(70,146,204,.4)', 'rgba(158,40,52,.42)', 'rgba(139,95,217,.4)', 'rgba(55,168,102,.4)'];
       if (c.ext?.neo) {
         const ng = m.createRadialGradient(baseX + w * .5, gy + 1, w * .08, baseX + w * .5, gy + 1, w * .52);
         ng.addColorStop(0, neoCols[c.ext.neo]); ng.addColorStop(1, 'rgba(0,0,0,0)');
@@ -713,7 +713,7 @@
       }
       if (c.hlOn && !c.isDay) {
         const hx = ox + sp.M.maxX * sc, hy = oy + sp.M.noseY * sc + lowDrop + bouncePx;
-        const hlCol = ['rgba(255,238,185,.22)', 'rgba(145,225,255,.26)', 'rgba(255,225,75,.25)', 'rgba(255,65,80,.26)'][c.ext?.hl || 0];
+        const hlCol = ['rgba(255,238,185,.22)', 'rgba(145,225,255,.26)', 'rgba(255,225,75,.25)', 'rgba(220,55,70,.26)'][c.ext?.hl || 0];
         const gr = m.createLinearGradient(hx, hy, hx + w * .68, hy);
         gr.addColorStop(0, hlCol); gr.addColorStop(1, 'rgba(0,0,0,0)');
         m.fillStyle = gr; m.beginPath();
@@ -724,7 +724,7 @@
         const tx = ox + sp.M.minX * sc, ty = oy + (sp.M.rearBotY - sp.M.bh * .14) * sc, chL = w * .42;
         m.strokeStyle = '#cfd6e0'; m.lineWidth = 1.2;
         m.beginPath(); m.moveTo(tx, ty); m.lineTo(tx - chL, ty - w * .06); m.moveTo(tx, ty); m.lineTo(tx - chL, ty + w * .06); m.stroke();
-        m.fillStyle = '#e8a33d'; m.beginPath(); m.arc(tx - chL, ty, w * .075, Math.PI * .5, Math.PI * 1.5); m.fill();
+        m.fillStyle = '#d99a38'; m.beginPath(); m.arc(tx - chL, ty, w * .075, Math.PI * .5, Math.PI * 1.5); m.fill();
         m.strokeStyle = '#111'; m.lineWidth = 1.4; m.stroke();
       }
       if (c.flame) {
@@ -743,7 +743,7 @@
       if (c.brkOn || c.rev) {
         const tx = ox + sp.M.minX * sc, ty = oy + (sp.M.rearTopY + sp.M.bh * .16) * sc;
         const glow = m.createRadialGradient(tx, ty + 2, 1, tx, ty + 2, w * .055);
-        glow.addColorStop(0, c.rev ? 'rgba(255,255,255,.95)' : 'rgba(255,35,45,.95)');
+        glow.addColorStop(0, c.rev ? 'rgba(255,255,255,.95)' : 'rgba(235,35,45,.95)');
         glow.addColorStop(1, 'rgba(0,0,0,0)');
         m.fillStyle = glow; m.beginPath(); m.arc(tx, ty + 2, w * .055, 0, 7); m.fill();
       }
@@ -761,7 +761,7 @@
         m.restore();
         if ((c.brkLv || 0) > 0) {
           m.save(); m.translate(cx, cy);
-          m.fillStyle = c.brkLv >= 4 ? '#e8a33d' : '#c94242';
+          m.fillStyle = c.brkLv >= 4 ? '#d99a38' : '#9e2834';
           rrect(m, -wDraw * .34, -wDraw * .16, wDraw * .14, wDraw * .32, 2); m.fill();
           m.restore();
         }
@@ -797,7 +797,7 @@
       x.beginPath(); x.moveTo(tx, 0); x.lineTo(tx + 13, h * .11); x.lineTo(tx + 26, 0); x.stroke();
     }
     x.fillStyle = '#1a1f29'; x.fillRect(0, flY - 7, w, 7);
-    x.fillStyle = 'rgba(232,163,61,.35)';
+    x.fillStyle = 'rgba(217,154,56,.35)';
     for (let sx = 0; sx < w; sx += 18) x.fillRect(sx, flY - 5, 9, 3);
 
     if (!isDyno) {
@@ -817,14 +817,14 @@
         x.fillStyle = 'rgba(255,220,130,.55)'; x.fillRect(wx + 7, gy + 16, 2, 2); x.fillRect(wx + 12, gy + 20, 2, 2);
         x.strokeStyle = '#2d3748'; x.lineWidth = 1.2; x.strokeRect(wx, gy + 8, ww, h * .09);
       }
-      x.fillStyle = '#e8a33d'; x.font = `700 ${Math.max(8, Math.round(w * .022))}px "JetBrains Mono",monospace`;
+      x.fillStyle = '#d99a38'; x.font = `700 ${Math.max(8, Math.round(w * .022))}px "JetBrains Mono",monospace`;
       x.textAlign = 'center'; x.fillText('NIGHT TUNING GARAGE', w * .5, gy - 4);
 
       [w * .175, w * .802].forEach(px => {
         const lg = x.createLinearGradient(px, 0, px + w * .024, 0);
         lg.addColorStop(0, '#30394a'); lg.addColorStop(.5, '#1d2430'); lg.addColorStop(1, '#0e1218');
         x.fillStyle = lg; x.fillRect(px, h * .11, w * .024, flY - h * .11 + 3);
-        x.fillStyle = '#e8a33d'; x.fillRect(px + 1, h * .34, w * .024 - 2, h * .085);
+        x.fillStyle = '#d99a38'; x.fillRect(px + 1, h * .34, w * .024 - 2, h * .085);
         x.fillStyle = '#0d1016'; x.fillRect(px - 3, flY - 2, w * .024 + 6, 5);
       });
 
@@ -837,7 +837,7 @@
         x.beginPath(); x.arc(tx, h * .265, 2.2, 0, 7); x.stroke();
       }
       const cg = x.createLinearGradient(w * .02, 0, w * .14, 0);
-      cg.addColorStop(0, '#852026'); cg.addColorStop(1, '#541317');
+      cg.addColorStop(0, '#7d1e25'); cg.addColorStop(1, '#4f1217');
       x.fillStyle = cg; x.fillRect(w * .02, h * .48, w * .125, flY - h * .48);
       x.fillStyle = '#1c212b'; x.fillRect(w * .018, h * .468, w * .13, 4);
       for (let k = 0; k < 5; k++) {
@@ -869,7 +869,7 @@
       x.beginPath(); x.moveTo(0, h * .3); x.quadraticCurveTo(w * .08, h * .76, w * .16, h * .73); x.stroke();
       x.setLineDash([]);
       x.fillStyle = '#222938'; x.fillRect(w * .84, h * .46, w * .12, flY - h * .46);
-      x.strokeStyle = '#e8a33d'; x.lineWidth = 1.5; x.strokeRect(w * .84, h * .46, w * .12, flY - h * .46);
+      x.strokeStyle = '#d99a38'; x.lineWidth = 1.5; x.strokeRect(w * .84, h * .46, w * .12, flY - h * .46);
     }
 
     [w * .3, w * .5, w * .7].forEach(lx => {
@@ -889,7 +889,7 @@
     for (let k = -3; k <= 3; k++) {
       x.beginPath(); x.moveTo(w * .5 + k * w * .13, flY); x.lineTo(w * .5 + k * w * .22, h); x.stroke();
     }
-    x.strokeStyle = 'rgba(232,163,61,.36)'; x.lineWidth = 2;
+    x.strokeStyle = 'rgba(217,154,56,.36)'; x.lineWidth = 2;
     x.beginPath(); x.moveTo(w * .1, h * .97); x.lineTo(w * .2, flY + 4); x.moveTo(w * .9, h * .97); x.lineTo(w * .8, flY + 4); x.stroke();
     return oc;
   }
@@ -911,11 +911,11 @@
         const off = ((dy.spin * 9) % 10 + 10) % 10;
         for (let k = -3; k <= 3; k++) m.fillRect(rx + k * 9 + (off - 5) * .6, ry - 1, 2.5, 8);
       });
-      m.strokeStyle = '#e8a33d'; m.lineWidth = 2;
+      m.strokeStyle = '#d99a38'; m.lineWidth = 2;
       m.beginPath(); m.moveTo(w * .15, h * .84); m.lineTo(w * .26, h * .74); m.moveTo(w * .85, h * .84); m.lineTo(w * .74, h * .74); m.stroke();
       const fx = w * .9, fy = h * .61, fr = h * .095;
       m.fillStyle = '#0b0e14'; m.beginPath(); m.arc(fx, fy, fr, 0, 7); m.fill();
-      m.strokeStyle = '#4ea3e0'; m.lineWidth = 2.2;
+      m.strokeStyle = '#4692cc'; m.lineWidth = 2.2;
       for (let k = 0; k < 5; k++) {
         const a = RT.T * (dy.run ? 28 : 4) + k * Math.PI * 2 / 5;
         m.beginPath(); m.moveTo(fx, fy); m.lineTo(fx + Math.cos(a) * fr * .9, fy + Math.sin(a) * fr * .9); m.stroke();
@@ -929,10 +929,10 @@
       }
       m.fillStyle = '#0a0e16'; m.fillRect(w * .04, h * .2, w * .2, h * .22);
       m.strokeStyle = '#3a465c'; m.lineWidth = 1.5; m.strokeRect(w * .04, h * .2, w * .2, h * .22);
-      m.fillStyle = '#3fbf72'; m.font = `700 ${Math.max(8, Math.round(w * .018))}px "JetBrains Mono",monospace`;
+      m.fillStyle = '#37a866'; m.font = `700 ${Math.max(8, Math.round(w * .018))}px "JetBrains Mono",monospace`;
       m.textAlign = 'left'; m.fillText('DYNOJET PRO', w * .052, h * .265);
-      m.fillStyle = '#e8a33d'; m.fillText(`RPM  ${Math.round(dy.rpm)}`, w * .052, h * .33);
-      m.fillStyle = '#4ea3e0'; m.fillText(`BST  +${dy.boost.toFixed(2)}b`, w * .052, h * .39);
+      m.fillStyle = '#d99a38'; m.fillText(`RPM  ${Math.round(dy.rpm)}`, w * .052, h * .33);
+      m.fillStyle = '#4692cc'; m.fillText(`BST  +${dy.boost.toFixed(2)}b`, w * .052, h * .39);
     }
   }
 
@@ -1072,7 +1072,7 @@
           m.strokeStyle = 'rgba(0,0,0,.35)'; m.strokeRect(x, roadTop - 22, w * .12, 22);
         } else if (biome === 'arena') {
           m.fillStyle = '#1b202b'; m.fillRect(x, roadTop - 26, w * .21, 26);
-          for (let c = 0; c < 8; c++) { m.fillStyle = (c + i) % 3 ? '#3b4457' : '#e8a33d'; m.fillRect(x + 4 + c * 9, roadTop - 20, 4, 3); }
+          for (let c = 0; c < 8; c++) { m.fillStyle = (c + i) % 3 ? '#3b4457' : '#d99a38'; m.fillRect(x + 4 + c * 9, roadTop - 20, 4, 3); }
           m.fillStyle = '#2d3545'; m.fillRect(x + w * .22, roadTop - 54, 3, 54);
           m.fillStyle = '#fff3c4'; m.fillRect(x + w * .21, roadTop - 56, 12, 4);
         }
@@ -1084,7 +1084,7 @@
     for (let k = -1; k < w / bStep + 2; k++) {
       m.fillStyle = biome === 'airport'
         ? (((bIdx + k) & 1) ? '#d8a028' : '#252a33')
-        : (((bIdx + k) & 1) ? '#b83535' : '#dce1e8');
+        : (((bIdx + k) & 1) ? '#9e2834' : '#dce1e8');
       m.fillRect(k * bStep - bOff, roadTop - h * .026, bStep, h * .026);
     }
 
@@ -1129,7 +1129,7 @@
         m.fillStyle = (r + c) & 1 ? '#111' : '#fff'; m.fillRect(fx + c * sq, roadTop + r * sq, sq, sq);
       }
       m.fillStyle = '#1b212d'; m.fillRect(fx - 2, roadTop - 36, 4, 36);
-      m.fillStyle = '#e8a33d'; m.fillRect(fx - 10, roadTop - 38, 22, 7);
+      m.fillStyle = '#d99a38'; m.fillRect(fx - 10, roadTop - 38, 22, 7);
     }
 
     if (Math.abs(meV) > 15) {
@@ -1145,6 +1145,49 @@
     m.fillStyle = '#090c12'; m.fillRect(0, roadBot, w, h - roadBot);
     m.fillStyle = '#252d3b'; m.fillRect(0, roadBot, w, 1);
     return { toX, ppm };
+  }
+
+  // ===== СТАРТОВЫЙ ОНЛАЙН VS-БАННЕР (НОМЕРА, НИКИ, КЛАН-ТЕГИ, ELO) =====
+  function drawOnlineVsBanner(w, h, R) {
+    const alpha = R.t < 2.1 ? Math.min(1, R.t * 4) : Math.max(0, 1 - (R.t - 2.1) * 1.8);
+    if (alpha <= .02) return;
+    const bw = Math.min(w - 20, 350), bh = 74, bx = (w - bw) * .5, by = h * .24;
+    m.save();
+    m.globalAlpha = alpha;
+    m.fillStyle = 'rgba(11,15,23,.92)'; rrect(m, bx, by, bw, bh, 8); m.fill();
+    m.strokeStyle = '#384457'; m.lineWidth = 1.5; m.stroke();
+
+    const drawSide = (sx, alignRight, nick, clan, clanCol, elo, carN, plate) => {
+      const tx = alignRight ? sx - 8 : sx + 8;
+      m.textAlign = alignRight ? 'right' : 'left';
+      let nickX = tx;
+      if (clan) {
+        const tag = `[${clan}]`;
+        m.font = '700 9px "JetBrains Mono",monospace';
+        const tw = m.measureText(tag).width + 8;
+        const bx2 = alignRight ? tx - tw : tx;
+        m.fillStyle = clanCol || '#3b4659'; rrect(m, bx2, by + 9, tw, 14, 3); m.fill();
+        m.fillStyle = '#fff'; m.textAlign = 'center'; m.fillText(tag, bx2 + tw * .5, by + 19);
+        m.textAlign = alignRight ? 'right' : 'left';
+        nickX = alignRight ? bx2 - 4 : bx2 + tw + 4;
+      }
+      m.fillStyle = '#fff'; m.font = '700 10px "Inter",sans-serif';
+      m.fillText(String(nick || 'RACER').slice(0, 12), nickX, by + 19);
+      m.fillStyle = '#8b95a6'; m.font = '600 8.5px "JetBrains Mono",monospace';
+      m.fillText(`ELO ${elo || 1000} · ${carN.slice(0, 14)}`, tx, by + 33);
+      const plX = alignRight ? sx - 82 : sx + 8;
+      drawPlateCanvas(m, plX, by + 42, plate, .76);
+    };
+
+    drawSide(bx, false, R.myNick, R.myClan, R.myClanCol, S.elo, CARS[S.cur].n, R.myPlate);
+    drawSide(bx + bw, true, R.nm, R.oppClan, R.oppClanCol, R.oppElo, CARS[R.ci].n, R.oppPlate);
+
+    // Центр VS
+    m.fillStyle = '#9e2834'; m.beginPath(); m.arc(w * .5, by + bh * .5, 13, 0, 7); m.fill();
+    m.strokeStyle = '#d99a38'; m.lineWidth = 1.5; m.stroke();
+    m.fillStyle = '#fff'; m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'center';
+    m.fillText('VS', w * .5, by + bh * .5 + 3.5);
+    m.restore();
   }
 
   // ===== ГЛАВНЫЙ КАДР =====
@@ -1173,14 +1216,13 @@
       });
       drawCars();
 
-      // Плашка названия машины + номерной знак в правом верхнем углу
       m.fillStyle = 'rgba(10,14,22,.78)'; m.fillRect(10, 10, Math.min(w - 122, 240), 22);
       m.fillStyle = '#fff'; m.font = '700 11px "JetBrains Mono",monospace'; m.textAlign = 'left';
       m.fillText(CARS[S.cur].n + (S.shine > 0 ? ' · БЛЕСК x' + S.shine : ''), 16, 25);
       drawPlateCanvas(m, w - 106, 10, q.plate, 1);
 
       if (S.o[S.cur] && q.tire < 60) {
-        m.fillStyle = q.tire < 28 ? 'rgba(175,45,45,.88)' : 'rgba(180,120,25,.85)';
+        m.fillStyle = q.tire < 28 ? 'rgba(158,40,52,.9)' : 'rgba(180,120,25,.88)';
         m.fillRect(w - 94, 36, 84, 18);
         m.fillStyle = '#fff'; m.textAlign = 'center'; m.font = '700 9px "JetBrains Mono",monospace';
         m.fillText(`ШИНЫ ${Math.round(q.tire)}%`, w - 52, 48);
@@ -1245,27 +1287,28 @@
 
       if (R.pf) {
         m.fillStyle = '#000'; m.fillRect(0, 0, w, h * .1); m.fillRect(0, h * .9, w, h * .1);
-        m.fillStyle = '#e8a33d'; m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'center';
+        m.fillStyle = '#d99a38'; m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'center';
         m.fillText('● ФОТОФИНИШ · SLOW-MO', w / 2, h * .068);
       } else {
-        m.fillStyle = 'rgba(10,13,19,.78)'; m.fillRect(8, 7, w - 16, 36);
+        m.fillStyle = 'rgba(10,13,19,.8)'; m.fillRect(8, 7, w - 16, 36);
         const sg = R.t, L = [sg > 1, sg > 1.5, sg > 2, sg > 2.6];
-        ['#f5a623', '#f5a623', '#f5a623', '#3fbf72'].forEach((c, k) => {
+        ['#f5a623', '#f5a623', '#f5a623', '#37a866'].forEach((c, k) => {
           m.fillStyle = L[k] ? c : '#242b38'; m.beginPath(); m.arc(20 + k * 14, 18, 4.5, 0, 7); m.fill();
         });
         m.fillStyle = R.online ? '#7ad4ff' : '#cfd6e0';
         m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'left';
-        const tag = R.p2p ? '[LIVE] ' : (R.online ? `[ELO ${R.oppElo || 1000}] ` : '');
+        const clanPre = R.oppClan ? `[${R.oppClan}] ` : '';
+        const livePre = R.p2p ? 'LIVE · ' : '';
         const windTxt = R.wind ? ` · ${R.wind > 0 ? '→' : '←'}${Math.abs(R.wind)}м/с` : '';
-        m.fillText(R.ta ? 'TIME ATTACK · ' + DIST[R.dk].n : tag + R.nm + ' · ' + CARS[R.ci].n + (R.online ? '' : windTxt), 76, 22);
+        m.fillText(R.ta ? 'TIME ATTACK · ' + DIST[R.dk].n : livePre + clanPre + R.nm + ' · ' + CARS[R.ci].n + (R.online ? '' : windTxt), 76, 22);
         if (R.oppPlate && R.oppPlate.style) drawPlateCanvas(m, w - 84, 10, R.oppPlate, .74);
 
         m.fillStyle = '#242b38'; m.fillRect(14, 32, w - 28, 4);
-        m.fillStyle = '#e8a33d'; m.fillRect(14, 32, (w - 28) * Math.max(0, Math.min(1, me.x / R.D)), 4);
+        m.fillStyle = '#d99a38'; m.fillRect(14, 32, (w - 28) * Math.max(0, Math.min(1, me.x / R.D)), 4);
         if (R.ta && R.pb > 0 && R.ph === 'go') {
-          m.fillStyle = '#4ea3e0'; m.fillRect(14 + (w - 28) * Math.min(1, R.clock / R.pb) - 1, 30, 2, 8);
+          m.fillStyle = '#4692cc'; m.fillRect(14 + (w - 28) * Math.min(1, R.clock / R.pb) - 1, 30, 2, 8);
         } else if (!R.ta) {
-          m.fillStyle = '#e05252'; m.fillRect(14 + (w - 28) * Math.max(0, Math.min(1, ai.x / R.D)) - 1, 30, 2, 8);
+          m.fillStyle = '#c94242'; m.fillRect(14 + (w - 28) * Math.max(0, Math.min(1, ai.x / R.D)) - 1, 30, 2, 8);
         }
         m.fillStyle = '#fff'; m.font = '700 11px "JetBrains Mono",monospace'; m.textAlign = 'left';
         const leftTxt = R.ph === 'finish'
@@ -1273,8 +1316,11 @@
           : `${(R.myT || R.clock).toFixed(2)}c · ${Math.min(R.D, Math.max(0, Math.round(me.x)))}/${R.D}м`;
         m.fillText(leftTxt, 12, h - 5);
         m.textAlign = 'right';
-        if (R.ta) { m.fillStyle = '#4ea3e0'; m.fillText(R.pb ? 'PB ' + R.pb.toFixed(2) + 'c' : '—', w - 12, h - 5); }
-        else { const df = me.x - ai.x; m.fillStyle = df >= 0 ? '#5ed48c' : '#f26b6b'; m.fillText((df >= 0 ? '+' : '') + df.toFixed(1) + ' м', w - 12, h - 5); }
+        if (R.ta) { m.fillStyle = '#4692cc'; m.fillText(R.pb ? 'PB ' + R.pb.toFixed(2) + 'c' : '—', w - 12, h - 5); }
+        else { const df = me.x - ai.x; m.fillStyle = df >= 0 ? '#4ec27d' : '#e05252'; m.fillText((df >= 0 ? '+' : '') + df.toFixed(1) + ' м', w - 12, h - 5); }
+
+        // Стартовый баннер VS для онлайн-заездов (номера, ники, клан-теги)
+        if (R.online && R.t < 2.75) drawOnlineVsBanner(w, h, R);
       }
       if (RT.toastT > 0) {
         m.textAlign = 'center'; m.font = '700 15px "JetBrains Mono",monospace';
@@ -1286,10 +1332,10 @@
     if (RT.mode === 'race' && RT.R && RT.R.ph !== 'finish') gauges();
     else if (RT.mode === 'garage' && RT.tab === 4) dynoChart();
     $('#cash').textContent = fmt$(S.cash, S.cash >= 1e6);
-    $('#tro').textContent = `LV${lvl()} · ELO ${S.elo}`;
+    $('#tro').textContent = (S.clan ? `[${S.clan.tag}] ` : '') + `LV${lvl()} · ${S.elo}`;
   }
 
-  // ===== ПРИБОРКА (ПОДДЕРЖКА 4..8 ПЕРЕДАЧ) И ДИНО-ГРАФИК =====
+  // ===== ПРИБОРКА (4..8 ПЕРЕДАЧ) И ДИНО-ГРАФИК =====
   function cvs(id) {
     const c = $(id); if (!c) return null;
     const w = c.clientWidth, h = c.clientHeight, dp = Math.min(devicePixelRatio || 1, 2);
@@ -1308,9 +1354,9 @@
       x.lineWidth = 4; x.strokeStyle = '#232a36';
       x.beginPath(); x.arc(cx, cy, r, .75 * Math.PI, 2.25 * Math.PI); x.stroke();
       if (red) {
-        x.strokeStyle = '#3fbf72';
+        x.strokeStyle = '#37a866';
         x.beginPath(); x.arc(cx, cy, r, (.75 + 1.5 * red * gz / .93) * Math.PI, (.75 + 1.5 * red) * Math.PI); x.stroke();
-        x.strokeStyle = '#c94242';
+        x.strokeStyle = '#9e2834';
         x.beginPath(); x.arc(cx, cy, r, (.75 + 1.5 * red) * Math.PI, 2.25 * Math.PI); x.stroke();
       }
       x.fillStyle = '#8b95a6'; x.font = '700 8px "JetBrains Mono",monospace'; x.textAlign = 'center';
@@ -1322,26 +1368,26 @@
         x.fillText(fmt(v), cx + Math.cos(a) * (r - 15), cy + Math.sin(a) * (r - 15) + 3);
       }
       const a = (.75 + 1.5 * Math.min(1.03, Math.abs(val) / max)) * Math.PI;
-      x.strokeStyle = '#e8a33d'; x.lineWidth = 2.6;
+      x.strokeStyle = '#d99a38'; x.lineWidth = 2.6;
       x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4)); x.stroke();
-      x.fillStyle = '#e8a33d'; x.beginPath(); x.arc(cx, cy, 3.5, 0, 7); x.fill();
+      x.fillStyle = '#d99a38'; x.beginPath(); x.arc(cx, cy, 3.5, 0, 7); x.fill();
       x.fillStyle = '#8b95a6'; x.font = '700 9px "JetBrains Mono",monospace'; x.fillText(lab, cx, cy + r * .66);
     };
     dial(w * .22, h * .53, me.rpm, mx, 1000, 'RPM x1000', me.max * .93 / mx, v => v / 1000);
     dial(w * .78, h * .53, Math.abs(me.v) * 3.6, 420, 100, 'KM/H', 0, v => v);
 
     const q = me.rpm / me.max;
-    x.fillStyle = q > gz && q < .985 ? '#3fbf72' : q >= .985 ? '#c94242' : '#232a36';
+    x.fillStyle = q > gz && q < .985 ? '#37a866' : q >= .985 ? '#9e2834' : '#232a36';
     x.beginPath(); x.arc(w * .5, 16, 6.5, 0, 7); x.fill();
     const gTxt = me.gear === -1 ? 'R' : (me.gear || 'N');
-    x.fillStyle = me.sf > 0 ? '#fff' : (me.gear === -1 ? '#c94242' : '#e8a33d');
+    x.fillStyle = me.sf > 0 ? '#fff' : (me.gear === -1 ? '#c94242' : '#d99a38');
     x.font = `700 ${me.sf > 0 ? 34 : 30}px "JetBrains Mono",monospace`; x.textAlign = 'center';
     x.fillText(gTxt, w * .5, h * .55 + 5);
     x.fillStyle = '#8b95a6'; x.font = '700 8px "JetBrains Mono",monospace';
     x.fillText(`КПП ${me.maxG} MT`, w * .5, h * .55 + 21);
 
     x.fillStyle = '#232a36'; x.fillRect(w * .5 - 38, h - 15, 76, 7);
-    x.fillStyle = '#4ea3e0'; x.fillRect(w * .5 - 38, h - 15, 76 * (me.infNit ? 1 : Math.min(1, me.nt / me.nt0)), 7);
+    x.fillStyle = '#4692cc'; x.fillRect(w * .5 - 38, h - 15, 76 * (me.infNit ? 1 : Math.min(1, me.nt / me.nt0)), 7);
   }
   function dynoChart() {
     const k = cvs('#dy'); if (!k) return;
@@ -1361,23 +1407,46 @@
       }
       x.stroke();
     };
-    line(hp, s.hp * 1.08, '#e8a33d'); line(tq, pkT * 1.08, '#4ea3e0');
+    line(hp, s.hp * 1.08, '#d99a38'); line(tq, pkT * 1.08, '#4692cc');
     const cx = X(curR); x.strokeStyle = 'rgba(255,255,255,.32)'; x.beginPath(); x.moveTo(cx, 18); x.lineTo(cx, h - 16); x.stroke();
     x.font = '700 10px "JetBrains Mono",monospace';
-    x.fillStyle = '#e8a33d'; x.textAlign = 'left'; x.fillText(`HP: ${Math.round(hp(curR))} (Пик ${s.hp})`, 10, 13);
-    x.fillStyle = '#4ea3e0'; x.textAlign = 'right'; x.fillText(`Н·м: ${Math.round(tq(curR))} (Пик ${Math.round(pkT)})`, w - 10, 13);
+    x.fillStyle = '#d99a38'; x.textAlign = 'left'; x.fillText(`HP: ${Math.round(hp(curR))} (Пик ${s.hp})`, 10, 13);
+    x.fillStyle = '#4692cc'; x.textAlign = 'right'; x.fillText(`Н·м: ${Math.round(tq(curR))} (Пик ${Math.round(pkT)})`, w - 10, 13);
     x.fillStyle = '#8b95a5'; x.textAlign = 'center'; x.fillText(`${Math.round(curR * mx)} RPM · ${CARS[S.cur].g} MT · ~${Math.round(s.hp * .86)} WHP`, w / 2, h - 4);
   }
 
-  // ===== ОТКРЫТЫЙ ГОРОД (НОВАЯ ЭКОНОМИКА, ПИТ-СТОПЫ, РАДАРЫ, ПОЛИЦИЯ) =====
+  // ===== РАЗНООБРАЗНЫЙ ГОРОД (7 ТИПОВ КВАРТАЛОВ + НОВАЯ ФИЗИКА ДРИФТА + КНОПКИ/ДЖОЙСТИК) =====
   const TS = 28, BLK = 14, RW = 3, md = (a, n) => ((a % n) + n) % n;
   const JN = { taxi: 'ТАКСИ', cour: 'КУРЬЕР', sprint: 'СПРИНТ', drift: 'ДРИФТ', chase: 'ПОГОНЯ' };
   const curCityDk = (x, y) => S.cityDk >= 0 ? S.cityDk : md(Math.floor(x / (BLK * TS * 3)) * 3 + Math.floor(y / (BLK * TS * 3)) * 2, 7);
-  const solid = (x, y) => {
-    const tx = Math.floor(x / TS), ty = Math.floor(y / TS), ux = md(tx, BLK), uy = md(ty, BLK);
+
+  // 7 типов кварталов: парковка (дрифт-площадка!), АЗС/пит-стоп, парк с прудом, площадь с фонтаном, промзона, небоскрёб-хелипад, жилой квартал
+  function blockType(bx, by) {
+    const h = hs(bx * 7.3 + by * 13.9);
+    if (h < .15) return 'parking';
+    if (h < .27) return 'gas';
+    if (h < .41) return 'park';
+    if (h < .53) return 'plaza';
+    if (h < .67) return 'ind';
+    if (h < .81) return 'heli';
+    return 'res';
+  }
+  const hasRadar = (bx, by) => hs(bx * 19.1 + by * 29.7) > .76;
+
+  // Коллизия с учётом открытых парковок, площадей, АЗС и проездов!
+  function solid(x, y) {
+    const tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+    const ux = md(tx, BLK), uy = md(ty, BLK);
     if (ux < RW || uy < RW || ux === RW || ux === BLK - 1 || uy === RW || uy === BLK - 1) return false;
-    return hs(Math.floor(tx / BLK) * 3.1 + Math.floor(ty / BLK) * 7.7) <= .82;
-  };
+    const bt = blockType(Math.floor(tx / BLK), Math.floor(ty / BLK));
+    if (bt === 'parking') return false; // Полностью открытая площадка для дрифта!
+    if (bt === 'gas') return ux >= 7 && ux <= 9 && uy >= 7 && uy <= 9; // Здание АЗС в центре, вокруг проезд
+    if (bt === 'plaza') return ux >= 7 && ux <= 9 && uy >= 7 && uy <= 9; // Фонтан в центре
+    if (bt === 'park') return ux >= 6 && ux <= 10 && uy >= 6 && uy <= 10; // Пруд в центре парка
+    if (bt === 'ind') return uy !== 8 && ux !== 8; // Сквозные проезды между складами
+    return true; // Небоскрёбы и жилые здания
+  }
+
   const np = n => n.v ? [n.fix, n.pos] : [n.pos, n.fix];
   function npc(init) {
     const v = Math.random() < .5, d = Math.random() < .5 ? 1 : -1, c = RT.C;
@@ -1386,24 +1455,19 @@
     const sp = 55 + Math.random() * 40;
     return { v, d, fix: i * BLK * TS + (v ? (d > 0 ? 22 : 62) : (d > 0 ? 62 : 22)), pos: al + off, sp, b: sp, c: Math.floor(Math.random() * COL.length), p: CARS[Math.floor(Math.random() * CARS.length)].p };
   }
-  const blockFeature = (bx, by) => {
-    const h = hs(bx * 11.7 + by * 19.3);
-    if (h > .82) return 'pit';
-    if (h < .22) return 'radar';
-    return null;
-  };
 
   let pitCD = 0, radCD = 0, radFlash = 0;
   function enterCity() {
     if (!S.o[S.cur]) return;
     document.body.classList.add('city');
-    const s = stats(S.cur), mv = Math.min(280, 135 + s.hp / s.w * 175);
-    RT.C = RT.C || { x: BLK * TS * 3 + 62, y: BLK * TS * 3 + 62, a: 0, vx: 0, vy: 0, vl: 0, skid: [], smoke: [] };
-    Object.assign(RT.C, { mv, ac: mv * 1.22, brk: s.brk, sus: s.sus, n2: s.n2o ? 1 : 0, nit: false, brake: false, rpm: 1200 });
+    document.body.classList.toggle('btnctl', S.set.ctl === 'btn');
+    const s = stats(S.cur), mv = Math.min(285, 140 + s.hp / s.w * 180);
+    RT.C = RT.C || { x: BLK * TS * 3 + 62, y: BLK * TS * 3 + 62, a: 0, av: 0, vx: 0, vy: 0, vl: 0, skid: [], smoke: [], dPts: 0, dMul: 1, dTim: 0, dAng: 0 };
+    Object.assign(RT.C, { mv, ac: mv * 1.25, brk: s.brk, sus: s.sus, n2: s.n2o ? 1 : 0, nit: false, brake: false, drf: false, gasB: false, lt: false, rt: false, rpm: 1200 });
     RT.cam = { x: RT.C.x - innerWidth / 2, y: RT.C.y - innerHeight / 2 };
     RT.zoom = RT.zb; RT.N = []; for (let k = 0; k < 9; k++) RT.N.push(npc(true));
     RT.COP = null; RT.J = null; RT.mode = 'city'; audio();
-    say('ПИТ-СТОПЫ · РАДАРЫ · ЗАКАЗЫ СПРАВА', 2.6);
+    say('ЗАЖИМАЙ ДРИФТ В ПОВОРОТАХ · УПР СВЕРХУ', 2.6);
   }
   function exitCity() {
     document.body.classList.remove('city'); RT.mode = 'garage'; RT.C = null; RT.J = null; RT.COP = null;
@@ -1429,7 +1493,7 @@
       const ci = Math.floor(Math.random() * CARS.length);
       startRace(false, {
         fromCity: 1, name: 'Уличный вызов', car: ci,
-        hp: Math.round(s.hp * (.94 + Math.random() * .16)),
+        hp: Math.round(s.hp * (.92 + Math.random() * .12)),
         prize: Math.round(streetBasePrize() * 1.25), dist: DIST[dk].dist, wet: DIST[dk].wet, dk
       });
       return;
@@ -1439,17 +1503,20 @@
     if (k === 'taxi') { sp2(c.x, c.y, 400, 950); RT.J.t = Math.hypot(RT.J.tx - c.x, RT.J.ty - c.y) / 100 + 14; }
     if (k === 'cour') { sp2(c.x, c.y, 450, 1100); RT.J.t = 42; }
     if (k === 'sprint') { sp2(c.x, c.y, 380, 800); RT.J.t = 46; }
-    if (k === 'drift') { RT.J.t = 60; RT.J.tx = RT.J.ty = 1e9; }
+    if (k === 'drift') { RT.J.t = 60; RT.J.tx = RT.J.ty = 1e9; say('ДРИФТ 60С · ИЩИ ОТКРЫТЫЕ ПАРКОВКИ!', 2.2); }
     if (k === 'chase') { RT.J.t = 35; RT.J.tx = RT.J.ty = 1e9; spawnCop(); say('УЙДИ ОТ ПОЛИЦИИ НА 35 СЕК!', 2.2); }
   }
   function endJob(ok, pay) {
-    if (ok) { S.cash += pay; S.jobs++; S.rep += 6; save(); beep(880, .18); }
+    pay = Math.round(pay * clanCashMult());
+    if (ok) { S.cash += pay; S.jobs++; S.rep += 7; save(); beep(880, .18); }
     else beep(200, .3, 'sawtooth');
     say(ok ? 'ГОТОВО +' + fmt$(pay) : 'ЗАДАНИЕ ПРОВАЛЕНО', 2.2);
     RT.J = null; RT.COP = null;
   }
   function hit(v) {
-    const J = RT.J; if (!J) return;
+    const c = RT.C, J = RT.J;
+    if (c && c.dPts > 100) { c.dPts = 0; c.dMul = 1; c.dTim = 0; say('ДРИФТ СБИТ!', 1); }
+    if (!J) return;
     if (J.k === 'cour') J.int = Math.max(0, J.int - v * .1);
     if (J.k === 'taxi') J.r = Math.max(1, J.r - v * .02);
     if (J.k === 'drift') J.cb = 0;
@@ -1458,61 +1525,141 @@
     const J = RT.J, c = RT.C; if (!J) return;
     J.t -= dt; const at = Math.hypot(c.x - J.tx, c.y - J.ty) < 42;
     if (J.k === 'taxi' && at) {
-      if (J.ph === 0) { J.ph = 1; sp2(c.x, c.y, 800, 1800); const d = Math.hypot(J.tx - c.x, J.ty - c.y); J.t = J.t0 = d / 95 + 14; J.base = 80 + Math.round(d * .09); say('ПАССАЖИР В МАШИНЕ'); }
+      if (J.ph === 0) { J.ph = 1; sp2(c.x, c.y, 800, 1800); const d = Math.hypot(J.tx - c.x, J.ty - c.y); J.t = J.t0 = d / 95 + 14; J.base = 240 + Math.round(d * .22); say('ПАССАЖИР В МАШИНЕ'); }
       else endJob(true, Math.round(J.base * (.7 + .3 * Math.min(1, J.t / (J.t0 * .5))) * (J.r / 5)));
-    } else if (J.k === 'cour' && at) { J.ph++; if (J.ph >= 3) endJob(true, Math.round(320 * J.int / 100)); else { sp2(c.x, c.y, 450, 1050); J.t += 10; say('СЛЕДУЮЩИЙ АДРЕС'); } }
-    else if (J.k === 'sprint' && at) { J.ph++; if (J.ph >= 6) endJob(true, 800 + Math.round(J.t * 24)); else { sp2(c.x, c.y, 380, 800); J.t += 6; say('КП ' + J.ph + '/6'); } }
-    else if (J.k === 'drift') { if (Math.hypot(c.vx, c.vy) > 55 && Math.abs(c.vl) > 32) { J.cb = Math.min(9, J.cb + dt * .6); J.sc += Math.abs(c.vl) * dt * (1 + J.cb) * .32; } else J.cb = Math.max(0, J.cb - dt); if (J.t <= 0) endJob(true, Math.round(J.sc * .12)); }
-    else if (J.k === 'chase') { if (J.t <= 0) endJob(true, 1100); }
+    } else if (J.k === 'cour' && at) { J.ph++; if (J.ph >= 3) endJob(true, Math.round(850 * J.int / 100)); else { sp2(c.x, c.y, 450, 1050); J.t += 10; say('СЛЕДУЮЩИЙ АДРЕС'); } }
+    else if (J.k === 'sprint' && at) { J.ph++; if (J.ph >= 6) endJob(true, 1800 + Math.round(J.t * 45)); else { sp2(c.x, c.y, 380, 800); J.t += 6; say('КП ' + J.ph + '/6'); } }
+    else if (J.k === 'drift') {
+      if (c.dAng > 13 && Math.hypot(c.vx, c.vy) > 42) {
+        J.cb = Math.min(8, J.cb + dt * .55);
+        J.sc += (c.dAng * 2.2 + Math.abs(c.vl) * .6) * dt * (1 + J.cb * .5) * clanDriftMult();
+      } else J.cb = Math.max(0, J.cb - dt * .9);
+      if (J.t <= 0) endJob(true, Math.round(J.sc * .28));
+    } else if (J.k === 'chase') { if (J.t <= 0) endJob(true, 2600); }
     if (RT.J && RT.J.t <= 0 && RT.J.k !== 'drift' && RT.J.k !== 'chase') endJob(false, 0);
   }
+
+  // ===== ОБНОВЛЁННАЯ ФИЗИКА УПРАВЛЕНИЯ И ДРИФТА В ГОРОДЕ =====
   function cityStep(dt) {
     const c = RT.C, jy = RT.jy, K = RT.K; if (!c) return;
     pitCD = Math.max(0, pitCD - dt); radCD = Math.max(0, radCD - dt); radFlash = Math.max(0, radFlash - dt * 2.5);
     const dk = curCityDk(c.x, c.y), wet = DIST[dk].wet, tire = st(S.cur).tire;
-    let jx = 0, jv = 0;
-    if (jy.on) { jx = jy.x; jv = jy.y; }
-    else { jx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0); jv = (K.KeyS || K.ArrowDown ? 1 : 0) - (K.KeyW || K.ArrowUp ? 1 : 0); const l = Math.hypot(jx, jv); if (l) { jx /= l; jv /= l; } }
-    const mag = Math.min(1, Math.hypot(jx, jv)), sp = Math.hypot(c.vx, c.vy), brake = c.brake || K.Space, nit = (c.nit || K.KeyN) && c.n2 > 0;
-    if (mag > .2) { let da = Math.atan2(jv, jx) - c.a; da = Math.atan2(Math.sin(da), Math.cos(da)); const tr = (2.6 + c.sus * .18 + 3 / (1 + sp / 70)) * dt; c.a += Math.max(-tr, Math.min(tr, da)); }
-    const fx = Math.cos(c.a), fy = Math.sin(c.a); let vf = c.vx * fx + c.vy * fy, vl = -c.vx * fy + c.vy * fx;
-    const th = mag > .2 ? Math.min(1, (mag - .2) / .6) : 0;
-    if (nit) c.n2 = Math.max(0, c.n2 - dt * .3);
-    const tireM = tire < 30 ? .65 : 1;
-    const latGrip = ((wet ? 4.2 : 7) + c.sus * .5) * tireM;
-    if (brake) { vf -= Math.sign(vf) * Math.min(Math.abs(vf), c.ac * 2.2 * c.brk * dt); vl *= Math.exp(-1.3 * dt); }
-    else { vf += th * c.ac * (nit ? 1.85 : 1) * dt; vl *= Math.exp(-latGrip * dt); }
-    vf *= Math.exp(-(th ? .35 : 1.2) * dt); vf = Math.min(vf, c.mv * (nit ? 1.4 : 1));
-    if (md(Math.floor(c.x / TS), BLK) >= RW && md(Math.floor(c.y / TS), BLK) >= RW) vf *= Math.exp(-.8 * dt);
-    c.vx = fx * vf - fy * vl; c.vy = fy * vf + fx * vl; c.vl = vl;
-    const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt;
-    if (solid(nx + fx * 15, ny + fy * 15) || solid(nx, ny)) { hit(Math.hypot(c.vx, c.vy)); c.vx *= -.3; c.vy *= -.3; } else { c.x = nx; c.y = ny; }
-    if (Math.abs(vl) > 34) {
-      wearTires(S.cur, dt * .85);
-      c.skid.push({ x: c.x, y: c.y }); if (c.skid.length > 160) c.skid.shift();
-      c.smoke.push({ x: c.x - fx * 14, y: c.y - fy * 14, l: .45 }); if (c.smoke.length > 45) c.smoke.shift();
-    }
-    c.smoke.forEach(s => s.l -= dt); c.smoke = c.smoke.filter(s => s.l > 0);
-    c.rpm = 1200 + Math.abs(vf) / c.mv * 6000;
+    const sp = Math.hypot(c.vx, c.vy);
+    const drf = !!(c.drf || K.ShiftLeft || K.KeyC);
+    const nit = (c.nit || K.KeyN) && c.n2 > 0;
+    const isBtn = S.set.ctl === 'btn';
 
-    const bx = Math.floor(c.x / (BLK * TS)), by = Math.floor(c.y / (BLK * TS));
-    const feat = blockFeature(bx, by);
-    if (feat === 'pit' && pitCD <= 0) {
-      const px = bx * BLK * TS + 42, py = by * BLK * TS + 42;
-      if (Math.hypot(c.x - px, c.y - py) < 34) {
-        pitCD = 5; c.n2 = 1;
-        const q = st(S.cur), fee = Math.round(tireCost(S.cur) * .8);
-        if (q.tire < 95 && S.cash >= fee) { S.cash -= fee; q.tire = 100; save(); beep(820, .12); say(`ПИТ-СТОП: ШИНЫ 100% + N2O (-${fmt$(fee)})`, 2.2); }
-        else { beep(740, .1); say('ПИТ-СТОП: БАЛЛОН N2O ПОЛНЫЙ!', 1.8); }
+    let th = 0, rev = false, steer = 0;
+    if (isBtn) {
+      steer = (c.rt || K.KeyD || K.ArrowRight ? 1 : 0) - (c.lt || K.KeyA || K.ArrowLeft ? 1 : 0);
+      th = (c.gasB || K.KeyW || K.ArrowUp) ? 1 : 0;
+      rev = !!(c.brake || K.KeyS || K.ArrowDown || K.Space);
+      // Плавный поворот с угловой инерцией и поддержкой дрифта
+      const spdFactor = Math.min(1, sp / 28);
+      const steerRate = (drf ? 3.9 : 2.95) + c.sus * .14;
+      const targetAv = steer * steerRate * (sp > 6 ? (.4 + .6 * spdFactor) : 0) * (c.vf < -5 ? -1 : 1);
+      c.av = (c.av || 0) + (targetAv - (c.av || 0)) * Math.min(1, dt * (drf ? 8.5 : 14));
+      c.a += c.av * dt;
+    } else {
+      let jx = 0, jv = 0;
+      if (jy.on) { jx = jy.x; jv = jy.y; }
+      else { jx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0); jv = (K.KeyS || K.ArrowDown ? 1 : 0) - (K.KeyW || K.ArrowUp ? 1 : 0); const l = Math.hypot(jx, jv); if (l) { jx /= l; jv /= l; } }
+      const mag = Math.min(1, Math.hypot(jx, jv));
+      if (mag > .18) {
+        let da = Math.atan2(jv, jx) - c.a; da = Math.atan2(Math.sin(da), Math.cos(da));
+        steer = Math.max(-1, Math.min(1, da * 1.8));
+        const tr = ((drf ? 4.2 : 3.0) + c.sus * .15 + 2.4 / (1 + sp / 75)) * dt;
+        c.a += Math.max(-tr, Math.min(tr, da));
       }
-    } else if (feat === 'radar' && radCD <= 0) {
+      th = mag > .18 ? Math.min(1, (mag - .18) / .62) : 0;
+      rev = !!(c.brake || K.Space);
+    }
+
+    const fx = Math.cos(c.a), fy = Math.sin(c.a);
+    let vf = c.vx * fx + c.vy * fy, vl = -c.vx * fy + c.vy * fx;
+    if (nit) c.n2 = Math.max(0, c.n2 - dt * .28);
+
+    // Физика тяги и управляемого заноса (машина сохраняет ход в дрифте и не глохнет!)
+    if (rev) {
+      if (vf > 12) vf -= Math.min(vf, c.ac * 2.3 * c.brk * dt);
+      else vf = Math.max(-75, vf - c.ac * .75 * dt);
+    } else if (th > 0) {
+      vf += th * c.ac * (nit ? 1.85 : (drf ? 1.08 : 1)) * dt;
+    }
+
+    if (drf && sp > 32) {
+      // Дрифт-режим: срыв задней оси + мягкая стабилизация угла
+      vl += steer * Math.min(150, sp) * 1.35 * dt;
+      vl *= Math.exp(-(wet ? 1.45 : 2.15) * dt);
+      vl = Math.max(-145, Math.min(145, vl));
+      vf *= Math.exp(-.26 * dt);
+    } else {
+      const tireM = tire < 30 ? .62 : 1;
+      const latGrip = ((wet ? 4.4 : 7.8) + c.sus * .45) * tireM;
+      vl *= Math.exp(-latGrip * dt);
+      vf *= Math.exp(-(th ? .32 : 1.15) * dt);
+    }
+    vf = Math.min(vf, c.mv * (nit ? 1.38 : 1));
+    c.vf = vf;
+    c.vx = fx * vf - fy * vl; c.vy = fy * vf + fx * vl; c.vl = vl;
+
+    // Вычисление угла дрифта и свободных очков дрифта
+    const slipAng = sp > 36 ? Math.atan2(Math.abs(vl), Math.max(18, Math.abs(vf))) * 180 / Math.PI : 0;
+    c.dAng = slipAng;
+    const isSliding = sp > 42 && slipAng > 13 && slipAng < 78;
+
+    const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt;
+    if (solid(nx + fx * 14, ny + fy * 14) || solid(nx, ny)) {
+      hit(Math.hypot(c.vx, c.vy)); c.vx *= -.32; c.vy *= -.32;
+    } else {
+      c.x = nx; c.y = ny;
+    }
+
+    if (isSliding) {
+      wearTires(S.cur, dt * .7);
+      // Двойные следы от левого и правого заднего колеса + густой дым
+      const rx = c.x - fx * 11, ry = c.y - fy * 11, sxL = -fy * 6, syL = fx * 6;
+      c.skid.push({ x1: rx + sxL, y1: ry + syL, x2: rx - sxL, y2: ry - syL });
+      if (c.skid.length > 140) c.skid.shift();
+      c.smoke.push({ x: rx + (Math.random() > .5 ? sxL : -sxL), y: ry + (Math.random() > .5 ? syL : -syL), l: .55, r: 5 + Math.random() * 4 });
+      if (c.smoke.length > 60) c.smoke.shift();
+
+      c.dTim = 1.65;
+      c.dMul = Math.min(5, (c.dMul || 1) + dt * .48);
+      c.dPts = (c.dPts || 0) + (slipAng * 1.9 + sp * .32) * dt * c.dMul * clanDriftMult();
+    } else if (c.dTim > 0) {
+      c.dTim -= dt;
+      if (c.dTim <= 0 && c.dPts >= 120) {
+        const cash = Math.min(1800, Math.round(c.dPts * .16));
+        S.cash += cash; save(); beep(820, .09);
+        say(`ДРИФТ ${Math.round(c.dPts)} · +${fmt$(cash)}`, 1.7);
+        c.dPts = 0; c.dMul = 1;
+      } else if (c.dTim <= 0) { c.dPts = 0; c.dMul = 1; }
+    }
+    c.smoke.forEach(s => { s.l -= dt; s.r += dt * 10; });
+    c.smoke = c.smoke.filter(s => s.l > 0);
+    c.rpm = 1200 + Math.min(1, Math.abs(vf) / c.mv) * 5600 + (isSliding ? 900 : 0);
+
+    // АЗС / Пит-стоп и Радар
+    const bx = Math.floor(c.x / (BLK * TS)), by = Math.floor(c.y / (BLK * TS));
+    const bt = blockType(bx, by);
+    if (bt === 'gas' && pitCD <= 0) {
+      const px = bx * BLK * TS + 6 * TS, py = by * BLK * TS + 8 * TS;
+      if (Math.hypot(c.x - px, c.y - py) < 70) {
+        pitCD = 6; c.n2 = 1;
+        const q = st(S.cur), fee = Math.round(tireCost(S.cur) * .8);
+        if (q.tire < 95 && S.cash >= fee) { S.cash -= fee; q.tire = 100; save(); beep(820, .12); say(`АЗС ПИТ-СТОП: ШИНЫ 100% + N2O (-${fmt$(fee)})`, 2.2); }
+        else { beep(740, .1); say('АЗС: БАЛЛОН N2O ЗАПРАВЛЕН!', 1.8); }
+      }
+    }
+    if (hasRadar(bx, by) && radCD <= 0) {
       const rx = bx * BLK * TS + 42, ry = by * BLK * TS + 42, kmh = Math.round(sp * .9);
       if (Math.hypot(c.x - rx, c.y - ry) < 38 && kmh >= 145) {
         radCD = 6; radFlash = 1;
-        const bon = Math.round((kmh - 135) * 6);
+        const bon = Math.round((kmh - 130) * 9 * clanCashMult());
         S.cash += bon; save(); beep(980, .1); buzz('heavy');
         say(`РАДАР ${kmh} КМ/Ч · БОНУС +${fmt$(bon)}!`, 2.2);
-        if (kmh >= 195 && !RT.COP && !RT.J) { spawnCop(); RT.J = { k: 'chase', ph: 0, t: 25, tx: 1e9, ty: 1e9 }; }
+        if (kmh >= 200 && !RT.COP && !RT.J) { spawnCop(); RT.J = { k: 'chase', ph: 0, t: 25, tx: 1e9, ty: 1e9 }; }
       }
     }
 
@@ -1521,12 +1668,12 @@
       const ang = Math.atan2(c.y - cop.y, c.x - cop.x);
       let da = ang - cop.a; da = Math.atan2(Math.sin(da), Math.cos(da));
       cop.a += Math.max(-3.2 * dt, Math.min(3.2 * dt, da));
-      const cSpd = Math.min(c.mv * .96, 175 + distC * .12);
+      const cSpd = Math.min(c.mv * .95, 175 + distC * .12);
       cop.x += Math.cos(cop.a) * cSpd * dt; cop.y += Math.sin(cop.a) * cSpd * dt;
       if (distC < 26) {
         cop.caught += dt;
         if (cop.caught > 1.2) {
-          const fine = Math.min(S.cash, 350); S.cash -= fine; save();
+          const fine = Math.min(S.cash, 600); S.cash -= fine; save();
           endJob(false, 0); say(`ПОЛИЦИЯ ПОЙМАЛА! ШТРАФ -${fmt$(fine)}`, 2.4);
         }
       } else cop.caught = Math.max(0, cop.caught - dt);
@@ -1538,11 +1685,12 @@
       if (Math.abs(n.pos - al) > 620) RT.N[k] = npc(false);
       else if (Math.hypot(wx - c.x, wy - c.y) < 26) { hit(Math.hypot(c.vx, c.vy)); c.vx *= .5; c.vy *= .5; n.sp = 8; c.x += (c.x - wx) * .2; c.y += (c.y - wy) * .2; }
     });
-    const zt = RT.zb * (sp > 150 ? .82 : 1); RT.zoom += (zt - RT.zoom) * Math.min(1, dt * 3);
+    const zt = RT.zb * (sp > 155 ? .82 : 1); RT.zoom += (zt - RT.zoom) * Math.min(1, dt * 3);
     RT.cam.x += (c.x + c.vx * .3 - cv.clientWidth / (2 * RT.zoom) - RT.cam.x) * Math.min(1, dt * 7);
     RT.cam.y += (c.y + c.vy * .3 - cv.clientHeight / (2 * RT.zoom) - RT.cam.y) * Math.min(1, dt * 7);
     jobStep(dt);
   }
+
   function carTop(x, y, a, L, Wd, col, p, sp, f) {
     const [Lp, n, h, A, B, r, D, E, t] = p, u = v => L / 2 - v / Lp * L;
     m.save(); m.translate(x, y); m.rotate(a);
@@ -1565,6 +1713,107 @@
     m.fillStyle = f && f.br ? '#ff4545' : '#8c1f1f'; m.fillRect(-L / 2, -Wd * .42, 2.5, Wd * .84);
     m.restore();
   }
+
+  // ===== ОТРИСОВКА РАЗНООБРАЗНЫХ КВАРТАЛОВ ГОРОДА =====
+  function drawBlockInterior(bx, by, z, cam, ct, isDay) {
+    const bt = blockType(bx, by);
+    const ox = ((bx * BLK + 4) * TS - cam.x) * z, oy = ((by * BLK + 4) * TS - cam.y) * z;
+    const sz = 9 * TS * z, t = TS * z;
+    const h = hs(bx * 3.1 + by * 7.7);
+
+    if (bt === 'parking') {
+      // Открытая дрифт-парковка с разметкой и 2–3 припаркованными машинами
+      m.fillStyle = isDay ? '#2e343e' : '#1b2029'; m.fillRect(ox, oy, sz, sz);
+      m.strokeStyle = 'rgba(235,240,248,.32)'; m.lineWidth = Math.max(1, 1.4 * z);
+      for (let k = 1; k < 8; k++) {
+        m.beginPath();
+        m.moveTo(ox + k * t, oy + t * .4); m.lineTo(ox + k * t, oy + t * 2.1);
+        m.moveTo(ox + k * t, oy + sz - t * 2.1); m.lineTo(ox + k * t, oy + sz - t * .4);
+        m.stroke();
+      }
+      m.strokeStyle = 'rgba(217,154,56,.35)'; m.strokeRect(ox + t * 2.6, oy + t * 3.2, t * 3.8, t * 2.6);
+      m.fillStyle = 'rgba(217,154,56,.45)'; m.font = `700 ${Math.max(8, Math.round(12 * z))}px "JetBrains Mono",monospace`;
+      m.textAlign = 'center'; m.fillText('DRIFT LOT', ox + sz * .5, oy + sz * .52);
+    } else if (bt === 'gas') {
+      // АЗС / Пит-стоп с навесом и колонками
+      m.fillStyle = isDay ? '#303640' : '#1c212a'; m.fillRect(ox, oy, sz, sz);
+      m.strokeStyle = '#37a866'; m.lineWidth = 2; m.strokeRect(ox + t * .6, oy + t * .6, sz - t * 1.2, sz - t * 1.2);
+      // Навес АЗС в центре
+      m.fillStyle = '#202836'; m.fillRect(ox + t * 2.6, oy + t * 2.8, t * 3.8, t * 3.4);
+      m.fillStyle = '#9e2834'; m.fillRect(ox + t * 2.6, oy + t * 2.8, t * 3.8, t * .45);
+      m.fillStyle = '#fff'; m.font = `700 ${Math.max(8, Math.round(10 * z))}px "JetBrains Mono",monospace`;
+      m.textAlign = 'center'; m.fillText('PIT / GAS', ox + sz * .5, oy + sz * .52);
+    } else if (bt === 'park') {
+      // Зелёный парк с дорожками, прудом и деревьями
+      m.fillStyle = isDay ? '#2e633c' : '#162b1e'; m.fillRect(ox, oy, sz, sz);
+      m.fillStyle = isDay ? '#888f99' : '#3a414d';
+      m.fillRect(ox + sz * .44, oy, sz * .12, sz); m.fillRect(ox, oy + sz * .44, sz, sz * .12);
+      // Пруд в центре
+      m.fillStyle = isDay ? '#2d7ab8' : '#13324d';
+      m.beginPath(); m.ellipse(ox + sz * .5, oy + sz * .5, t * 2.2, t * 1.7, 0, 0, 7); m.fill();
+      m.strokeStyle = isDay ? '#73b3e3' : '#265378'; m.lineWidth = 2; m.stroke();
+      // Деревья по углам
+      [[1.2, 1.2], [7.6, 1.4], [1.4, 7.5], [7.5, 7.4], [2.4, 2.2], [6.8, 7.6]].forEach(([tx, ty]) => {
+        m.fillStyle = isDay ? '#3f8a52' : '#214d31';
+        m.beginPath(); m.arc(ox + tx * t, oy + ty * t, t * .68, 0, 7); m.fill();
+      });
+    } else if (bt === 'plaza') {
+      // Городская площадь с плиткой и фонтаном
+      m.fillStyle = isDay ? '#6d7380' : '#2b313d'; m.fillRect(ox, oy, sz, sz);
+      m.strokeStyle = 'rgba(255,255,255,.07)'; m.lineWidth = 1;
+      for (let k = 1; k < 9; k++) {
+        m.beginPath(); m.moveTo(ox + k * t, oy); m.lineTo(ox + k * t, oy + sz);
+        m.moveTo(ox, oy + k * t); m.lineTo(ox + sz, oy + k * t); m.stroke();
+      }
+      m.fillStyle = isDay ? '#3d8bc9' : '#1b476b';
+      m.beginPath(); m.arc(ox + sz * .5, oy + sz * .5, t * 1.5, 0, 7); m.fill();
+      m.strokeStyle = '#cfd6e0'; m.lineWidth = 2.5; m.stroke();
+      m.fillStyle = 'rgba(255,255,255,.5)';
+      m.beginPath(); m.arc(ox + sz * .5, oy + sz * .5, t * (.4 + Math.sin(RT.T * 4) * .12), 0, 7); m.fill();
+    } else if (bt === 'ind') {
+      // Промзона: 2 длинных склада, цветные контейнеры и сквозной проезд
+      m.fillStyle = isDay ? '#3a3e45' : '#1a1d24'; m.fillRect(ox, oy, sz, sz);
+      const drawWh = (wx, wy, ww, wh, col) => {
+        m.fillStyle = col; m.fillRect(wx, wy, ww, wh);
+        m.strokeStyle = 'rgba(0,0,0,.35)'; m.lineWidth = 1;
+        for (let r = 6; r < wh; r += 8) { m.beginPath(); m.moveTo(wx, wy + r); m.lineTo(wx + ww, wy + r); m.stroke(); }
+      };
+      drawWh(ox + t * .2, oy + t * .2, t * 3.6, t * 3.6, '#4c3e38');
+      drawWh(ox + t * 5.2, oy + t * .2, t * 3.6, t * 3.6, '#394654');
+      drawWh(ox + t * .2, oy + t * 5.2, t * 3.6, t * 3.6, '#404a42');
+      // Контейнеры
+      ['#8c3830', '#2d5780', '#7a7230'].forEach((cc, idx) => {
+        m.fillStyle = cc; m.fillRect(ox + t * 5.4, oy + t * (5.4 + idx * 1.1), t * 3.1, t * .82);
+      });
+    } else if (bt === 'heli') {
+      // Современный небоскрёб со стеклянной крышей и вертолётной площадкой H
+      const baseC = ct.bldg[Math.floor(h * ct.bldg.length)];
+      m.fillStyle = 'rgba(0,0,0,.38)'; m.fillRect(ox + 5 * z, oy + 6 * z, sz, sz);
+      m.fillStyle = baseC; m.fillRect(ox, oy, sz, sz);
+      m.fillStyle = isDay ? '#3c5675' : '#172333'; m.fillRect(ox + t * .7, oy + t * .7, sz - t * 1.4, sz - t * 1.4);
+      m.strokeStyle = '#d99a38'; m.lineWidth = 2; m.beginPath(); m.arc(ox + sz * .5, oy + sz * .5, t * 2.2, 0, 7); m.stroke();
+      m.fillStyle = '#d99a38'; m.font = `700 ${Math.max(10, Math.round(24 * z))}px "JetBrains Mono",monospace`;
+      m.textAlign = 'center'; m.fillText('H', ox + sz * .5, oy + sz * .5 + 8 * z);
+    } else {
+      // Жилой/торговый квартал: несколько разноуровневых крыш, двор и кондиционеры
+      m.fillStyle = isDay ? '#4c5461' : '#1d222b'; m.fillRect(ox, oy, sz, sz);
+      const b1 = ct.bldg[Math.floor(h * ct.bldg.length)];
+      const b2 = ct.bldg[(Math.floor(h * ct.bldg.length) + 1) % ct.bldg.length];
+      m.fillStyle = b1; m.fillRect(ox + t * .2, oy + t * .2, t * 4.2, t * 8.6);
+      m.fillStyle = b2; m.fillRect(ox + t * 4.8, oy + t * .2, t * 4.0, t * 4.2);
+      m.fillStyle = b1; m.fillRect(ox + t * 4.8, oy + t * 4.8, t * 4.0, t * 4.0);
+      // Вентиляция / световые окна на крышах
+      m.fillStyle = 'rgba(255,255,255,.12)';
+      m.fillRect(ox + t * 1.0, oy + t * 1.2, t * 1.2, t * 1.2);
+      m.fillRect(ox + t * 1.0, oy + t * 5.6, t * 1.4, t * 1.0);
+      m.fillRect(ox + t * 5.6, oy + t * 1.2, t * 1.6, t * 1.2);
+      if (!isDay) {
+        m.fillStyle = ct.acc; m.globalAlpha = .4;
+        m.fillRect(ox + t * .2, oy + t * .2, t * 4.2, 2.5); m.globalAlpha = 1;
+      }
+    }
+  }
+
   function cityDraw(w, h) {
     const c = RT.C; if (!c) return;
     const z = RT.zoom, cam = RT.cam, dk = curCityDk(c.x, c.y), D = DIST[dk], ct = D.ct;
@@ -1575,70 +1824,63 @@
     m.fillStyle = isDay ? '#222833' : (tod === 2 ? '#1e1924' : '#090c11');
     m.fillRect(0, 0, w, h);
 
+    // 1. Дороги и тротуары
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
       const ux = md(tx, BLK), uy = md(ty, BLK), sx = Math.floor((tx * TS - cam.x) * z), sy = Math.floor((ty * TS - cam.y) * z), rx = ux < RW, ry = uy < RW;
       if (rx || ry) {
-        m.fillStyle = isDay ? '#353c47' : ct.road;
-        m.fillRect(sx, sy, s, s);
-        if ((tx + ty) & 1) { m.fillStyle = 'rgba(255,255,255,.02)'; m.fillRect(sx, sy, s, s); }
+        m.fillStyle = isDay ? '#353c47' : ct.road; m.fillRect(sx, sy, s, s);
         if (rx && !ry && (uy === RW || uy === BLK - 1)) {
-          m.fillStyle = 'rgba(235,240,248,.5)';
+          m.fillStyle = 'rgba(235,240,248,.48)';
           for (let z2 = 2; z2 < s - 2; z2 += 5) m.fillRect(sx + z2, sy + 2, 2.5, s - 4);
         } else if (ry && !rx && (ux === RW || ux === BLK - 1)) {
-          m.fillStyle = 'rgba(235,240,248,.5)';
+          m.fillStyle = 'rgba(235,240,248,.48)';
           for (let z2 = 2; z2 < s - 2; z2 += 5) m.fillRect(sx + 2, sy + z2, s - 4, 2.5);
         }
-        m.fillStyle = dk === 6 ? '#e8a33d' : (isDay ? '#e0b84c' : '#8a7a4a');
+        m.fillStyle = dk === 6 ? '#d99a38' : (isDay ? '#e0b84c' : '#8a7a4a');
         if (rx && !ry && ux === 1 && !(ty & 1)) m.fillRect(sx + (s >> 1) - 1, sy, 2, s);
         if (ry && !rx && uy === 1 && !(tx & 1)) m.fillRect(sx, sy + (s >> 1) - 1, s, 2);
-      } else {
-        const hh = hs(Math.floor(tx / BLK) * 3.1 + Math.floor(ty / BLK) * 7.7), sd = ux === RW || ux === BLK - 1 || uy === RW || uy === BLK - 1;
-        if (sd) {
-          m.fillStyle = isDay ? '#6d7582' : (dk === 6 && ((tx + ty) & 1) ? '#8c2b2b' : '#323946');
-          m.fillRect(sx, sy, s, s);
-          if (!isDay && (ux === RW || ux === BLK - 1) && (uy === RW || uy === BLK - 1)) {
-            m.fillStyle = ct.lamp; m.beginPath(); m.arc(sx + s / 2, sy + s / 2, 2, 0, 7); m.fill();
-            m.globalAlpha = .11; m.beginPath(); m.arc(sx + s / 2, sy + s / 2, 18 * z, 0, 7); m.fill(); m.globalAlpha = 1;
-          }
-        } else if (hh > .82) {
-          m.fillStyle = dk === 4 ? (isDay ? '#225980' : '#102638') : (isDay ? '#356b44' : '#192d22');
-          m.fillRect(sx, sy, s, s);
-          if (dk !== 4 && hs(tx * 5 + ty * 9) > .45) {
-            m.fillStyle = isDay ? '#489658' : '#2a613d';
-            m.beginPath(); m.arc(sx + s / 2, sy + s / 2, s * .36, 0, 7); m.fill();
-          }
-        } else {
-          m.fillStyle = ct.bldg[Math.floor(hh * ct.bldg.length)]; m.fillRect(sx, sy, s, s);
-          if (ux === RW + 1 || uy === RW + 1) { m.fillStyle = dk === 0 ? ct.acc : 'rgba(255,255,255,.1)'; m.globalAlpha = dk === 0 ? .28 : 1; m.fillRect(sx, sy, s, 2); m.globalAlpha = 1; }
-          if (ux === BLK - 2 || uy === BLK - 2) { m.fillStyle = 'rgba(0,0,0,.32)'; m.fillRect(sx, sy + s - 3, s, 3); }
+      } else if (ux === RW || ux === BLK - 1 || uy === RW || uy === BLK - 1) {
+        m.fillStyle = isDay ? '#6d7582' : (dk === 6 && ((tx + ty) & 1) ? '#8c2b2b' : '#323946');
+        m.fillRect(sx, sy, s, s);
+        if (!isDay && (ux === RW || ux === BLK - 1) && (uy === RW || uy === BLK - 1)) {
+          m.fillStyle = ct.lamp; m.beginPath(); m.arc(sx + s / 2, sy + s / 2, 2, 0, 7); m.fill();
+          m.globalAlpha = .11; m.beginPath(); m.arc(sx + s / 2, sy + s / 2, 18 * z, 0, 7); m.fill(); m.globalAlpha = 1;
         }
       }
     }
 
+    // 2. Уникальные кварталы (парковки, парки, площади, АЗС, промзона, хелипады, жилые)
     const P2 = (x, y) => [(x - cam.x) * z, (y - cam.y) * z];
     const bx0 = Math.floor(x0 / BLK), bx1 = Math.floor(x1 / BLK), by0 = Math.floor(y0 / BLK), by1 = Math.floor(y1 / BLK);
     for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) {
-      const f = blockFeature(bx, by); if (!f) continue;
-      const [px, py] = P2(bx * BLK * TS + 42, by * BLK * TS + 42);
-      if (f === 'pit') {
-        m.strokeStyle = '#3fbf72'; m.lineWidth = 2; m.beginPath(); m.arc(px, py, 20 * z, 0, 7); m.stroke();
-        m.fillStyle = 'rgba(63,191,114,.18)'; m.beginPath(); m.arc(px, py, 20 * z, 0, 7); m.fill();
-        m.fillStyle = '#fff'; m.font = `700 ${Math.max(8, Math.round(9 * z))}px "JetBrains Mono",monospace`; m.textAlign = 'center';
-        m.fillText('PIT', px, py + 3);
-      } else {
-        m.strokeStyle = '#4ea3e0'; m.lineWidth = 2; m.beginPath(); m.arc(px, py, 18 * z, 0, 7); m.stroke();
-        m.fillStyle = 'rgba(78,163,224,.18)'; m.beginPath(); m.arc(px, py, 18 * z, 0, 7); m.fill();
+      drawBlockInterior(bx, by, z, cam, ct, isDay);
+      if (hasRadar(bx, by)) {
+        const [px, py] = P2(bx * BLK * TS + 42, by * BLK * TS + 42);
+        m.strokeStyle = '#4692cc'; m.lineWidth = 2; m.beginPath(); m.arc(px, py, 16 * z, 0, 7); m.stroke();
+        m.fillStyle = 'rgba(70,146,204,.18)'; m.beginPath(); m.arc(px, py, 16 * z, 0, 7); m.fill();
         m.fillStyle = '#fff'; m.font = `700 ${Math.max(7, Math.round(8 * z))}px "JetBrains Mono",monospace`; m.textAlign = 'center';
         m.fillText('CAM', px, py + 3);
       }
     }
 
-    m.fillStyle = 'rgba(0,0,0,.35)'; c.skid.forEach(k => { const [p, q] = P2(k.x, k.y); m.fillRect(p, q, 3, 3); });
-    c.smoke.forEach(sm => { const [p, q] = P2(sm.x, sm.y); m.globalAlpha = sm.l; m.fillStyle = '#cfd6e0'; m.beginPath(); m.arc(p, q, 6 * z, 0, 7); m.fill(); }); m.globalAlpha = 1;
+    // 3. Двойные следы дрифта и густой дым от колёс
+    m.fillStyle = 'rgba(6,8,12,.45)';
+    c.skid.forEach(k => {
+      const [p1, q1] = P2(k.x1, k.y1), [p2, q2] = P2(k.x2, k.y2);
+      m.fillRect(p1, q1, 3.2 * z, 3.2 * z);
+      m.fillRect(p2, q2, 3.2 * z, 3.2 * z);
+    });
+    c.smoke.forEach(sm => {
+      const [p, q] = P2(sm.x, sm.y);
+      m.globalAlpha = Math.max(0, sm.l * .75);
+      m.fillStyle = '#d8dee8'; m.beginPath(); m.arc(p, q, sm.r * z, 0, 7); m.fill();
+    });
+    m.globalAlpha = 1;
 
+    // 4. Цель заказа, трафик, полиция и игрок
     const J = RT.J;
     if (J && J.tx < 1e8) {
-      const [p, q] = P2(J.tx, J.ty), pu = 1 + Math.sin(RT.T * 6) * .22, col = J.k === 'taxi' && J.ph === 0 ? '#e8a33d' : J.k === 'sprint' ? '#4ea3e0' : '#5ed48c';
+      const [p, q] = P2(J.tx, J.ty), pu = 1 + Math.sin(RT.T * 6) * .22, col = J.k === 'taxi' && J.ph === 0 ? '#d99a38' : J.k === 'sprint' ? '#4692cc' : '#4ec27d';
       m.strokeStyle = col; m.lineWidth = 2.5; m.beginPath(); m.arc(p, q, 26 * z * pu, 0, 7); m.stroke();
       m.globalAlpha = .2; m.fillStyle = col; m.beginPath(); m.arc(p, q, 26 * z, 0, 7); m.fill(); m.globalAlpha = 1;
       if (p < 10 || p > w - 10 || q < 54 || q > h - 10) {
@@ -1651,7 +1893,7 @@
       const [cp, cq] = P2(RT.COP.x, RT.COP.y);
       carTop(cp, cq, RT.COP.a, 46 * z, 21 * z, COL[0], CARS[33].p, 0, { hl: 1, cop: 1, isDay });
     }
-    const [p0, q0] = P2(c.x, c.y), nit = (c.nit || RT.K.KeyN) && c.n2 > 0, hlc = ['#ffe9a8', '#9be2ff', '#ffe055', '#ff5a68'][st(S.cur).ext.hl || 0];
+    const [p0, q0] = P2(c.x, c.y), nit = (c.nit || RT.K.KeyN) && c.n2 > 0, hlc = ['#ffe9a8', '#9be2ff', '#ffe055', '#d93848'][st(S.cur).ext.hl || 0];
     carTop(p0, q0, c.a, CARS[S.cur].len * 9.5 * z, 20 * z, COL[st(S.cur).c], CARS[S.cur].p, st(S.cur).ext.sp, { hl: 1, hlc, br: c.brake || RT.K.Space, ni: nit, isDay });
 
     if (tod === 2) { m.fillStyle = 'rgba(235,125,55,.11)'; m.fillRect(0, 0, w, h); }
@@ -1659,6 +1901,7 @@
     if (D.wet) { m.strokeStyle = 'rgba(155,205,245,.4)'; m.lineWidth = 1; for (let k = 0; k < 70; k++) { const rx = (hs(k * 3) * w + RT.T * 70) % w, ry = (hs(k * 9) * h + RT.T * 420) % h; m.beginPath(); m.moveTo(rx, ry); m.lineTo(rx - 3, ry + 10); m.stroke(); } }
     if (radFlash > 0) { m.fillStyle = `rgba(255,255,255,${radFlash * .45})`; m.fillRect(0, 0, w, h); }
   }
+
   function startWash(own) {
     if (!RT.C) return; RT.J = null; RT.COP = null;
     const i = own ? S.cur : Math.floor(Math.random() * CARS.length);
@@ -1676,7 +1919,7 @@
     const r = cv.getBoundingClientRect(), lx = (e.clientX - r.left) / r.width, ly = (e.clientY - r.top) / r.height;
     WS.spots = WS.spots.filter(s => { if (Math.hypot(s.x - lx, s.y - ly) < .08) { s.a -= .6; return s.a > 0; } return true; });
     if (!WS.spots.length) {
-      const pay = WS.own ? 0 : 140 + Math.round(Math.random() * 110);
+      const pay = WS.own ? 0 : 380 + Math.round(Math.random() * 220);
       S.cash += pay; if (WS.own) S.shine = 3; save();
       say(WS.own ? 'БЛЕСК: +10% К ПРИЗАМ ×3' : 'ГОТОВО +' + fmt$(pay), 2.2); RT.WS = null; RT.mode = 'city';
     }
@@ -1687,44 +1930,60 @@
     else {
       const c = RT.C, jy = RT.jy, J = RT.J, dk = curCityDk(c.x, c.y), tod = getTimeOfDay(dk, true);
       m.fillStyle = '#eef2f7'; m.fillText(`${DIST[dk].n} · ${TOD_NAMES[tod]}${DIST[dk].wet ? ' · ДОЖДЬ' : ''}`, 12, 56);
-      if (jy.on) {
-        const R2 = 48 * S.set.js; m.globalAlpha = S.set.al; m.strokeStyle = '#e8a33d'; m.lineWidth = 2;
-        m.beginPath(); m.arc(jy.x0, jy.y0, R2, 0, 7); m.stroke(); m.fillStyle = '#e8a33d';
+
+      if (S.set.ctl === 'joy' && jy.on) {
+        const R2 = 48 * S.set.js; m.globalAlpha = S.set.al; m.strokeStyle = '#d99a38'; m.lineWidth = 2;
+        m.beginPath(); m.arc(jy.x0, jy.y0, R2, 0, 7); m.stroke(); m.fillStyle = '#d99a38';
         m.beginPath(); m.arc(jy.x0 + jy.x * R2, jy.y0 + jy.y * R2, 16, 0, 7); m.fill(); m.globalAlpha = 1;
       }
+
+      // Живой HUD дрифта в центре сверху
+      if (c.dPts > 15) {
+        m.save(); m.textAlign = 'center';
+        m.fillStyle = 'rgba(11,15,23,.82)'; rrect(m, w * .5 - 92, 66, 184, 34, 7); m.fill();
+        m.strokeStyle = '#d99a38'; m.lineWidth = 1.5; m.stroke();
+        m.fillStyle = '#d99a38'; m.font = '700 12px "JetBrains Mono",monospace';
+        m.fillText(`DRIFT ${Math.round(c.dPts)}  ×${c.dMul.toFixed(1)}`, w * .5, 81);
+        m.fillStyle = '#8b95a6'; m.font = '600 9px "JetBrains Mono",monospace';
+        m.fillText(`УГОЛ ${Math.round(c.dAng)}°`, w * .5, 94);
+        m.restore();
+      }
+
       const sp = Math.hypot(c.vx, c.vy), tire = Math.round(st(S.cur).tire);
-      m.fillStyle = '#e8a33d'; m.font = '700 15px "JetBrains Mono",monospace';
-      m.fillText(`${Math.round(sp * .9)} км/ч`, 14, h - 32);
+      const yHud = S.set.ctl === 'btn' ? h - 94 : h - 32;
+      m.fillStyle = '#d99a38'; m.font = '700 14px "JetBrains Mono",monospace';
+      m.fillText(`${Math.round(sp * .9)} км/ч`, 14, yHud);
       m.fillStyle = tire < 30 ? '#e05252' : '#cfd6e0'; m.font = '700 9px "JetBrains Mono",monospace';
-      m.fillText(`ШИНЫ ${tire}%`, 14, h - 20);
-      m.fillStyle = '#232a36'; m.fillRect(14, h - 13, 96, 5); m.fillStyle = '#4ea3e0'; m.fillRect(14, h - 13, 96 * c.n2, 5);
+      m.fillText(`ШИНЫ ${tire}%`, 14, yHud + 12);
+      m.fillStyle = '#232a36'; m.fillRect(14, yHud + 17, 92, 5); m.fillStyle = '#4692cc'; m.fillRect(14, yHud + 17, 92 * c.n2, 5);
+
       if (J) {
         let t = JN[J.k] + ' · ' + Math.max(0, Math.ceil(J.t)) + 'c';
         if (J.k === 'taxi') t += J.ph ? ' · ВЕЗИ ★' + J.r.toFixed(1) : ' · ЗАБЕРИ КЛИЕНТА';
         if (J.k === 'cour') t += ' · ' + (J.ph + 1) + '/3 · ' + Math.round(J.int) + '%';
         if (J.k === 'sprint') t += ' · КП ' + (J.ph + 1) + '/6';
-        if (J.k === 'drift') t += ' · ' + Math.round(J.sc) + ' x' + (1 + J.cb).toFixed(1);
+        if (J.k === 'drift') t += ' · ' + Math.round(J.sc) + ' x' + (1 + J.cb * .5).toFixed(1);
         if (J.k === 'chase') t += ' · УЙДИ ОТ КОПОВ!';
         m.fillStyle = J.k === 'chase' ? '#ff6b6b' : '#fff'; m.font = '700 11px "JetBrains Mono",monospace'; m.fillText(t, 12, 74);
       }
     }
     if (RT.toastT > 0) {
       m.textAlign = 'center'; m.font = '700 14px "JetBrains Mono",monospace';
-      m.fillStyle = '#090b0f'; m.fillText(RT.toast, w / 2 + 1, h * .3 + 1);
-      m.fillStyle = '#fff'; m.fillText(RT.toast, w / 2, h * .3);
+      m.fillStyle = '#090b0f'; m.fillText(RT.toast, w / 2 + 1, h * .32 + 1);
+      m.fillStyle = '#fff'; m.fillText(RT.toast, w / 2, h * .32);
     }
   }
 
-  // ===== УПРАВЛЕНИЕ ГОРОДОМ =====
+  // ===== УПРАВЛЕНИЕ ГОРОДОМ (КНОПКИ И ДЖОЙСТИК) =====
   function openOrders() {
-    $('#ord').innerHTML = `<div class="card"><h2>ЗАКАЗЫ И СОБЫТИЯ ГОРОДА</h2>${[
+    $('#ord').innerHTML = `<div class="card"><h2>ЗАКАЗЫ И СОБЫТИЯ</h2>${[
       ['street', 'УЛИЧНЫЙ ВЫЗОВ (ДРАГ)', 'заезд на трассе района · ' + fmt$(streetBasePrize() * 1.25)],
-      ['chase', 'ПОГОНЯ ОТ ПОЛИЦИИ', 'удержись 35 сек от патруля · $1,100'],
+      ['drift', 'ДРИФТ 60С', 'ищи открытые парковки · бонус клана'],
+      ['chase', 'ПОГОНЯ ОТ ПОЛИЦИИ', 'удержись 35 сек от патруля · $2,600'],
       ['taxi', 'ТАКСИ', 'клиент → точка, оплата за аккуратность'],
-      ['cour', 'КУРЬЕР', '3 доставки, груз боится ударов · до $320'],
-      ['sprint', 'СПРИНТ', '6 контрольных точек на время · от $800'],
-      ['drift', 'ДРИФТ 60С', 'очки за заносы, комбо-множитель'],
-      ['washc', 'МОЙКА: КЛИЕНТ', '$140–250 за машину'],
+      ['cour', 'КУРЬЕР', '3 доставки, груз боится ударов · до $850'],
+      ['sprint', 'СПРИНТ', '6 контрольных точек · от $1,800'],
+      ['washc', 'МОЙКА: КЛИЕНТ', '$380–600 за машину'],
       ['washo', 'МОЙКА: СВОЯ', 'блеск: +10% к призам ×3'],
       ['cancel', 'ОТМЕНИТЬ ЗАКАЗ', '']
     ].map(x => `<button class="b" data-j="${x[0]}" style="justify-content:flex-start;text-align:left;flex-direction:column;align-items:flex-start"><b>${x[1]}</b><span class="m">${x[2]}</span></button>`).join('')}<button class="b" data-j="close">ЗАКРЫТЬ</button></div>`;
@@ -1745,26 +2004,36 @@
   $('#goCity').addEventListener('click', () => { audio(); enterCity(); });
   $('#bX').onclick = exitCity;
   $('#bT').onclick = () => { S.cityTod = ((S.cityTod || 0) + 1) % 5; save(); say('СВЕТ: ' + TOD_NAMES[S.cityTod], 1.3); };
+  $('#bCtl').onclick = () => {
+    S.set.ctl = S.set.ctl === 'btn' ? 'joy' : 'btn';
+    document.body.classList.toggle('btnctl', S.set.ctl === 'btn');
+    save(); say(S.set.ctl === 'btn' ? 'УПРАВЛЕНИЕ: КНОПКИ' : 'УПРАВЛЕНИЕ: ДЖОЙСТИК', 1.4);
+  };
   $('#bO').onclick = () => { if (RT.mode === 'city') $('#ord').classList.contains('hidden') ? openOrders() : $('#ord').classList.add('hidden'); };
   $('#bD').onclick = () => { if (RT.mode === 'city') $('#ord').classList.contains('hidden') ? openDistricts() : $('#ord').classList.add('hidden'); };
-  $('#bZ').onclick = () => { RT.zb = RT.zb > .8 ? .68 : .92; };
 
   const bindCityBtn = (el, prop) => {
+    if (!el) return;
     el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {} if (RT.C) RT.C[prop] = true; el.classList.add('pressed'); });
     const up = () => { if (RT.C) RT.C[prop] = false; el.classList.remove('pressed'); };
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => el.addEventListener(t, up));
   };
-  bindCityBtn($('#bB'), 'brake'); bindCityBtn($('#bN'), 'nit');
+  bindCityBtn($('#bB'), 'brake');
+  bindCityBtn($('#bN'), 'nit');
+  bindCityBtn($('#bDr'), 'drf');
+  bindCityBtn($('#bG'), 'gasB');
+  bindCityBtn($('#bLt'), 'lt');
+  bindCityBtn($('#bRt'), 'rt');
 
   cv.addEventListener('pointerdown', e => {
-    if (RT.mode === 'city' && RT.jy.id < 0 && (e.clientX < innerWidth / 2) !== !!S.set.flip) {
+    if (RT.mode === 'city' && S.set.ctl === 'joy' && RT.jy.id < 0 && (e.clientX < innerWidth / 2) !== !!S.set.flip) {
       RT.jy = { on: true, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 };
       try { cv.setPointerCapture(e.pointerId); } catch {}
     }
     if (RT.mode === 'wash') wipe(e);
   });
   cv.addEventListener('pointermove', e => {
-    if (RT.mode === 'city' && e.pointerId === RT.jy.id) {
+    if (RT.mode === 'city' && S.set.ctl === 'joy' && e.pointerId === RT.jy.id) {
       const R2 = 48 * S.set.js, dx = e.clientX - RT.jy.x0, dy2 = e.clientY - RT.jy.y0, l = Math.hypot(dx, dy2) || 1, q = Math.min(1, l / R2);
       RT.jy.x = dx / l * q; RT.jy.y = dy2 / l * q;
     }
