@@ -139,49 +139,6 @@ body.city.btnctl .cbtn.ped-g{display:inline-flex}
 .rl-rar{font:700 8px "JetBrains Mono",monospace;opacity:.9}
 .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;font:600 10px "JetBrains Mono",monospace}
 .stat-box{background:#0e1121;border:1px solid var(--line);border-radius:6px;padding:5px 7px;display:flex;justify-content:space-between;align-items:center}
-/* ===== КАРТА / ЗАКАЗЫ ПО РЕФЕРЕНСУ ===== */
-#dlg:has(.wide-card){width:min(96vw,780px)}
-.mp-card{background:linear-gradient(180deg,#141327,#0e0d1c);border:1px solid #3a3466;border-radius:14px;padding:12px;gap:9px}
-.mp-head{display:flex;align-items:center;gap:8px}
-.mp-head h2{font-size:17px;flex:1;letter-spacing:.2px}
-.mp-hico{width:26px;height:26px;stroke:#c9bcff;fill:none;stroke-width:2}
-.mp-lv{font:700 11px "JetBrains Mono",monospace;color:var(--gold);background:#1b1936;border:1px solid #3a3466;border-radius:8px;padding:4px 8px}
-.mp-x{width:34px;height:34px;border-radius:10px;border:1px solid #3a3466;background:#1b1936;color:#e8e3ff;font-size:16px;line-height:1}
-.mp-x:active{transform:scale(.94)}
-.mp-btn{min-height:40px;padding:8px 16px;border-radius:12px;border:1px solid #b9a8ff;background:linear-gradient(180deg,#b6a4ff,#8e78f0);color:#17102f;font:700 13px "Inter",sans-serif;box-shadow:0 3px 0 #3f2f86}
-.mp-btn:active{transform:translateY(2px);box-shadow:none}
-.mp-btn:disabled{opacity:.4;box-shadow:none}
-.mp-btn.big{width:100%;min-height:44px;font-size:14px}
-.mp-btn.ghost{width:100%;background:#1b1936;color:#d9d0ff;box-shadow:none;border-color:#3a3466}
-.ord-list{display:flex;flex-direction:column;gap:8px;max-height:62vh;overflow:auto}
-.ord-row{display:flex;align-items:center;gap:10px;background:#0f0e20;border:1px solid #2e2a55;border-radius:12px;padding:8px}
-.ord-img{position:relative;width:96px;height:62px;border-radius:8px;overflow:hidden;flex-shrink:0;border:1px solid #3a3466}
-.ord-diff{position:absolute;left:4px;bottom:3px;font:700 8px "JetBrains Mono",monospace;background:rgba(10,9,24,.8);color:#d9d0ff;padding:1px 4px;border-radius:4px}
-.ord-body{flex:1;min-width:0}
-.ord-t{font-weight:700;font-size:14px;color:#fff;line-height:1.2}
-.ord-r{font-size:11px;color:#a49ccf;margin:2px 0 4px}
-.ord-meta{display:flex;justify-content:space-between;gap:6px;font:700 12px "JetBrains Mono",monospace}
-.ord-pay{color:#6fe3a0}.ord-km{color:#a49ccf}
-.mp-wrap{display:grid;grid-template-columns:1fr 210px;gap:10px}
-.mp-map{position:relative;height:clamp(190px,48vh,300px);border-radius:12px;border:1px solid #3a3466;overflow:hidden;background:radial-gradient(circle at 50% 45%,#1c1a3a,#0b0a18 75%)}
-.mp-roads{position:absolute;inset:0;width:100%;height:100%}
-.mp-node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;padding:0;color:#e9e4ff;z-index:2}
-.mp-hex{width:50px;height:56px;display:flex;align-items:center;justify-content:center;background:rgba(25,22,52,.94);border:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);position:relative;box-shadow:inset 0 0 0 2px #5b4fb0}
-.mp-hex svg{width:24px;height:24px;stroke:#c9bcff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.mp-node.sel .mp-hex{background:#2b2360;box-shadow:inset 0 0 0 3px #b9a8ff}
-.mp-node.sel .mp-hex svg{stroke:#fff}
-.mp-node.locked{opacity:.5}
-.mp-nm{font:700 11px "Inter",sans-serif;text-shadow:0 1px 3px #000}
-.mp-on{font:700 9px "JetBrains Mono",monospace;color:#8be0b0}
-.mp-lock{position:absolute;top:-4px;right:-2px;font-size:11px}
-.mp-me{position:absolute;width:26px;height:26px;transform:translate(-50%,-50%);z-index:3;pointer-events:none;filter:drop-shadow(0 0 6px #b9a8ff)}
-.mp-me svg{width:100%;height:100%;fill:#d9d0ff;stroke:#fff;stroke-width:1}
-.mp-side{display:flex;flex-direction:column;gap:7px;background:#0f0e20;border:1px solid #2e2a55;border-radius:12px;padding:9px}
-.mp-pic{height:90px;border-radius:8px;overflow:hidden;border:1px solid #3a3466}
-.mp-side h3{margin:0;font-size:15px;color:#fff}
-.mp-facts{display:flex;flex-direction:column;gap:2px;font-size:10px;color:#a49ccf}
-@media (max-width:560px){.mp-wrap{grid-template-columns:1fr}.mp-map{height:clamp(230px,38vh,320px)}.mp-pic{height:70px}}
-@media (max-height:460px){.mp-pic{height:54px}.mp-hex{width:42px;height:47px}.mp-hex svg{width:20px;height:20px}.mp-side{gap:5px;padding:7px}.mp-btn{min-height:36px}}
 </style></head><body><div id="app">
 <div id="top">
   <span class="top-pill"><svg viewBox="0 0 24 24" fill="none" stroke="#4ec27d" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/></svg><span id="cash">$0</span></span>
@@ -455,73 +412,47 @@ function showStoryDlg(){
   }
 }
 
-// ===== ИНТЕРАКТИВНАЯ КАРТА И ЗАКАЗЫ (оформление по референсу) =====
-const MP_ICON={
-  center:'<path d="M5 21V8l5-3v16M10 21V4l5 3v14M15 21V10l4 2v9"/>',
-  drift:'<path d="M5 21V4M5 4h12l-3 3.5 3 3.5H5"/>',
-  highway:'<path d="M8 21L10 3M16 21L14 3M12 5v3M12 11v3M12 17v3"/>',
-  port:'<circle cx="12" cy="5" r="2"/><path d="M12 7v14M7 12H5a7 7 0 0 0 14 0h-2M8 11h8"/>',
-  airport:'<path d="M2 14l8-2 4-8 2 1-2 8 6 2v2l-7-1-2 4h-2l1-4-8-1z"/>',
-  ind:'<path d="M3 21V10l5 3V9l5 3V5h3v16zM18 21V3"/>',
-  arena:'<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8"/>'
-};
-function mpScene(d,h){
-  // Сцена-превью локации из палитры района (без внешних картинок)
-  const c=d.ct,b=c.bldg;let s='';let x=0,i=0;
-  while(x<300){const w=18+((i*37)%22),ht=18+((i*53+d.mapX*100)%46);
-    s+=`<rect x="${x}" y="${h*0.62-ht}" width="${w}" height="${ht}" fill="${b[i%b.length]}"/>`;
-    for(let k=0;k<3;k++)s+=`<rect x="${x+4+k*5}" y="${h*0.62-ht+6+((i+k)%3)*9}" width="2.5" height="3" fill="${c.lamp}" opacity=".7"/>`;
-    x+=w+3;i++;}
-  return `<svg viewBox="0 0 300 ${h}" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block"><defs><linearGradient id="sk${d.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1020"/><stop offset="1" stop-color="${c.acc}" stop-opacity=".35"/></linearGradient></defs><rect width="300" height="${h}" fill="url(#sk${d.id})"/>${s}<rect y="${h*0.62}" width="300" height="${h*0.38}" fill="${c.road}"/><path d="M0 ${h*0.82}H300" stroke="${c.lamp}" stroke-opacity=".5" stroke-dasharray="14 10"/></svg>`;
-}
+// ===== ИНТЕРАКТИВНАЯ КАРТА, ДОСКА ЗАКАЗОВ И ПРОФИЛЬ ОНЛАЙН-ИГРОКА =====
 function openOrdersModal(){
   const pi=stats(S.cur).pi,el=$('#dlg');el.classList.remove('hidden');
-  const thumbId={city:'center',drift:'drift',highway:'highway',airport:'airport',docks:'port',ind:'ind',arena:'arena'};
-  el.innerHTML=`<div class="card wide-card mp-card">
-    <div class="mp-head"><svg viewBox="0 0 24 24" class="mp-hico"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><h2>Заказы</h2><button class="mp-x" data-dl="close">✕</button></div>
-    <div class="m">Твой авто: <b class="mono">PI ${pi}</b> · принятый заказ переносит тебя в нужную локацию</div>
-    <div class="ord-list">${ORDER_POOL.map(o=>{
+  const bgThumb={city:'#262247',drift:'#421f54',highway:'#1d314d',airport:'#223d38',docks:'#1a2f45',ind:'#452928',arena:'#47331a'};
+  el.innerHTML=`<div class="card" style="border-color:var(--acc)">
+    <div class="row"><h2>ЗАКАЗЫ И АКТИВНОСТИ</h2><button class="b" style="padding:4px 9px" data-dl="close">✕</button></div>
+    <div class="m">Выбери заказ — ты сразу перенесёшься в нужную локацию. Твой авто: <b class="mono">PI ${pi}</b></div>
+    ${ORDER_POOL.map(o=>{
       const ok=S.o[S.cur]&&pi>=o.reqPi&&(o.kind!=='clan'||S.clan);
-      const d=DIST.find(q=>q.id===thumbId[o.thumb])||DIST[0];
-      return`<div class="ord-row">
-        <div class="ord-img">${mpScene(d,60)}<span class="ord-diff">${o.diff.toUpperCase()}</span></div>
-        <div class="ord-body">
-          <div class="ord-t">${o.title}</div>
-          <div class="ord-r">${o.route}</div>
-          <div class="ord-meta"><span class="ord-pay">$ ${o.pay.toLocaleString('en-US')}</span><span class="ord-km">${o.km}${o.reqPi?` · PI ${o.reqPi}+`:''}</span></div>
+      return`<div class="ord-card">
+        <div class="ord-thumb" style="background:${bgThumb[o.thumb]||'#232842'}">${o.diff.toUpperCase()}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700;color:#fff;font-size:12px">${o.title}</div>
+          <div class="m" style="font-size:10px">${o.route} · ${o.km}</div>
+          <div class="mono" style="font-size:10px;color:#7ee0a8">${fmt$(o.pay)}${o.reqPi?` · PI ${o.reqPi}+`:''}</div>
         </div>
-        <button class="mp-btn" data-ord="${o.id}" ${ok?'':'disabled'}>Принять</button>
-      </div>`;}).join('')}</div>
+        <button class="b on" style="padding:7px 10px" data-ord="${o.id}" ${ok?'':'disabled'}>Принять</button>
+      </div>`;
+    }).join('')}
   </div>`;
 }
 
 function openMapModal(){
   const sel=DIST[RT.mapSel]||DIST[0],byLoc=window.NDOnline?.state?.byLoc||{};
-  const open=S.rep>=sel.rep,el=$('#dlg'),here=RT.cityLoc||0;el.classList.remove('hidden');
-  const canGo=open&&S.o[S.cur];
-  el.innerHTML=`<div class="card wide-card mp-card">
-    <div class="mp-head"><svg viewBox="0 0 24 24" class="mp-hico"><path d="M12 21s-6-5.5-6-10a6 6 0 1 1 12 0c0 4.5-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg><h2>Карта</h2><span class="mp-lv">★ LV${S.lvl||1}</span><button class="mp-x" data-dl="close">✕</button></div>
-    <div class="mp-wrap">
-      <div class="mp-map">
-        <svg class="mp-roads" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <g stroke="#8d7bff" stroke-opacity=".22" fill="none" stroke-linecap="round">
-            <path d="M5 48H95" stroke-width="1.6"/><path d="M48 6V94" stroke-width="1.6"/>
-            <path d="M12 30Q30 33 48 40T92 30" stroke-width="1.1"/><path d="M10 78Q30 70 48 74T90 82" stroke-width="1.1"/>
-            <path d="M25 8Q28 40 20 78" stroke-width=".8"/><path d="M75 10Q70 45 74 88" stroke-width=".8"/>
-            <path d="M5 62H48M52 22H95M60 60H95M5 20H40" stroke-width=".6"/>
-          </g></svg>
-        ${DIST.map((d,k)=>`<button class="mp-node ${RT.mapSel===k?'sel':''} ${S.rep<d.rep?'locked':''}" style="left:${d.mapX*100}%;top:${d.mapY*100}%" data-map="${k}">
-          <span class="mp-hex"><svg viewBox="0 0 24 24">${MP_ICON[d.id]||MP_ICON.center}</svg></span>
-          <span class="mp-nm">${d.n}</span>${byLoc[k]?`<span class="mp-on">●${byLoc[k]}</span>`:''}${S.rep<d.rep?'<span class="mp-lock">🔒</span>':''}</button>`).join('')}
-        <div class="mp-me" style="left:${DIST[here].mapX*100+6}%;top:${DIST[here].mapY*100-7}%"><svg viewBox="0 0 24 24"><path d="M12 2l7 19-7-4-7 4z"/></svg></div>
-      </div>
-      <div class="mp-side">
-        <div class="mp-pic">${mpScene(sel,90)}</div>
-        <h3>${sel.full}</h3>
-        <div class="m">${sel.d}</div>
-        <div class="mp-facts mono"><span>${sel.surface}</span><span>Онлайн: ${byLoc[RT.mapSel]||0}</span><span>${open?'ОТКРЫТО':'Нужно '+sel.rep+' реп.'}</span></div>
-        <button class="mp-btn big" data-mapgo="${RT.mapSel}" ${canGo?'':'disabled'}>Перейти</button>
-        <button class="mp-btn ghost" data-maprace="${RT.mapSel}" ${canGo?'':'disabled'}>Драг на трассе</button>
+  const open=S.rep>=sel.rep,el=$('#dlg');el.classList.remove('hidden');
+  el.innerHTML=`<div class="card" style="border-color:var(--acc)">
+    <div class="row"><h2>КАРТА ГОРОДА</h2><button class="b" style="padding:4px 9px" data-dl="close">✕</button></div>
+    <div class="map-box">
+      <div class="map-road" style="left:20%;right:20%;top:48%;height:4px"></div>
+      <div class="map-road" style="top:16%;bottom:15%;left:48%;width:4px"></div>
+      <div class="map-road" style="left:24%;width:54%;top:31%;height:3px;transform:rotate(-8deg)"></div>
+      <div class="map-road" style="left:20%;width:52%;top:78%;height:3px;transform:rotate(4deg)"></div>
+      ${DIST.map((d,k)=>`<button class="map-node ${RT.mapSel===k?'sel':''} ${S.rep<d.rep?'locked':''}" style="left:${d.mapX*100}%;top:${d.mapY*100}%" data-map="${k}"><span>${d.n}</span><span class="mono" style="font-size:8px;color:var(--acc)">●${byLoc[k]||0}</span></button>`).join('')}
+    </div>
+    <div class="card" style="background:#111526;padding:9px">
+      <div class="row"><h2>${sel.full}</h2><span class="badge">${sel.surface}</span></div>
+      <div class="m">${sel.d}</div>
+      <div class="row m mono"><span>Игроков в локации: ${byLoc[RT.mapSel]||0}</span><span>${open?'ОТКРЫТО':'Нужно '+sel.rep+' реп'}</span></div>
+      <div class="grid2">
+        <button class="b go" data-mapgo="${RT.mapSel}" ${open&&S.o[S.cur]?'':'disabled'}>ПЕРЕЙТИ В ГОРОД</button>
+        <button class="b on" data-maprace="${RT.mapSel}" ${open&&S.o[S.cur]?'':'disabled'}>ДРАГ НА ТРАССЕ</button>
       </div>
     </div>
   </div>`;
