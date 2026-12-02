@@ -16,14 +16,14 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:12px/1
 #mapCv{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1;touch-action:none;background:#070a12}
 body.inrace #mapCv,body.city #mapCv{display:none}
 
-/* ВЕРХНИЙ HUD (БЕЗ backdrop-filter ДЛЯ СТАБИЛЬНОСТИ WEBVIEW) */
-#top{position:fixed;left:50%;transform:translateX(-50%);top:0;width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:calc(7px + env(safe-area-inset-top)) 10px 7px;background:rgba(10,12,18,.95);border-bottom:1px solid var(--line);z-index:20}
-.pill{display:inline-flex;align-items:center;gap:5px;background:#171c28;border:1px solid var(--line2);padding:5px 8px;border-radius:7px;font:700 11px "JetBrains Mono",monospace;color:#eef2fa;cursor:pointer;transition:transform .08s}
+/* ВЕРХНИЙ HUD */
+#top{position:fixed;left:50%;transform:translateX(-50%);top:0;width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:calc(7px + env(safe-area-inset-top)) 10px 7px;background:rgba(10,12,18,.96);border-bottom:1px solid var(--line);z-index:20}
+.pill{display:inline-flex;align-items:center;gap:5px;background:#171c28;border:1px solid var(--line2);padding:5px 9px;border-radius:7px;font:700 11px "JetBrains Mono",monospace;color:#eef2fa;cursor:pointer;transition:transform .08s}
 .pill:active{transform:scale(.96)}
 .pill svg{width:14px;height:14px;flex-shrink:0}
 #cash{color:#6ee0a0}
 #tro{color:var(--acc)}
-.ico-btn{width:31px;height:31px;padding:0;border-radius:7px;background:#171c28;border:1px solid var(--line2);color:#d8dfec;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.ico-btn{width:32px;height:32px;padding:0;border-radius:7px;background:#171c28;border:1px solid var(--line2);color:#d8dfec;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .ico-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
 .ico-btn:active{transform:scale(.94)}
 body.inrace #top .map-only,body.city #top .map-only{display:none}
@@ -33,27 +33,32 @@ body.inrace #top .map-only,body.city #top .map-only{display:none}
 #mapTools>*{pointer-events:auto}
 body.sheet-open #mapTools,body.inrace #mapTools,body.city #mapTools{display:none}
 .fbar{display:flex;gap:4px;flex-wrap:wrap}
-.fbtn{font:700 9.5px "Inter",sans-serif;padding:5px 8px;border-radius:6px;background:rgba(14,17,24,.94);border:1px solid var(--line2);color:var(--mut);cursor:pointer}
+.fbtn{font:700 9.5px "Inter",sans-serif;padding:6px 9px;border-radius:6px;background:rgba(14,17,24,.94);border:1px solid var(--line2);color:var(--mut);cursor:pointer}
 .fbtn.on{background:var(--crim);border-color:#c94552;color:#fff}
 .zcol{display:flex;flex-direction:column;gap:4px}
-.zbtn{width:30px;height:30px;border-radius:6px;background:rgba(14,17,24,.94);border:1px solid var(--line2);color:#eef2fa;font:700 14px "JetBrains Mono",monospace;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.zbtn{width:32px;height:32px;border-radius:7px;background:rgba(14,17,24,.94);border:1px solid var(--line2);color:#eef2fa;font:700 15px "JetBrains Mono",monospace;display:flex;align-items:center;justify-content:center;cursor:pointer}
+
+/* БЫСТРЫЙ ДОСТУП НА КАРТЕ (УДОБНАЯ НАВИГАЦИЯ В 1 ТАП) */
+#quickDock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom));width:min(calc(100% - 20px),500px);display:flex;gap:7px;z-index:9}
+body.sheet-open #quickDock,body.inrace #quickDock,body.city #quickDock,body.poi-open #quickDock{display:none}
+#quickDock .b{flex:1;padding:10px 8px;font-size:11px;font-weight:700;letter-spacing:.2px}
 
 /* КАРТОЧКА ВЫБРАННОЙ ТОЧКИ НА КАРТЕ */
 #poiCard{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom));width:min(calc(100% - 20px),500px);z-index:11;animation:slideUp .16s ease-out}
 body.sheet-open #poiCard,body.inrace #poiCard,body.city #poiCard{display:none!important}
 
-/* СЦЕНА #c (ГАРАЖ 16:9 / ГОНКА 16:9 + ПЕДАЛИ / 2.5D ГОРОД FULLSCREEN) */
+/* СЦЕНА #c (ГАРАЖ / ГОНКА / 2.5D ГОРОД) */
 #stage{position:fixed;left:50%;transform:translateX(-50%);top:calc(46px + env(safe-area-inset-top));width:100%;max-width:520px;z-index:16;display:none;flex-direction:column;background:#090b10}
 body.gar-open #stage{display:flex;border-bottom:2px solid var(--line)}
 body.inrace #stage{display:flex;bottom:0}
 body.city #stage{display:block;inset:0;transform:none;max-width:none;top:0;z-index:5}
 #c{width:100%;aspect-ratio:16/9;display:block;background:#080a10;flex-shrink:0}
 body.city #c{position:fixed;inset:0;width:100%;height:100%;aspect-ratio:auto}
-#racePanel{flex:1;min-height:0;overflow-y:auto;padding:10px 10px calc(12px + env(safe-area-inset-bottom));display:none;flex-direction:column;gap:10px;background:linear-gradient(180deg,#0f121a,#090b10)}
+#racePanel{flex:1;min-height:0;overflow-y:auto;padding:8px 10px calc(10px + env(safe-area-inset-bottom));display:none;flex-direction:column;gap:8px;background:linear-gradient(180deg,#0f121a,#080a0f)}
 body.inrace #racePanel{display:flex}
 
 /* ПАНЕЛЬ РАЗДЕЛА ПОВЕРХ КАРТЫ */
-#sheet{position:fixed;left:50%;transform:translateX(-50%);top:calc(52px + env(safe-area-inset-top));bottom:calc(60px + env(safe-area-inset-bottom));width:min(calc(100% - 12px),508px);background:rgba(14,17,24,.96);border:1px solid var(--line2);border-radius:12px;z-index:15;display:none;flex-direction:column;overflow:hidden;box-shadow:0 10px 28px rgba(0,0,0,.65);animation:slideUp .16s ease-out}
+#sheet{position:fixed;left:50%;transform:translateX(-50%);top:calc(52px + env(safe-area-inset-top));bottom:calc(62px + env(safe-area-inset-bottom));width:min(calc(100% - 12px),508px);background:rgba(14,17,24,.97);border:1px solid var(--line2);border-radius:12px;z-index:15;display:none;flex-direction:column;overflow:hidden;box-shadow:0 10px 28px rgba(0,0,0,.65);animation:slideUp .16s ease-out}
 body.sheet-open #sheet{display:flex}
 body.gar-open #sheet{top:calc(46px + env(safe-area-inset-top) + min(100vw,520px) * 0.5625);border-radius:0 0 12px 12px;border-top:0;width:min(100%,520px)}
 body.inrace #sheet,body.city #sheet{display:none!important}
@@ -65,10 +70,10 @@ body.inrace #sheet,body.city #sheet{display:none!important}
 /* НИЖНЯЯ НАВИГАЦИЯ */
 #nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:520px;display:grid;grid-template-columns:repeat(6,1fr);background:#0d1018;border-top:1px solid var(--line2);padding-bottom:env(safe-area-inset-bottom);z-index:20}
 body.inrace #nav,body.city #nav{display:none}
-#nav button{border:0;background:none;padding:7px 2px 6px;font:700 8.5px "Inter",sans-serif;color:var(--mut);display:flex;flex-direction:column;gap:3px;align-items:center;cursor:pointer;position:relative}
+#nav button{border:0;background:none;padding:8px 2px 7px;font:700 8.5px "Inter",sans-serif;color:var(--mut);display:flex;flex-direction:column;gap:3px;align-items:center;cursor:pointer;position:relative}
 #nav button.on{color:#fff}
-#nav button.on::before{content:"";position:absolute;top:0;left:18%;right:18%;height:2px;background:var(--crim2);border-radius:2px}
-#nav svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9}
+#nav button.on::before{content:"";position:absolute;top:0;left:16%;right:16%;height:2.5px;background:var(--crim2);border-radius:2px}
+#nav svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9}
 
 /* КНОПКИ И КАРТОЧКИ */
 .b{font:600 11px "Inter",sans-serif;color:#eef2fa;border:1px solid var(--line2);background:linear-gradient(180deg,#232938,#171c28);padding:8px 10px;border-radius:7px;box-shadow:0 2px 0 #06080d;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:transform .07s}
@@ -110,7 +115,7 @@ h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .stat-bars{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#0f131d;border:1px solid var(--line);border-radius:8px;padding:7px 8px}
 .stat-bars .sb-lbl{font-size:9px;color:var(--mut);margin-bottom:3px;display:flex;justify-content:space-between}
 
-/* ПИКСЕЛЬ-АРТ ДИАЛОГ С БОССОМ В ПОЛНЫЙ РОСТ (ПО РЕФЕРЕНСУ, БЕЗ ТЯЖЁЛЫХ ФИЛЬТРОВ) */
+/* ПИКСЕЛЬ-АРТ ДИАЛОГ С БОССОМ В ПОЛНЫЙ РОСТ */
 .rpg-stage{display:flex;align-items:flex-end;gap:8px;padding:10px 6px 4px;background:linear-gradient(180deg,#161b29,#0d1018);border:1px solid var(--line);border-radius:9px;position:relative;min-height:186px}
 .rpg-char{width:116px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
 .rpg-char::after{content:"";width:72px;height:9px;border-radius:50%;background:rgba(0,0,0,.55);margin-top:-6px}
@@ -148,15 +153,26 @@ h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .plate.st5{background:#f3f5f8;color:#111}.plate.st5 .eu{background:#1c4da1;color:#ffd84a;padding:2px 4px;font-size:7.5px;display:flex;align-items:center}
 .flag-ru{width:13px;height:5px;margin-top:2px;background:linear-gradient(180deg,#fff 0 33%,#1d4ed8 33% 66%,#dc2626 66% 100%);border:.5px solid rgba(0,0,0,.25)}
 
-/* ПЕДАЛИ ЗАЕЗДА И 2.5D ГОРОД */
-.race-bar{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0}
-.ctl3{display:grid;grid-template-columns:1fr 78px 1.45fr;gap:10px;flex:1;min-height:175px;touch-action:none}.ctl3,.ctl3 *{touch-action:none}
-.ctl3 .mid{display:flex;flex-direction:column;gap:8px}.ctl3 .mid .b{flex:1;padding:0;font:700 17px "JetBrains Mono",monospace;border-radius:10px}
-.ped{font:700 14px "JetBrains Mono",monospace;border-radius:12px;border-width:3px;background:repeating-linear-gradient(180deg,#242a38 0 7px,#181c26 7px 14px);box-shadow:0 5px 0 #06080d}
-.ped.gas{background:repeating-linear-gradient(180deg,#213c2f 0 7px,#15281f 7px 14px);border-color:#4ec27d;font-size:17px;color:#c2f7d8}
-.ped.brake{border-color:#a82938;color:#f5c2c6}
-.pressed{transform:translateY(4px) scale(.97)!important;box-shadow:0 1px 0 #06080d!important;filter:brightness(1.25)}
+/* ===== НОВАЯ ПАНЕЛЬ ЗАЕЗДА: ШИФТЕРЫ + 3 РЕАЛИСТИЧНЫЕ ПЕДАЛИ (СЦЕПЛЕНИЕ / ТОРМОЗ / ГАЗ) ===== */
+.race-bar{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0;touch-action:none}
+.race-bar,.race-bar *{touch-action:none}
+.shift-strip{display:grid;grid-template-columns:1fr .85fr 1.25fr;gap:8px;flex-shrink:0}
+.shift-strip .b{height:44px;font:700 13px "JetBrains Mono",monospace;border-radius:9px}
+.pedal-bay{flex:1;min-height:165px;background:radial-gradient(ellipse at 50% 0%,#1a1f2c,#090b10 78%);border:1px solid var(--line);border-radius:12px;padding:0 10px 8px;display:grid;grid-template-columns:1fr 1fr 1.05fr;gap:10px;align-items:stretch;position:relative;overflow:hidden}
+.pedal-bay::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:linear-gradient(180deg,#050609,rgba(5,6,9,0));pointer-events:none;z-index:2}
+.rped{position:relative;border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;outline:none;transition:transform .06s ease-out}
+.rped svg{width:100%;height:100%;max-height:178px;display:block;overflow:visible}
+.rped .plbl{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font:700 9px "JetBrains Mono",monospace;letter-spacing:.7px;color:#aeb7cc;background:rgba(9,11,16,.78);padding:2px 6px;border-radius:4px;border:1px solid #2b3242;pointer-events:none;white-space:nowrap}
+.rped.pressed{transform:translateY(8px) scale(.95)}
+.rped.clutch.pressed .plbl{color:#7cc8ff;border-color:#52a5e0}
+.rped.brake.pressed .plbl{color:#ff8a95;border-color:#c94552}
+.rped.gas.pressed .plbl{color:#7ee8ad;border-color:#3fb977}
+.rped.pressed .pad-rim{stroke-width:4}
+.rped.clutch.pressed .pad-rim{stroke:#52a5e0}
+.rped.brake.pressed .pad-rim{stroke:#c94552}
+.rped.gas.pressed .pad-rim{stroke:#3fb977}
 
+/* 2.5D ГОРОД */
 #cityRail{position:fixed;left:10px;top:calc(64px + env(safe-area-inset-top));display:none;flex-direction:column;gap:6px;z-index:10}
 body.city #cityRail{display:flex}
 .rail-btn{width:54px;padding:7px 4px;border-radius:9px;background:rgba(14,17,24,.92);border:1px solid var(--line2);color:#e6eaf2;display:flex;flex-direction:column;align-items:center;gap:3px;font:700 8.5px "Inter",sans-serif;cursor:pointer}
@@ -170,14 +186,14 @@ body.flip #cb{right:auto;left:12px;align-items:flex-start}
 body.flip.btnctl #cbL{left:auto;right:12px}
 .cbtn{background:rgba(18,22,32,.88);border:2px solid #3c465e;color:#eef2fa;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font:700 10px "JetBrains Mono",monospace;opacity:var(--al,.84);touch-action:none;cursor:pointer}
 .cbtn.steer{width:62px;height:56px;font-size:18px}
-.cbtn.ped-b{width:54px;height:60px;background:repeating-linear-gradient(90deg,rgba(36,42,58,.92) 0 6px,rgba(20,24,34,.92) 6px 12px);border-color:#a82938}
-.cbtn.ped-g{width:54px;height:78px;background:repeating-linear-gradient(90deg,rgba(32,60,46,.92) 0 6px,rgba(18,36,28,.92) 6px 12px);border-color:#4ec27d;display:none}
+.cbtn.ped-b{width:54px;height:60px;background:repeating-linear-gradient(-45deg,rgba(36,42,58,.92) 0 6px,rgba(20,24,34,.92) 6px 12px);border-color:#a82938}
+.cbtn.ped-g{width:54px;height:78px;background:repeating-linear-gradient(-45deg,rgba(32,60,46,.92) 0 6px,rgba(18,36,28,.92) 6px 12px);border-color:#4ec27d;display:none}
 body.city.btnctl .cbtn.ped-g{display:inline-flex}
 .cbtn.drf{width:54px;height:38px;border-color:var(--acc);color:var(--acc);border-radius:9px}
 .cbtn.n2{width:46px;height:38px;border-color:var(--blu);color:#8ad2ff;border-radius:9px}
 .cbtn.sm{height:28px;padding:0 9px;border-radius:14px;font-size:9px;border-width:1px}
 
-/* БЕЗОПАСНЫЙ ОВЕРЛЕЙ МОДАЛОК (БЕЗ 100vmax BOX-SHADOW!) */
+/* БЕЗОПАСНЫЙ ОВЕРЛЕЙ МОДАЛОК */
 #dlg{position:fixed;inset:0;z-index:30;background:rgba(4,6,11,.84);display:flex;align-items:center;justify-content:center;padding:12px}
 #dlg>.card{width:min(94vw,420px);max-height:86vh;overflow-y:auto;box-shadow:0 12px 32px rgba(0,0,0,.65);background:#141824}
 #dlg>.card::-webkit-scrollbar{width:4px}
@@ -224,6 +240,12 @@ body.city.btnctl .cbtn.ped-g{display:inline-flex}
   </div>
 </div>
 
+<div id="quickDock">
+  <button class="b on" id="qStory">СЮЖЕТ ▸</button>
+  <button class="b crim" id="qRace">БЫСТРЫЙ ДРАГ</button>
+  <button class="b" id="qCity">2.5D ГОРОД</button>
+</div>
+
 <div id="poiCard" class="hidden"></div>
 
 <div id="stage">
@@ -263,12 +285,13 @@ body.city.btnctl .cbtn.ped-g{display:inline-flex}
   <button data-sh="clan"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7l8-4z"/></svg>КЛАН</button>
 </div>
 
-<script src="./audio.js"></script>
-<script src="./boss_art.js"></script>
-<script src="./data.js"></script>
-<script src="./stickers.js"></script>
-<script src="./online.js"></script>
-<script src="./map.js"></script>
+<!-- Сброс кэша ?v=6 гарантирует загрузку свежих версий боссов, карты, звуков и 2.5D-рендера в Telegram -->
+<script src="./audio.js?v=6"></script>
+<script src="./boss_art.js?v=6"></script>
+<script src="./data.js?v=6"></script>
+<script src="./stickers.js?v=6"></script>
+<script src="./online.js?v=6"></script>
+<script src="./map.js?v=6"></script>
 <script>
 const $=s=>document.querySelector(s),tg=window.Telegram?.WebApp;
 try{tg?.ready();tg?.expand();tg?.disableVerticalSwipes?.();tg?.setHeaderColor?.('#0e1118');tg?.setBackgroundColor?.('#090b10')}catch{}
@@ -282,7 +305,6 @@ function fmt$(n,short=false){
   return '$'+n.toLocaleString('en-US');
 }
 
-// Ленивая подгрузка PeerJS только при входе в P2P-комнату
 let peerLoading=false;
 function ensurePeer(cb){
   if(typeof Peer!=='undefined'){cb();return}
@@ -295,11 +317,59 @@ function ensurePeer(cb){
   document.head.appendChild(sc);
 }
 
+const DATA=window.NDData||{};
 const {
-  COL,LC,CLAN_COLS,GEAR_SETS,CARS,ORD,CLN,CC,DIST,trackElevation,trackGripAt,
-  BOSSES,MAX_CHAR,bossPortraitImg,bossFullBodyImg,STORY_ACTS,STORY_EPISODES,
-  ORDER_POOL,PRESET_CLANS,CLAN_ACH,UP,RAR,CASES,EXT_OPTS,PLATE_STYLES,TOD_NAMES
-}=window.NDData;
+  COL=[],LC=[],CLAN_COLS=[],GEAR_SETS={},CARS=[],ORD=[],CLN={},CC=[],DIST=[],
+  trackElevation=()=>({y:0,slope:0}),trackGripAt=()=>({type:'asphalt',grip:1}),
+  BOSSES=[],MAX_CHAR={id:'max',rank:99,name:'Макс',nick:'Механик',bio:''},
+  STORY_ACTS=[],STORY_EPISODES=[],
+  ORDER_POOL=[],PRESET_CLANS=[],CLAN_ACH=[],UP=[],RAR=[],CASES=[],EXT_OPTS=[],PLATE_STYLES=[],TOD_NAMES=[]
+}=DATA;
+
+// Гарантированный рендер портрета и полного роста боссов (с fallback, если boss_art не успел)
+function safeBossPortrait(b){
+  try{
+    if(window.NDBossArt){
+      const src=window.NDBossArt.portraitDataUrl(b);
+      if(src)return`<img src="${src}" style="width:100%;height:100%;object-fit:cover;image-rendering:pixelated">`;
+    }
+  }catch{}
+  const col=b.outfit||'#9e2634',skin=b.skin||'#dfa886';
+  return`<svg viewBox="0 0 40 40" width="100%" height="100%"><rect width="40" height="40" fill="#141824"/><path d="M6 40c2-10 7-13 14-13s12 3 14 13z" fill="${col}"/><circle cx="20" cy="17" r="7.5" fill="${skin}"/><rect x="13" y="8" width="14" height="5" fill="#232838"/></svg>`;
+}
+function safeBossFullBody(b){
+  try{
+    if(window.NDBossArt){
+      const src=window.NDBossArt.fullBodyDataUrl(b);
+      if(src)return`<img src="${src}" class="boss-sprite">`;
+    }
+  }catch{}
+  const col=b.outfit||'#9e2634',skin=b.skin||'#dfa886';
+  return`<svg viewBox="0 0 52 88" class="boss-sprite"><rect x="17" y="49" width="7" height="30" fill="#3b4457"/><rect x="28" y="49" width="7" height="30" fill="#3b4457"/><rect x="16" y="26" width="20" height="24" rx="3" fill="${col}"/><circle cx="26" cy="18" r="7" fill="${skin}"/><rect x="19" y="9" width="14" height="5" fill="#232838"/></svg>`;
+}
+
+// SVG 3 реалистичных педалей (Сцепление, Тормоз, Газ) точно по референсу
+const PEDAL_CLUTCH_SVG=`<svg viewBox="0 0 110 156" preserveAspectRatio="xMidYMax meet">
+  <defs><pattern id="ribC" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><rect width="12" height="12" fill="#272a32"/><rect width="5" height="12" fill="#17191f"/></pattern></defs>
+  <path d="M40 0 H52 V56 L61 86 H49 L40 58 Z" fill="#232730" stroke="#11131a" stroke-width="2"/>
+  <path d="M44 0 H48 V55 L56 84 H52 L44 56 Z" fill="#3c4252" opacity=".55"/>
+  <path d="M12 88 H98 A7 7 0 0 1 105 95 V124 L91 146 A6 6 0 0 1 86 149 H24 A6 6 0 0 1 19 146 L5 124 V95 A7 7 0 0 1 12 88 Z" fill="#0d0f14" transform="translate(3,5)" opacity=".55"/>
+  <path class="pad-rim" d="M12 86 H98 A7 7 0 0 1 105 93 V122 L91 144 A6 6 0 0 1 86 147 H24 A6 6 0 0 1 19 144 L5 122 V93 A7 7 0 0 1 12 86 Z" fill="url(#ribC)" stroke="#3e4454" stroke-width="3.2"/>
+</svg>`;
+const PEDAL_BRAKE_SVG=`<svg viewBox="0 0 110 156" preserveAspectRatio="xMidYMax meet">
+  <defs><pattern id="ribB" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><rect width="12" height="12" fill="#272a32"/><rect width="5" height="12" fill="#17191f"/></pattern></defs>
+  <path d="M40 0 H52 V56 L61 86 H49 L40 58 Z" fill="#232730" stroke="#11131a" stroke-width="2"/>
+  <path d="M44 0 H48 V55 L56 84 H52 L44 56 Z" fill="#3c4252" opacity=".55"/>
+  <path d="M12 88 H98 A7 7 0 0 1 105 95 V124 L91 146 A6 6 0 0 1 86 149 H24 A6 6 0 0 1 19 146 L5 124 V95 A7 7 0 0 1 12 88 Z" fill="#0d0f14" transform="translate(3,5)" opacity=".55"/>
+  <path class="pad-rim" d="M12 86 H98 A7 7 0 0 1 105 93 V122 L91 144 A6 6 0 0 1 86 147 H24 A6 6 0 0 1 19 144 L5 122 V93 A7 7 0 0 1 12 86 Z" fill="url(#ribB)" stroke="#4c3339" stroke-width="3.2"/>
+</svg>`;
+const PEDAL_GAS_SVG=`<svg viewBox="0 0 100 156" preserveAspectRatio="xMidYMax meet">
+  <defs><pattern id="ribG" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><rect width="12" height="12" fill="#262b33"/><rect width="5" height="12" fill="#16191f"/></pattern></defs>
+  <rect x="44" y="0" width="12" height="64" fill="#232730" stroke="#11131a" stroke-width="2"/>
+  <rect x="48" y="0" width="4" height="62" fill="#3c4252" opacity=".55"/>
+  <path d="M24 62 H76 A7 7 0 0 1 83 69 V128 L66 149 H24 A7 7 0 0 1 17 142 V69 A7 7 0 0 1 24 62 Z" fill="#0d0f14" transform="translate(3,5)" opacity=".55"/>
+  <path class="pad-rim" d="M24 60 H76 A7 7 0 0 1 83 67 V126 L66 147 H24 A7 7 0 0 1 17 140 V67 A7 7 0 0 1 24 60 Z" fill="url(#ribG)" stroke="#335243" stroke-width="3.2"/>
+</svg>`;
 
 const PART_SVG=[
   '<svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="9" rx="2"/><path d="M9 13v4m6-4v4M8 20h8M12 13v7"/></svg>',
@@ -352,6 +422,7 @@ if(!Array.isArray(S.inv))S.inv=[];
 if(!Array.isArray(S.cases))S.cases=[0,0,0,0,0];while(S.cases.length<5)S.cases.push(0);
 if(!S.claimedGifts)S.claimedGifts={};
 if(!Array.isArray(S.giftLog))S.giftLog=[];
+if(!CARS[S.cur])S.cur=0;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 
 const clanCashMult=()=>S.clan?1+(S.clan.lvl||1)*.05:1;
@@ -360,7 +431,7 @@ const clanDriftMult=()=>S.clan?1+(S.clan.lvl||1)*.1:1;
 const streakMult=()=>1+Math.min(10,S.streak||0)*.15;
 
 const st=i=>{
-  const c=CARS[i],defGr=GEAR_SETS[c.g]||GEAR_SETS[5];
+  const c=CARS[i]||CARS[0],defGr=GEAR_SETS[c.g]||GEAR_SETS[5];
   const q=S.st[i]=S.st[i]||{c:i%COL.length,u:[0,0,0,0,0,0,0,0],fd:c.g<=4?4.1:(c.g>=7?3.45:3.85),gr:defGr.slice(1),tire:100,rideH:0,suspStiff:5,stickers:[]};
   if(!q.fd)q.fd=3.85;
   if(!Array.isArray(q.gr)||q.gr.length!==c.g)q.gr=defGr.slice(1);
@@ -377,13 +448,13 @@ const st=i=>{
   if(!Array.isArray(q.presets))q.presets=[null,null,null];
   return q;
 };
-const carCostScale=i=>Math.max(1,Math.pow(Math.max(4000,CARS[i].pr)/9000,.42));
+const carCostScale=i=>Math.max(1,Math.pow(Math.max(4000,(CARS[i]||CARS[0]).pr)/9000,.42));
 const upCost=(ci,ui,lu)=>Math.round(UP[ui][1]*(lu+1)*1.35*carCostScale(ci));
-const tireCost=i=>Math.round(140+CARS[i].hp*1.2+st(i).u[2]*80);
+const tireCost=i=>Math.round(140+(CARS[i]||CARS[0]).hp*1.2+st(i).u[2]*80);
 function tireGripMult(t){return t>=60?1:(t>=30?.88+(t-30)/30*.12:.64+(t/30)*.24)}
 function wearTires(i,amount){const q=st(i),f=Math.max(.5,1-q.u[2]*.08)*clanTireSave();q.tire=Math.max(0,+(q.tire-amount*f).toFixed(1))}
 const stats=i=>{
-  const c=CARS[i],q=st(i),u=q.u,tm=tireGripMult(q.tire);
+  const c=CARS[i]||CARS[0],q=st(i),u=q.u,tm=tireGripMult(q.tire);
   const hp=Math.round(c.hp*(1+.08*u[0]+.1*u[1])),w=Math.max(680,c.w-40*u[3]);
   const grip=(1+.07*u[2]+.035*u[7])*tm;
   const pi=Math.round((hp/w)*1000*(.85+grip*.15));
@@ -410,46 +481,119 @@ function pickFairCar(targetPi){
 
 const RT={
   mode:'map',sheet:'map',garOpen:false,garTab:0,tunSub:0,styleSub:0,shopSub:0,clanSub:0,
-  bossTab:0,bossFilter:'all',stkCat:'logo',stkSel:-1,clanSearch:'',garYaw:0,
+  bossTab:1,bossFilter:'all',stkCat:'logo',stkSel:-1,clanSearch:'',garYaw:0,
   R:null,T:0,res:null,toast:'',toastT:0,storyDlg:null,
   dy:{run:false,p:1,rpm:1100,spin:0,pitch:0,flame:0,boost:0},
   PARTS:[],MARKS:[],cityLoc:0,cityScene:'grid',C:null,J:null,N:[],COP:null,WS:null,nearSpot:null,
   cam:{x:0,y:0},zoom:.9,zb:.9,jy:{on:false,id:-1,x0:0,y0:0,x:0,y:0},K:{}
 };
 function addPart(x,y,vx,vy,life,col,sz,kind='dot',grow=0){
-  if(RT.PARTS.length>130)RT.PARTS.shift();
+  if(RT.PARTS.length>165)RT.PARTS.shift();
   RT.PARTS.push({x,y,vx,vy,l:life,ml:life,col,sz,kind,grow,alpha:.85,laneY:0});
 }
 function stepParts(dt){
   for(let i=RT.PARTS.length-1;i>=0;i--){
-    const p=RT.PARTS[i];p.l-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
-    if(p.grow)p.sz+=p.grow*dt;if(p.l<=0)RT.PARTS.splice(i,1);
+    const p=RT.PARTS[i];p.l-=dt;
+    if(p.g)p.vy+=p.g*dt;
+    p.x+=p.vx*dt;p.y+=p.vy*dt;
+    if(p.grow)p.sz+=p.grow*dt;
+    if(p.l<=0)RT.PARTS.splice(i,1);
   }
 }
 function say(t,d){RT.toast=t;RT.toastT=d||1.1}
 function buzz(t){if(!S.set.vib)return;try{tg?.HapticFeedback?.impactOccurred(t||'light')}catch{}}
 
-// ===== ФИЗИКА ДРАГ-ЗАЕЗДА =====
+// ===== ФИЗИКА ДРАГ-ЗАЕЗДА: СЦЕПЛЕНИЕ, ТРАМПЛИНЫ (ПОЛЁТ), ШИПЫ/ЯМЫ (ПРОКОЛ), ДЫМ =====
 const mkO=(carIdx,hp,w,grip,n2o,max,gr,fd,brk=1,clt=0,sus=0,stiffSet=5)=>({
   carIdx,drive:CARS[carIdx]?.drive||'rwd',hp,w,grip,max,n2o,gr:[0,...gr],maxG:gr.length,fd,brk,clt,sus,stiffSet,
   nt0:n2o?1.2+.7*n2o:1,nt:n2o?1.2+.7*n2o:0,
-  x:0,v:0,rpm:1000,gear:1,lock:0,gas:false,brkOn:false,nit:false,
+  x:0,v:0,z:0,vz:0,rpm:1000,gear:1,lock:0,gas:false,brkOn:false,clutch:false,nit:false,
   slip:0,slipLevel:0,bog:0,bumpSlip:0,prevSlope:0,bumpCD:0,
+  punctured:false,hitHaz:{},
   launch:0,spin:0,pitch:0,pv:0,squat:0,sv:0,bounce:0,bv:0,sf:0,infNit:false,chute:0,tx:0,tv:0
 });
+
 function phys(o,dt,dk,wind=0,isMe=false){
   o.sf=Math.max(0,(o.sf||0)-dt);o.lock=Math.max(0,o.lock-dt);
   o.slip=Math.max(0,o.slip-dt);o.bog=Math.max(0,o.bog-dt);
   o.bumpSlip=Math.max(0,o.bumpSlip-dt);o.bumpCD=Math.max(0,o.bumpCD-dt);
-  const oldV=o.v,isRev=o.gear===-1,gRat=isRev?3.2:(o.gr[o.gear]||0);
-  const er=Math.abs(o.v)/2*60*gRat*o.fd;
-  let tr=o.gas?(o.gear?Math.max(er,Math.abs(o.v)<15?o.launch:0,2200):o.max):Math.max(er,1000);
-  o.rpm+=(tr-o.rpm)*Math.min(1,dt*10);
 
+  const oldV=o.v,isRev=o.gear===-1,gRat=isRev?3.2:(o.gr[o.gear]||0);
+  const airborne=o.z>0.03;
+  const disengaged=o.clutch||o.gear===0||airborne;
+  const er=Math.abs(o.v)/2*60*gRat*o.fd;
+
+  // Обороты: при выжатом сцеплении или в полёте мотор свободно раскручивается от газа!
+  let tr;
+  if(disengaged)tr=o.gas?o.max:1050;
+  else tr=o.gas?Math.max(er,Math.abs(o.v)<15?o.launch:0,2200):Math.max(er,1000);
+  o.rpm+=(tr-o.rpm)*Math.min(1,dt*(disengaged?11:10));
+
+  // Вертикальная физика полёта с трамплина и приземления
+  const damp=1+o.sus*.15+(o.stiffSet||5)*.05;
+  if(o.z>0||o.vz>0){
+    o.vz-=21.5*dt;
+    o.z+=o.vz*dt;
+    if(o.z<=0){
+      const imp=Math.abs(o.vz);
+      o.z=0;o.vz=0;
+      o.bv-=Math.min(20,imp*2.5);
+      o.pv+=Math.min(.32,imp*.035);
+      o.squat=Math.min(5,o.squat+imp*.6);
+      o.bumpSlip=Math.max(o.bumpSlip,Math.min(.42,imp*.045));
+      if(imp>2.2){
+        window.NDR?.spawnHazardSparks(o.x,isMe,isMe?18:8);
+        if(isMe){
+          window.NDAudio?.jumpLand(Math.min(1,imp/8.5));buzz('heavy');
+          if(imp>6.8&&o.sus<2){o.v*=.94;say('ЖЁСТКАЯ ПОСАДКА!',1.0)}
+        }
+      }
+    }
+  }
+
+  // Проверка опасных участков трассы (трамплины, шипы, ямы)
+  if(RT.R&&RT.R.ph==='go'&&window.NDR?.getTrackHazards){
+    const hazards=window.NDR.getTrackHazards(dk,RT.R.D);
+    for(const hz of hazards){
+      const hid=hz.type+'_'+hz.x;
+      if(o.hitHaz[hid])continue;
+      if(Math.abs(o.x-hz.x)<hz.w*.45){
+        o.hitHaz[hid]=1;
+        if(hz.type==='ramp'){
+          if(o.v>13&&o.z<=0.06){
+            o.vz=Math.min(9.4,(o.v*0.145)*(hz.h||1));
+            o.pv-=.55;
+            if(isMe){say('ПОЛЁТ С ТРАМПЛИНА!',1.2);buzz('medium');window.NDAudio?.bumpThump(.7)}
+          }
+        }else if(hz.type==='spikes'&&o.z<0.28){
+          if(isMe){
+            // Игрок может пройти шипы без прокола, если заранее сбросил газ или выжал сцепление/тормоз
+            if(!o.gas||o.brkOn||o.clutch||o.v<22){
+              wearTires(S.cur,3.5);o.v*=.97;say('ШИПЫ ПРОЙДЕНЫ АККУРАТНО!',1.1);window.NDAudio?.bumpThump(.5);
+            }else{
+              o.punctured=true;o.v*=.86;o.pv+=.22;wearTires(S.cur,18);
+              window.NDAudio?.blowout();window.NDR?.spawnHazardSparks(o.x,true,22);
+              buzz('heavy');say('ПРОКОЛ КОЛЕСА!',1.9);
+            }
+          }else if(Math.random()<.16){o.v*=.91;window.NDR?.spawnHazardSparks(o.x,false,8)}
+        }else if(hz.type==='pothole'&&o.z<0.22){
+          o.bv-=16;o.pv+=.22;o.bumpSlip=.35;
+          window.NDR?.spawnHazardSparks(o.x,isMe,10);
+          if(isMe){
+            window.NDAudio?.bumpThump(1.0);buzz('medium');
+            if(o.gas&&o.v>46&&o.sus<2&&st(S.cur).tire<42&&!o.punctured){
+              o.punctured=true;o.v*=.88;window.NDAudio?.blowout();say('ПРОБИЛ КОЛЕСО В ЯМЕ!',1.8);
+            }else{o.v*=.95;say('УДАР В ЯМУ!',.9)}
+          }
+        }
+      }
+    }
+  }
+
+  // Рельеф и покрытие
   const elev=trackElevation(dk,o.x),zone=trackGripAt(dk,o.x);
   const dSlope=Math.abs(elev.slope-(o.prevSlope||0));o.prevSlope=elev.slope;
-  const damp=1+o.sus*.15+(o.stiffSet||5)*.05;
-  if(o.v>18&&dSlope>.18&&o.bumpCD<=0){
+  if(!airborne&&o.v>18&&dSlope>.18&&o.bumpCD<=0){
     const shock=Math.min(1.6,dSlope*o.v*.045/damp);
     o.bv-=shock*16;o.pv+=(Math.random()-.5)*shock*.12;
     o.bumpSlip=Math.max(o.bumpSlip,Math.min(.35,shock*.26));o.bumpCD=.26;
@@ -457,21 +601,22 @@ function phys(o,dt,dk,wind=0,isMe=false){
   }
 
   const vAir=Math.max(0,o.v-wind);
-  let a=-.39*vAir*Math.abs(vAir)/o.w-(o.v?Math.sign(o.v)*.18:0)-elev.slope*.45;
-  if(o.brkOn){const bf=(14.5+(o.chute?9:0))*o.brk;if(Math.abs(o.v)<bf*dt)o.v=0;else a-=Math.sign(o.v)*bf}
+  let a=-.39*vAir*Math.abs(vAir)/o.w-(airborne?0:(o.v?Math.sign(o.v)*(o.punctured?.95:.18):0))-(airborne?0:elev.slope*.45);
+  if(o.brkOn&&!airborne){const bf=(14.5+(o.chute?9:0))*o.brk*(o.punctured?.75:1);if(Math.abs(o.v)<bf*dt)o.v=0;else a-=Math.sign(o.v)*bf}
   if(o.nit&&(o.nt>0||o.infNit)){if(!o.infNit)o.nt-=dt;if(o.nt<=0&&!o.infNit)o.nit=false}
 
   let curSlip=0;
-  if(o.gas&&!o.lock&&o.gear!==0){
+  if(o.gas&&!o.lock&&!disengaged){
     if(o.rpm>=o.max)o.rpm=o.max-Math.random()*180;
     const r=o.rpm/o.max;let pc=Math.min(1,.42+r*.86);if(r>.93)pc*=.9;if(er>o.max)pc=.12;if(o.bog>0)pc*=.72;
     const driveGrip=o.drive==='awd'?1.18:(o.drive==='fwd'?.93:1.0);
+    const flatMult=o.punctured?.68:1.0;
     const P=o.hp*745.7*.84*pc*(o.nit?1.38:1);
     const F_drive=P/Math.max(Math.abs(o.v),2.2);
-    const F_maxGrip=o.w*7.8*o.grip*zone.grip*driveGrip*(o.bumpSlip>0?.82:1);
+    const F_maxGrip=o.w*7.8*o.grip*zone.grip*driveGrip*flatMult*(o.bumpSlip>0?.82:1);
     if(!isRev&&(F_drive>F_maxGrip*.95||o.slip>0)){
       const excess=Math.max(0,(F_drive-F_maxGrip*.9)/Math.max(1,F_maxGrip));
-      curSlip=Math.min(1,Math.max(o.slip>0?.82:0,excess*.82));
+      curSlip=Math.min(1,Math.max(o.slip>0?.82:0,excess*.85));
       if(o.v>34)curSlip*=Math.max(0,1-(o.v-34)/26);
     }
     const F_eff=Math.min(F_drive,F_maxGrip*(1-curSlip*.24)),fAcc=F_eff/o.w;
@@ -479,70 +624,81 @@ function phys(o,dt,dk,wind=0,isMe=false){
   }
 
   o.slipLevel+=(curSlip-o.slipLevel)*Math.min(1,dt*10);
-  if(o.slipLevel>.12&&!isRev){
+  if(!airborne&&o.slipLevel>.12&&!isRev){
     window.NDR?.spawnLaunchSmoke(o.carIdx,o.x,o.v,o.slipLevel,zone.type,isMe);
     if(isMe&&RT.R)RT.R.wear+=dt*o.slipLevel*1.2;
   }
+  if(!airborne&&o.punctured&&o.v>10&&Math.random()<.28)window.NDR?.spawnHazardSparks(o.x,isMe,2);
 
   o.v+=a*dt;if(!isRev&&o.v<0&&!o.gas)o.v=0;if(isRev&&o.v<-16)o.v=-16;
   o.x=Math.max(-18,o.x+o.v*dt);
-  const wSpd=(o.slipLevel>.18&&o.gas&&o.gear>0)?Math.max(o.v,26+o.slipLevel*24):o.v;
+  const wSpd=(o.slipLevel>.18&&o.gas&&!disengaged)?Math.max(o.v,26+o.slipLevel*24):o.v;
   o.spin+=wSpd*dt*1.9;
 
+  // Наклон кузова: в полёте зависит от вертикальной скорости, на земле — подъём морды при разгоне
   const acc=(o.v-oldV)/Math.max(dt,.007);
   const driveLift=o.drive==='rwd'?1.48:(o.drive==='awd'?.96:.52);
   const stiffFactor=.72+(o.stiffSet||5)*.055+o.sus*.055;
-  const launchBoost=(o.v<25&&o.gas&&o.gear===1)?(1.48-o.v/34):1.0;
+  const launchBoost=(o.v<25&&o.gas&&o.gear===1&&!o.clutch)?(1.48-o.v/34):1.0;
 
-  const tgtPitch=Math.max(-.088,Math.min(.046,-acc*.0041*driveLift*launchBoost/stiffFactor));
-  o.pv+=(tgtPitch-o.pitch)*32*damp*dt;o.pv*=Math.exp(-6.2*damp*dt);o.pitch+=o.pv*dt;
-  const tgtSquat=Math.max(-.8,Math.min(5.0,acc*.24*driveLift*launchBoost/stiffFactor));
+  const tgtPitch=airborne
+    ?Math.max(-.15,Math.min(.11,-o.vz*.018))
+    :Math.max(-.088,Math.min(.046,-acc*.0041*driveLift*launchBoost/stiffFactor));
+  o.pv+=(tgtPitch-o.pitch)*(airborne?12:32)*damp*dt;o.pv*=Math.exp(-(airborne?3.5:6.2)*damp*dt);o.pitch+=o.pv*dt;
+
+  const tgtSquat=airborne?0:Math.max(-.8,Math.min(5.0,acc*.24*driveLift*launchBoost/stiffFactor));
   o.sv+=(tgtSquat-o.squat)*30*damp*dt;o.sv*=Math.exp(-6.6*damp*dt);o.squat+=o.sv*dt;
-  const tgtB=Math.max(-2.2,Math.min(2.4,acc*.028/damp));
+
+  const tgtB=airborne?0:Math.max(-2.2,Math.min(2.4,acc*.028/damp));
   o.bv+=(tgtB-o.bounce)*36*dt;o.bv*=Math.exp(-7.6*dt);o.bounce+=o.bv*dt;
 }
 
 function shiftUp(o,me){
   if(o.gear>=o.maxG)return;
   if(o.gear<1){o.gear++;o.sf=.15;if(me){window.NDAudio?.beep(540,.05);buzz();say(o.gear===0?'НЕЙТРАЛЬ N':'1-Я ПЕРЕДАЧА',.5)}return}
-  const r=o.rpm/o.max,gz=.86-.012*o.clt,perf=r>gz&&r<.985;
+  const r=o.rpm/o.max,gz=.86-.012*o.clt,perf=r>gz&&r<.985,withClutch=!!o.clutch;
   o.gear++;o.sf=.28;o.pv-=.34;o.sv+=2.4;
   if(me){
-    window.NDAudio?.shift(perf,CARS[S.cur].tb||st(S.cur).u[1]>0);buzz();
-    if(perf){o.lock=Math.max(.02,.06-.008*o.clt);o.v+=1.2+.25*o.clt;RT.R.perf++;say('ИДЕАЛЬНО!')}
-    else{o.lock=Math.max(.07,.16-.015*o.clt);say(r<=gz?'РАНО':'ПОЗДНО')}
+    window.NDAudio?.shift(perf||withClutch,CARS[S.cur].tb||st(S.cur).u[1]>0);buzz();
+    if(perf){
+      o.lock=Math.max(.015,(.06-.008*o.clt)*(withClutch?.5:1));
+      o.v+=1.2+.25*o.clt+(withClutch?.55:0);RT.R.perf++;
+      say(withClutch?'КЛАТЧ-ШИФТ!':'ИДЕАЛЬНО!');
+    }else{
+      o.lock=Math.max(.04,(.16-.015*o.clt)*(withClutch?.6:1));
+      say(r<=gz?'РАНО':'ПОЗДНО');
+    }
   }else{o.lock=perf?.05:.12;if(perf)o.v+=1.0}
 }
 function shiftDown(o,me){
   if(o.gear<=-1)return;
-  o.gear--;o.lock=.08;o.sf=.2;o.pv+=.15;
+  o.gear--;o.lock=.07;o.sf=.2;o.pv+=.15;
   if(me){window.NDAudio?.beep(260,.05);window.NDAudio?.backfire(false);buzz();if(o.gear===0)say('НЕЙТРАЛЬ N',.6);if(o.gear===-1)say('ЗАДНЯЯ R',.7)}
 }
 
-// ===== УПРАВЛЕНИЕ ПАНЕЛЯМИ ПОВЕРХ КАРТЫ (ТОЛЬКО 1 АКТИВНЫЙ CANVAS ЗА РАЗ!) =====
+// ===== УПРАВЛЕНИЕ ПАНЕЛЯМИ ПОВЕРХ КАРТЫ =====
 const SHEET_TITLES={
-  bosses:'СЮЖЕТ И ЧЁРНЫЙ СПИСОК',garage:'ГАРАЖ И ТЮНИНГ',orders:'ЗАКАЗЫ И КОНТРАКТЫ',
+  bosses:'ЧЁРНЫЙ СПИСОК И СЮЖЕТ',garage:'ГАРАЖ И ТЮНИНГ',orders:'ЗАКАЗЫ И КОНТРАКТЫ',
   shop:'АВТОСАЛОН И КЕЙСЫ',clan:'СИСТЕМА КЛАНОВ',online:'ОНЛАЙН И P2P-КОМНАТЫ',
   profile:'ПРОФИЛЬ ПИЛОТА',settings:'НАСТРОЙКИ И СЕРВЕР'
 };
 function openSheet(name){
   if(RT.mode==='city')window.NDR?.exitCity();
   RT.mode='map';RT.sheet=name||'map';RT.garOpen=(RT.sheet==='garage');
-  document.body.classList.add('mapmode');document.body.classList.remove('inrace','city');
+  document.body.classList.add('mapmode');document.body.classList.remove('inrace','city','poi-open');
   document.body.classList.toggle('sheet-open',RT.sheet!=='map');
   document.body.classList.toggle('gar-open',RT.garOpen);
   if(RT.sheet!=='map'){$('#poiCard').classList.add('hidden');window.NDMap?.clearSelection()}
-  // Карта анимируется только когда игрок на ней; за открытым окном/гаражом она остаётся фоном, но на паузе
   window.NDMap?.setActive(RT.sheet==='map');
   if(RT.sheet==='map')window.NDMap?.refreshPOIs();
   ui();
 }
 function enterGarage(){openSheet('garage')}
 
-// ===== ПИКСЕЛЬ-АРТ ДИАЛОГОВОЕ ОКНО ПО РЕФЕРЕНСУ =====
+// ===== ДИАЛОГИ С БОССАМИ И СЮЖЕТОМ =====
 function rpgDialogHTML(charObj,titleTag,quote,subText,hasNextTri){
   return`<div class="rpg-stage">
-    <div class="rpg-char">${bossFullBodyImg(charObj)}</div>
+    <div class="rpg-char">${safeBossFullBody(charObj)}</div>
     <div class="rpg-bubble-wrap">
       <div class="rpg-tail"></div>
       <div class="rpg-bubble">
@@ -555,12 +711,12 @@ function rpgDialogHTML(charObj,titleTag,quote,subText,hasNextTri){
 
 function openBossModal(bossId){
   const b=BOSSES.find(x=>x.id===bossId);if(!b)return;
-  const done=!!S.bossDef[b.id],locked=S.rep<b.repReq,d=DIST[b.distIdx];
+  const done=!!S.bossDef[b.id],locked=S.rep<b.repReq,d=DIST[b.distIdx]||DIST[0];
   const el=$('#dlg');el.classList.remove('hidden');
   el.innerHTML=`<div class="card" style="border-color:${d.col}">
     ${rpgDialogHTML(b,'#'+b.rank,b.lines[1],b.bio,false)}
     <div class="stat-grid">
-      <div class="stat-box"><span class="m">АВТО</span><b>${CARS[b.car].n.slice(0,15)}</b></div>
+      <div class="stat-box"><span class="m">АВТО</span><b>${(CARS[b.car]||CARS[0]).n.slice(0,15)}</b></div>
       <div class="stat-box"><span class="m">МОЩНОСТЬ</span><b>${b.hp} л.с.</b></div>
       <div class="stat-box"><span class="m">РАЙОН</span><b>${d.n}</b></div>
       <div class="stat-box"><span class="m">НАГРАДА</span><b style="color:#6ee0a0">${fmt$(b.prize)}</b></div>
@@ -587,7 +743,7 @@ function renderStoryDialog(){
     const sp=getSpeaker(spRank),isLast=stg.si>=ep.scenes.length-1;
     const sub=`${actObj?.title||''} · ${ep.title} (${stg.si+1}/${ep.scenes.length})`;
     el.innerHTML=`<div class="card" style="border-color:var(--acc)">
-      ${rpgDialogHTML(sp,'ЭП. '+(ep.id+1)+'/18',quote,sub,!isLast)}
+      ${rpgDialogHTML(sp,'ЭП. '+(ep.id+1)+'/'+STORY_EPISODES.length,quote,sub,!isLast)}
       <div class="stat-grid">
         <div class="stat-box"><span class="m">РАЙОН</span><b>${DIST[ep.race.dk].n}</b></div>
         <div class="stat-box"><span class="m">НАГРАДА</span><b style="color:#6ee0a0">${fmt$(ep.pay)}</b></div>
@@ -599,7 +755,7 @@ function renderStoryDialog(){
     </div>`;
   }else{
     const win=stg.won,sp=getSpeaker(win?ep.speaker:99);
-    const txt=win?ep.winMsg:(ep.id===0?'Не страшно для первого раза! Ключи от Нивы и стартовые $5,500 всё равно твои — прокачайся в Гараже и порви всех!':'Соперник вырвал финиш! Прокачай мотор, поставь свежую резину или подкрути КПП и вернись за реваншем.');
+    const txt=win?ep.winMsg:(ep.id===0?'Не страшно для первого раза! Ключи от Нивы и стартовые $5,500 всё равно твои — прокачайся в Гараже и порви всех!':'Соперник вырвал финиш! Прокачай мотор, смени резину или настрой КПП и вернись за реваншем.');
     el.innerHTML=`<div class="card" style="border-color:${win?'#3fb977':'#c94552'}">
       ${rpgDialogHTML(sp,win?'ПРОЙДЕНО':'РЕВАНШ',txt,win?`+${fmt$(stg.paid||ep.pay)} · +★${ep.rep} реп`:'Гараж открыт для настройки',false)}
       <button class="b ${win?'go':'on'}" data-sdlg="done">${ep.id===0?'ОТКРЫТЬ КАРТУ ГОРОДА':'ПРОДОЛЖИТЬ ▸'}</button>
@@ -609,8 +765,9 @@ function renderStoryDialog(){
 
 // ===== КАРТОЧКА ТОЧКИ НА КАРТЕ =====
 function showPOICard(p){
-  const el=$('#poiCard');if(!p){el.classList.add('hidden');return}
-  el.classList.remove('hidden');
+  const el=$('#poiCard');
+  if(!p){el.classList.add('hidden');document.body.classList.remove('poi-open');return}
+  document.body.classList.add('poi-open');el.classList.remove('hidden');
   let btnHtml='';
   if(p.kind==='garage')btnHtml=`<button class="b on" data-poi="garage">ВОЙТИ В ГАРАЖ</button>`;
   else if(p.kind==='shop')btnHtml=`<button class="b blu" data-poi="shop">ОТКРЫТЬ САЛОН</button>`;
@@ -629,10 +786,11 @@ function showPOICard(p){
 }
 
 function showDistrictCard(dk,d){
-  const el=$('#poiCard');el.classList.remove('hidden');
+  const el=$('#poiCard');document.body.classList.add('poi-open');el.classList.remove('hidden');
   const open=S.rep>=d.rep,inLoc=window.NDOnline?.state?.byLoc?.[dk]||0;
+  const hzCnt=(window.NDR?.getTrackHazards?.(dk,d.dist)||[]).length;
   el.innerHTML=`<div class="card" style="border-color:${d.col};background:#121622">
-    <div class="row"><div><h2>${d.full}</h2><div class="m">×${d.payMul} доход · ${d.surface} · ● ${inLoc}</div></div><button class="b" style="padding:4px 8px" data-poi="close">✕</button></div>
+    <div class="row"><div><h2>${d.full}</h2><div class="m">×${d.payMul} доход · ${d.surface}${hzCnt?` · ⚠ ${hzCnt} опасн.`:''} · ● ${inLoc}</div></div><button class="b" style="padding:4px 8px" data-poi="close">✕</button></div>
     <div class="m">${d.d}</div>
     <div class="grid2">
       <button class="b crim" data-poi="race" data-dk="${dk}" ${open&&S.o[S.cur]?'':'disabled'}>${open?'ДРАГ · '+fmt$(streetBasePrize(dk),true):'РЕП ★'+d.rep}</button>
@@ -641,7 +799,7 @@ function showDistrictCard(dk,d){
   </div>`;
 }
 
-// ===== АДМИН-ПАНЕЛЬ v3 =====
+// ===== АДМИН-ПАНЕЛЬ v3 (С ПОДДЕРЖКОЙ ЛЮБОГО КОЛИЧЕСТВА МАШИН) =====
 const ADMIN_CODE='ADMIN777';
 let admTab=0,lastGiftCode='';
 function openAdminPanel(){
@@ -657,12 +815,12 @@ function openAdminPanel(){
           <button class="b on" data-adm="c10m">+$10M</button><button class="b on" data-adm="c100m">+$100M</button>
           <button class="b blu" data-adm="xp">+2000 XP</button><button class="b blu" data-adm="rep">+200 РЕП/ELO</button>
           <button class="b" data-adm="cases">+3 ВСЕХ КЕЙСА</button><button class="b go" data-adm="maxcar">МАКС ТЮНИНГ</button>
-          <button class="b" data-adm="allcars">ОТКРЫТЬ 40 АВТО</button><button class="b" data-adm="vippl">VIP НОМЕР 777</button>
+          <button class="b" data-adm="allcars">ОТКРЫТЬ ВСЕ (${CARS.length})</button><button class="b" data-adm="vippl">VIP НОМЕР 777</button>
         </div>`
       :`<div class="m">Отправь подарок по сети (${ost.connected?'WebSocket':'P2P'}) или создай код GFT-... для любого игрока.</div>
         <input class="text-input" id="gf-to" placeholder="Ник игрока (@name) или пусто">
         <select class="text-input" id="gf-type">
-          <option value="cash">Деньги ($)</option><option value="car">Машина (1–40)</option>
+          <option value="cash">Деньги ($)</option><option value="car">Машина (1–${CARS.length})</option>
           <option value="case">Кейс (0-Ул, 1-Турбо, 2-Лег, 3-Авто, 4-Гипер)</option>
           <option value="xp">Опыт XP и Репутация</option><option value="vip">VIP-номер А777АА 777</option>
         </select>
@@ -678,7 +836,7 @@ function applyGiftPayload(g,fromNet=false){
   if(g.to&&g.to.toLowerCase()!==S.nick.toLowerCase()&&g.to.toLowerCase()!==S.nick.replace(/^@/,'').toLowerCase()){say('ПОДАРОК ДЛЯ '+g.to,1.6);return false}
   S.claimedGifts[g.id]=1;let desc='';
   if(g.t==='cash'){S.cash+=g.v;desc=fmt$(g.v)}
-  else if(g.t==='car'){const ci=Math.max(0,Math.min(39,g.v));S.o[ci]=1;S.cur=ci;S.b++;desc=CARS[ci].n}
+  else if(g.t==='car'){const ci=Math.max(0,Math.min(CARS.length-1,g.v));S.o[ci]=1;S.cur=ci;S.b++;desc=CARS[ci].n}
   else if(g.t==='case'){const cid=Math.max(0,Math.min(4,g.v));S.cases[cid]=(S.cases[cid]||0)+1;desc=CASES[cid].n}
   else if(g.t==='xp'){S.xp+=g.v;S.rep+=Math.round(g.v/5);desc=`+${g.v} XP`}
   else if(g.t==='vip'){const pl=st(S.cur).plate;pl.txt='А777АА';pl.reg='777';pl.style=3;pl.own={0:1,1:1,2:1,3:1,4:1,5:1};desc='VIP-номер 777'}
@@ -767,10 +925,10 @@ function startRace(bossObj,rv){
     ta:!!(rv&&rv.ta),pb:rv&&rv.ta?(S.ta[dk]?.t||0):0,online:!!(rv&&rv.online),live:!!(rv&&rv.live),
     oppCol,oppExt:rv?.oppExt,oppPlate:rv?.oppPlate,oppElo:rv?.elo,oppClan:rv?.clan||'',oppClanCol:rv?.clanCol||'#465066',
     myNick:S.nick,myClan:S.clan?.tag||'',myClanCol:S.clan?.col||'#465066',myPlate:q.plate,
-    myT:0,aiT:0,t100:0,trap:0,perf:0,startTxt:'—',zoom:1,pf:false,finT:0,wear:0
+    myT:0,aiT:0,t100:0,trap:0,perf:0,startTxt:'—',zoom:1,pf:false,finT:0,wear:0,usedClutchStart:false
   };
   RT.PARTS.length=0;RT.MARKS.length=0;RT.garOpen=false;RT.mode='race';RT.res=null;
-  document.body.classList.remove('mapmode','sheet-open','gar-open','city');
+  document.body.classList.remove('mapmode','sheet-open','gar-open','city','poi-open');
   document.body.classList.add('inrace');
   $('#poiCard').classList.add('hidden');$('#dlg').classList.add('hidden');
   window.NDMap?.setActive(false);
@@ -850,23 +1008,20 @@ function resolveFinish(){
   window.NDAudio?.beep(win?880:180,win?.2:.35,win?'triangle':'sawtooth');
   window.NDOnline?.leaveRace();
   save();window.NDMap?.refreshPOIs();
-  me.gas=false;me.nit=false;me.brkOn=true;ai.gas=false;ai.brkOn=true;
+  me.gas=false;me.nit=false;me.clutch=false;me.brkOn=true;ai.gas=false;ai.brkOn=true;
   if(st(S.cur).ext.sp===4&&me.v>25)me.chute=1;
   RT.res={win,pr,my,op,ta:R.ta,medal,online:R.online,eloDelta,storyEp:R.rv?.storyEp??null,bossQuote,trap:R.trap||Math.round(me.v*3.6),t100:R.t100,perf:R.perf,startTxt:R.startTxt,dropTxt,tireLeft:Math.round(st(S.cur).tire)};
   R.ph='finish';R.finT=0;ui();
 }
 
-// ===== ГЛАВНЫЙ ЦИКЛ (С ЭНЕРГОСБЕРЕЖЕНИЕМ НА КАРТЕ И В ФОНЕ) =====
+// ===== ГЛАВНЫЙ ЦИКЛ =====
 let last=performance.now(),lastIdleTick=0;
 function frame(now){
   requestAnimationFrame(frame);
   if(document.hidden){last=now;return}
-  // На карте без открытого гаража не молотим 60 FPS — проверяем HUD 4 раза в секунду
   if(RT.mode==='map'&&!RT.garOpen){
     if(now-lastIdleTick<240)return;
-    lastIdleTick=now;last=now;
-    window.NDR?.draw();
-    return;
+    lastIdleTick=now;last=now;window.NDR?.draw();return;
   }
 
   const rawDt=Math.min((now-last)/1000,.05);last=now;RT.T+=rawDt;RT.toastT-=rawDt;
@@ -880,7 +1035,7 @@ function frame(now){
       dy.spin+=rawDt*(14+dy.p*70);dy.pitch=-.026*Math.sin(dy.p*Math.PI);
       if(dy.p>.95&&dy.flame<=0){dy.flame=.3;window.NDAudio?.backfire(true)}
       if(dy.p>=1)dy.run=false;
-      window.NDAudio?.updateEngine({on:true,type:CARS[S.cur].eng,maxRpm:mx,rpm:dy.rpm,throttle:true,hasTurbo:CARS[S.cur].tb||st(S.cur).u[1]>0});
+      window.NDAudio?.updateEngine({on:true,type:CARS[S.cur].eng,maxRpm:mx,rpm:dy.rpm,speed:dy.p*55,throttle:true,hasTurbo:CARS[S.cur].tb||st(S.cur).u[1]>0});
     }else{
       dy.rpm+=(1100-dy.rpm)*Math.min(1,rawDt*4);dy.boost*=.9;dy.spin+=rawDt*Math.max(0,(dy.rpm-1150)/120);dy.pitch*=.9;dy.flame=Math.max(0,dy.flame-rawDt);
       window.NDAudio?.updateEngine({on:false});
@@ -896,8 +1051,9 @@ function frame(now){
     const dt=rawDt*tScale;stepParts(dt);R.t+=dt;
 
     if(R.ph==='stage'){
-      me.rpm+=((me.gas?9000:-5000))*dt;me.rpm=Math.max(1000,Math.min(me.max,me.rpm));
-      if(me.gas&&me.rpm>me.max*.52){
+      me.rpm+=((me.gas?9200:-5000))*dt;me.rpm=Math.max(1000,Math.min(me.max,me.rpm));
+      if(me.clutch&&me.gas)R.usedClutchStart=true;
+      if(me.gas&&me.rpm>me.max*.52&&!me.clutch){
         me.spin+=dt*28;me.pitch=-.022;me.squat=1.4;me.slipLevel=.65;R.wear+=dt*1.1;
         window.NDR?.spawnLaunchSmoke(S.cur,me.x,4,.58,trackGripAt(R.dk,0).type,true);
       }else{me.pitch*=.85;me.squat*=.85;me.slipLevel*=.8}
@@ -905,9 +1061,16 @@ function frame(now){
       if(R.t>2.6){
         window.NDAudio?.beep(880,.32);buzz('heavy');R.ph='go';me.launch=me.rpm;
         const r=me.rpm/me.max,tirePen=st(S.cur).tire<30?-.08:0,slLim=.78+.02*me.clt+.02*me.sus+tirePen;
-        if(r>slLim){me.slip=Math.max(.55,1.25-.1*me.sus);me.pv-=.35;me.sv+=4.5;R.wear+=3.0;R.startTxt='ПРОБУКСОВКА';say('МОЩНЫЙ БУКС!')}
-        else if(r<.42){me.bog=1;R.startTxt='СЛАБЫЙ';say('СЛАБЫЙ СТАРТ')}
-        else{R.startTxt='ИДЕАЛЬНЫЙ';say('ИДЕАЛЬНЫЙ СТАРТ!');me.v+=2.5+.35*me.clt;me.pv-=.55;me.sv+=6.0;window.NDR?.spawnLaunchSmoke(S.cur,me.x,6,.9,trackGripAt(R.dk,0).type,true)}
+        if(r>slLim&&!R.usedClutchStart){
+          me.slip=Math.max(.55,1.25-.1*me.sus);me.pv-=.35;me.sv+=4.5;R.wear+=3.0;R.startTxt='ПРОБУКСОВКА';say('МОЩНЫЙ БУКС!');
+        }else if(r<.42){me.bog=1;R.startTxt='СЛАБЫЙ';say('СЛАБЫЙ СТАРТ')}
+        else{
+          const clBon=R.usedClutchStart?1.2:0;
+          R.startTxt=R.usedClutchStart?'КЛАТЧ-СТАРТ':'ИДЕАЛЬНЫЙ';
+          say(R.usedClutchStart?'КЛАТЧ-СТАРТ!':'ИДЕАЛЬНЫЙ СТАРТ!');
+          me.v+=2.5+.35*me.clt+clBon;me.pv-=.58;me.sv+=6.2;
+          window.NDR?.spawnLaunchSmoke(S.cur,me.x,6,.95,trackGripAt(R.dk,0).type,true);
+        }
         ai.launch=ai.max*.64;
       }
     }else if(R.ph==='go'){
@@ -922,13 +1085,14 @@ function frame(now){
       if(!R.ta&&!R.live&&ai.x>=R.D&&!R.aiT)R.aiT=R.clock;
       if(R.ta){if(R.myT)resolveFinish()}else if(R.myT&&(R.aiT||!R.pf||me.x>=R.D+10))resolveFinish();
     }else if(R.ph==='finish'){
-      R.finT+=rawDt;me.gas=false;me.brkOn=me.v>.3;ai.gas=false;ai.brkOn=ai.v>.3;
+      R.finT+=rawDt;me.gas=false;me.clutch=false;me.brkOn=me.v>.3;ai.gas=false;ai.brkOn=ai.v>.3;
       phys(me,rawDt,R.dk,0,true);if(!R.ta&&!R.live)phys(ai,rawDt,R.dk,0,false);
     }
     window.NDAudio?.updateEngine({
-      on:R.ph!=='finish'||me.v>5,type:CARS[S.cur].eng,maxRpm:me.max,rpm:me.rpm,
+      on:R.ph!=='finish'||me.v>5,type:CARS[S.cur].eng,maxRpm:me.max,rpm:me.rpm,speed:me.v,
       throttle:me.gas,hasTurbo:CARS[S.cur].tb||st(S.cur).u[1]>0,
-      slip:Math.max(me.slipLevel||0,(me.brkOn&&me.v>14)?.5:0),wet:R.wet,nit:me.nit
+      slip:Math.max(me.slipLevel||0,(me.brkOn&&me.v>14)?.5:0),wet:R.wet,nit:me.nit,
+      airborne:me.z>0.05,punctured:me.punctured
     });
   }else if(RT.mode==='city'){stepParts(rawDt);window.NDR?.cityStep(rawDt)}
   else{stepParts(rawDt);window.NDAudio?.updateEngine({on:false})}
@@ -940,6 +1104,10 @@ function frame(now){
 function ui(){
   S.cars=Object.keys(S.o).length;S.lvl=lvl();
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.sh===RT.sheet));
+
+  // Обновляем подпись на быстрой кнопке сюжета на карте
+  const qSt=$('#qStory');
+  if(qSt){const epN=S.storyEp||0;qSt.textContent=epN<STORY_EPISODES.length?`СЮЖЕТ ${epN+1}/${STORY_EPISODES.length} ▸`:'БОССЫ ▸'}
 
   if(RT.mode==='race'){
     const res=RT.res,R=RT.R,rp=$('#racePanel');
@@ -959,8 +1127,19 @@ function ui(){
       ${res.storyEp!=null?`<button class="b go" data-a="storypost">ПРОДОЛЖИТЬ СЮЖЕТ ▸</button>`
         :`<div class="grid2"><button class="b" data-a="exit">НА КАРТУ</button><button class="b crim" data-a="again">${R.online?'НОВЫЙ ОНЛАЙН':'ЕЩЁ РАЗ'}</button></div>`}</div>`;
     }else{
-      rp.innerHTML=`<div class="race-bar"><canvas id="gg" style="width:100%;height:132px;flex-shrink:0;background:#0c0f16;border:2px solid var(--line);border-radius:10px"></canvas>
-      <div class="ctl3"><button class="b ped brake" data-h="brake">ТОРМОЗ</button><div class="mid"><button class="b on" data-h="up">▲</button><button class="b blu" data-h="n2o" style="font-size:12px">N2O</button><button class="b" data-h="down">▼</button></div><button class="b ped gas" data-h="gas">ГАЗ</button></div></div>`;
+      rp.innerHTML=`<div class="race-bar">
+        <canvas id="gg" style="width:100%;height:112px;flex-shrink:0;background:#0c0f16;border:2px solid var(--line);border-radius:10px"></canvas>
+        <div class="shift-strip">
+          <button class="b" data-h="down">▼ НИЖЕ</button>
+          <button class="b blu" data-h="n2o">N2O</button>
+          <button class="b on" data-h="up">▲ ВЫШЕ</button>
+        </div>
+        <div class="pedal-bay">
+          <button class="rped clutch" data-h="clutch">${PEDAL_CLUTCH_SVG}<span class="plbl">СЦЕПЛ.</span></button>
+          <button class="rped brake" data-h="brake">${PEDAL_BRAKE_SVG}<span class="plbl">ТОРМОЗ</span></button>
+          <button class="rped gas" data-h="gas">${PEDAL_GAS_SVG}<span class="plbl">ГАЗ</span></button>
+        </div>
+      </div>`;
     }
     return;
   }
@@ -968,7 +1147,7 @@ function ui(){
   if(RT.sheet==='map')return;
   $('#sheetTitle').textContent=SHEET_TITLES[RT.sheet]||'МЕНЮ';
   const body=$('#sheetBody'),ost=window.NDOnline.state;
-  const i=S.cur,c=CARS[i],s=stats(i),q=st(i),own=S.o[i];
+  const i=S.cur,c=CARS[i]||CARS[0],s=stats(i),q=st(i),own=S.o[i];
   const tCol=q.tire>55?'#3fb977':(q.tire>25?'#d99a38':'#c94552'),tFee=tireCost(i);
   let h='';
 
@@ -977,15 +1156,27 @@ function ui(){
     h+=`<div class="card" style="border-color:var(--acc)"><div class="row"><b>ВЫЗОВ ОТ ${ic.from.nick}</b><span class="badge">${DIST[ic.ch.dk].n}</span></div><div class="grid2"><button class="b go" data-chrep="1" data-cid="${ic.ch.id}">ПРИНЯТЬ</button><button class="b crim" data-chrep="0" data-cid="${ic.ch.id}">ОТКЛОНИТЬ</button></div></div>`;
   }
 
-  // ===== 1. СЮЖЕТ (18 ЭПИЗОДОВ) И 30 БОССОВ =====
+  // ===== 1. 30 БОССОВ И СЮЖЕТ =====
   if(RT.sheet==='bosses'){
     const epDone=S.storyEp||0,defCnt=Object.keys(S.bossDef).filter(k=>S.bossDef[k]).length;
-    h+=`<div class="pills"><button class="b ${RT.bossTab===0?'on':''}" data-a="btab" data-v="0">СЮЖЕТ (${epDone}/18)</button><button class="b ${RT.bossTab===1?'on':''}" data-a="btab" data-v="1">30 БОССОВ (${defCnt}/30)</button></div>`;
-    if(RT.bossTab===0){
+    h+=`<div class="pills"><button class="b ${RT.bossTab===1?'on':''}" data-a="btab" data-v="1">30 БОССОВ (${defCnt}/${BOSSES.length})</button><button class="b ${RT.bossTab===0?'on':''}" data-a="btab" data-v="0">СЮЖЕТ (${epDone}/${STORY_EPISODES.length})</button></div>`;
+    if(RT.bossTab===1){
+      const nextB=BOSSES.find(b=>!S.bossDef[b.id]);
+      h+=`<div class="card"><div class="row"><div><h2>ЧЁРНЫЙ СПИСОК</h2><div class="m">Побеждено: <b>${defCnt}/${BOSSES.length}</b> · Репутация: <b style="color:var(--acc)">★${S.rep}</b></div></div><span class="badge r3">${Math.round(defCnt/Math.max(1,BOSSES.length)*100)}%</span></div>
+      <div class="pills">${[['all','ВСЕ 30'],['avail','ДОСТУПНЫЕ'],['done','ПОБЕЖДЁННЫЕ']].map(([k,lb])=>`<button class="b ${RT.bossFilter===k?'on':''}" data-a="bfilt" data-v="${k}">${lb}</button>`).join('')}</div></div>`;
+      const list=BOSSES.filter(b=>RT.bossFilter==='avail'?(!S.bossDef[b.id]&&S.rep>=b.repReq):(RT.bossFilter==='done'?!!S.bossDef[b.id]:true));
+      h+=list.map(b=>{
+        const done=!!S.bossDef[b.id],locked=S.rep<b.repReq,isNext=nextB&&nextB.id===b.id;
+        return`<div class="boss-card ${isNext?'next':''} ${done?'done':''} ${locked?'locked':''}" data-a="openboss" data-v="${b.id}">
+          <div class="boss-ava">${safeBossPortrait(b)}<span class="boss-rank">#${b.rank}</span></div>
+          <div style="flex:1;min-width:0"><div class="row"><b>${b.name} «${b.nick}»</b><span class="badge">${done?'ПОБЕЖДЁН ✓':(locked?'★'+b.repReq:fmt$(b.prize,true))}</span></div><div class="m mono">${(CARS[b.car]||CARS[0]).n} · ${b.hp} л.с. · ${(DIST[b.distIdx]||DIST[0]).n}</div><div class="m" style="font-size:10px">${b.challenge} · ${b.style}</div></div>
+        </div>`;
+      }).join('')||`<div class="card"><div class="m">Нет боссов по фильтру.</div></div>`;
+    }else{
       const curEp=STORY_EPISODES[Math.min(epDone,STORY_EPISODES.length-1)];
       const doneAll=epDone>=STORY_EPISODES.length,openCur=!doneAll&&S.rep>=curEp.reqRep&&(own||curEp.id===0);
-      h+=`<div class="card" style="border-color:var(--acc)"><div class="row"><h2>${doneAll?'КАМПАНИЯ ПРОЙДЕНА!':curEp.title}</h2><span class="badge r3">${epDone}/18</span></div>
-        <div class="tbar"><div style="width:${Math.max(3,epDone/18*100)}%;background:var(--acc)"></div></div>
+      h+=`<div class="card" style="border-color:var(--acc)"><div class="row"><h2>${doneAll?'КАМПАНИЯ ПРОЙДЕНА!':curEp.title}</h2><span class="badge r3">${epDone}/${STORY_EPISODES.length}</span></div>
+        <div class="tbar"><div style="width:${Math.max(3,epDone/Math.max(1,STORY_EPISODES.length)*100)}%;background:var(--acc)"></div></div>
         ${doneAll?`<div class="m">Все 6 актов пройдены! Можешь перепройти любой эпизод ниже.</div>`
           :`<div class="m">Награда: <b style="color:#6ee0a0">${fmt$(curEp.pay)}</b> + кейс · ${S.rep>=curEp.reqRep?'Готов к запуску':'Нужно ★'+curEp.reqRep+' (у тебя ★'+S.rep+')'}</div>
           <button class="b ${openCur?'crim':'on'}" data-a="openep" data-v="${curEp.id}" ${openCur?'':'disabled'}>${openCur?'ПРОДОЛЖИТЬ СЮЖЕТ ▸':'НУЖНО ★'+curEp.reqRep+' РЕП'}</button>`}</div>`;
@@ -995,23 +1186,11 @@ function ui(){
           const isDone=ep.id<epDone,isCur=ep.id===epDone,locked=ep.id>epDone||S.rep<ep.reqRep;
           const sp=getSpeaker(ep.speaker);
           return`<div class="boss-card ${isCur?'next':''} ${isDone?'done':''} ${locked?'locked':''}" data-a="openep" data-v="${ep.id}" ${locked&&!isDone?'style="pointer-events:none"':''}>
-            <div class="boss-ava">${bossPortraitImg(sp)}</div>
+            <div class="boss-ava">${safeBossPortrait(sp)}</div>
             <div style="flex:1;min-width:0"><div class="row"><b>${ep.title}</b><span class="badge">${isDone?'✓':fmt$(ep.pay,true)}</span></div><div class="m mono">${DIST[ep.race.dk].n} · ${ep.race.dist}м · ★${ep.reqRep}</div></div>
           </div>`;
         }).join('')+`</div>`;
       });
-    }else{
-      const nextB=BOSSES.find(b=>!S.bossDef[b.id]);
-      h+=`<div class="card"><div class="row"><div><h2>ЧЁРНЫЙ СПИСОК</h2><div class="m">Побеждено: <b>${defCnt}/30</b> · Репутация: <b style="color:var(--acc)">★${S.rep}</b></div></div><span class="badge r3">${Math.round(defCnt/30*100)}%</span></div>
-      <div class="pills">${[['all','ВСЕ 30'],['avail','ДОСТУПНЫЕ'],['done','ПОБЕЖДЁННЫЕ']].map(([k,lb])=>`<button class="b ${RT.bossFilter===k?'on':''}" data-a="bfilt" data-v="${k}">${lb}</button>`).join('')}</div></div>`;
-      const list=BOSSES.filter(b=>RT.bossFilter==='avail'?(!S.bossDef[b.id]&&S.rep>=b.repReq):(RT.bossFilter==='done'?!!S.bossDef[b.id]:true));
-      h+=list.map(b=>{
-        const done=!!S.bossDef[b.id],locked=S.rep<b.repReq,isNext=nextB&&nextB.id===b.id;
-        return`<div class="boss-card ${isNext?'next':''} ${done?'done':''} ${locked?'locked':''}" data-a="openboss" data-v="${b.id}">
-          <div class="boss-ava">${bossPortraitImg(b)}<span class="boss-rank">#${b.rank}</span></div>
-          <div style="flex:1;min-width:0"><div class="row"><b>${b.name} «${b.nick}»</b><span class="badge">${done?'ПОБЕЖДЁН ✓':(locked?'★'+b.repReq:fmt$(b.prize,true))}</span></div><div class="m mono">${CARS[b.car].n} · ${b.hp} л.с. · ${DIST[b.distIdx].n}</div><div class="m" style="font-size:10px">${b.challenge} · ${b.style}</div></div>
-        </div>`;
-      }).join('')||`<div class="card"><div class="m">Нет боссов по фильтру.</div></div>`;
     }
   }
 
@@ -1104,7 +1283,7 @@ function ui(){
 
   // ===== 4. САЛОН, КЕЙСЫ И СКЛАД =====
   if(RT.sheet==='shop'){
-    h+=`<div class="pills">${[['АВТОСАЛОН (40)',0],['КЕЙСЫ (5)',1],['СКЛАД ('+S.inv.length+')',2]].map(([lb,v])=>`<button class="b ${RT.shopSub===v?'on':''}" data-a="shsub" data-v="${v}">${lb}</button>`).join('')}</div>`;
+    h+=`<div class="pills">${[['АВТОСАЛОН ('+CARS.length+')',0],['КЕЙСЫ (5)',1],['СКЛАД ('+S.inv.length+')',2]].map(([lb,v])=>`<button class="b ${RT.shopSub===v?'on':''}" data-a="shsub" data-v="${v}">${lb}</button>`).join('')}</div>`;
     if(RT.shopSub===0){
       const f=S.cf||'ALL';
       h+=`<div class="pills" style="flex-wrap:wrap">${['ALL','JDM','MUS','EU','CLS','MOD','SUP'].map(cc=>`<button class="b ${f===cc?'on':''}" data-a="cf" data-v="${cc}">${cc==='ALL'?'ВСЕ':CLN[cc]}</button>`).join('')}</div>`+
@@ -1169,7 +1348,7 @@ function ui(){
     const L=lvl(),a=65*(L-1)**2,b=65*L*L,[lgN,lgC]=LEAGUE(S.elo),dn=today(),defCnt=Object.keys(S.bossDef).filter(k=>S.bossDef[k]).length;
     h+=`<div class="card"><div class="row"><div><h2>${S.clan?`<span class="ctag" style="background:${S.clan.col}">[${S.clan.tag}]</span> `:''}${S.nick}</h2><div class="m mono">LV${L} · XP ${S.xp}/${b} · ★${S.rep}</div></div><span class="badge mono" style="color:${lgC}">${lgN} ${S.elo}</span></div>
     <div class="tbar"><div style="width:${Math.max(2,100*(S.xp-a)/(b-a))}%;background:var(--acc)"></div></div>
-    <div class="m mono">Сюжет ${S.storyEp||0}/18 · Боссы ${defCnt}/30 · Серия ${S.streak||0} (×${streakMult().toFixed(2)})</div></div>
+    <div class="m mono">Сюжет ${S.storyEp||0}/${STORY_EPISODES.length} · Боссы ${defCnt}/${BOSSES.length} · Авто ${S.cars}/${CARS.length}</div></div>
     <div class="card"><h2>ПОДАРОК ИЛИ КОД ДОСТУПА</h2><div class="row"><input class="text-input" id="code-in" placeholder="Код GFT-... или код доступа"><button class="b on" data-a="code">ВВОД</button></div>${S.adm?`<button class="b crim" data-a="admopen">АДМИН-ПАНЕЛЬ v3</button>`:''}</div>
     <div class="card"><div class="row"><div><h2>БОНУС ДНЯ</h2><div class="m">${S.lb&&S.day===dn?'Получено: '+fmt$(S.lb):'Раз в сутки (растёт с уровнем)'}</div></div><button class="b go" data-a="daily" ${S.day===dn?'disabled':''}>${S.day===dn?'ЗАВТРА':'ЗАБРАТЬ'}</button></div></div>
     <div class="card"><h2>ЗАДАНИЯ</h2>${MIS.map((x,k)=>{const v=Math.min(S[x[1]]||0,x[2]),ok=v>=x[2]&&!S.qc[k];return`<div class="row"><span class="m">${x[0]} (${v}/${x[2]})</span><button class="b ${ok?'go':''}" style="padding:5px 8px;font-size:10px" data-a="claim" data-v="${k}" ${ok?'':'disabled'}>${S.qc[k]?'✓':fmt$(x[3])}</button></div>`}).join('')}</div>`;
@@ -1278,7 +1457,7 @@ $('#sheetBody').addEventListener('input',e=>{
 
 $('#poiCard').addEventListener('click',e=>{
   const b=e.target.closest('[data-poi]');if(!b||b.disabled)return;
-  const k=b.dataset.poi;window.NDAudio?.init();$('#poiCard').classList.add('hidden');
+  const k=b.dataset.poi;window.NDAudio?.init();$('#poiCard').classList.add('hidden');document.body.classList.remove('poi-open');
   if(k==='close'){window.NDMap?.clearSelection();return}
   if(k==='garage')openSheet('garage');
   else if(k==='shop')openSheet('shop');
@@ -1331,7 +1510,7 @@ $('#dlg').addEventListener('click',e=>{
     if(k==='mkcode'||k==='sendlive'){
       const to=($('#gf-to')?.value||'').trim(),t=$('#gf-type')?.value||'cash';
       let v=parseInt($('#gf-val')?.value||0,10)||0;
-      if(t==='car')v=Math.max(0,Math.min(39,v-1));if(t==='case')v=Math.max(0,Math.min(4,v));
+      if(t==='car')v=Math.max(0,Math.min(CARS.length-1,v-1));if(t==='case')v=Math.max(0,Math.min(4,v));
       const g={id:'g'+Date.now().toString(36)+Math.floor(Math.random()*99),to,t,v};
       if(k==='sendlive'){const via=window.NDOnline.sendAdminGift(to,g);if(via==='code'){lastGiftCode=window.NDOnline.encodeGift(g);say('ОФФЛАЙН — СОЗДАН КОД',1.4)}else say('ОТПРАВЛЕНО В СЕТЬ!',1.4)}
       else{lastGiftCode=window.NDOnline.encodeGift(g);say('КОД СОЗДАН!',1.2)}
@@ -1349,6 +1528,7 @@ $('#dlg').addEventListener('click',e=>{
   }
 });
 
+// Навигация и быстрый док на карте
 $('#nav').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   window.NDAudio?.init();window.NDAudio?.beep(520,.025);
@@ -1359,6 +1539,18 @@ $('#topProf').onclick=()=>openSheet('profile');
 $('#topCash').onclick=()=>openSheet('shop');
 $('#btnOnlTop').onclick=()=>openSheet('online');
 $('#btnSetTop').onclick=()=>openSheet('settings');
+$('#qStory').onclick=()=>{
+  window.NDAudio?.init();
+  const epN=S.storyEp||0;
+  if(epN<STORY_EPISODES.length){
+    const ep=STORY_EPISODES[epN];
+    if(S.rep>=ep.reqRep)openStoryEpisode(epN);
+    else{RT.bossTab=0;openSheet('bosses');say('НУЖНО ★'+ep.reqRep+' РЕП',1.3)}
+  }else{RT.bossTab=1;openSheet('bosses')}
+};
+$('#qRace').onclick=()=>{window.NDAudio?.init();if(S.o[S.cur])startRace(null,null);else openStoryEpisode(0)};
+$('#qCity').onclick=()=>{window.NDAudio?.init();if(S.o[S.cur])window.NDR?.enterCity(RT.cityLoc||0);else openStoryEpisode(0)};
+
 $('#mapFilters').addEventListener('click',e=>{
   const b=e.target.closest('[data-mf]');if(!b)return;
   document.querySelectorAll('#mapFilters .fbtn').forEach(x=>x.classList.toggle('on',x===b));
@@ -1375,21 +1567,25 @@ $('#bGarCity').onclick=()=>{window.NDR?.exitCity();openSheet('garage')};
 $('#bT').onclick=()=>{S.cityTod=((S.cityTod||0)+1)%5;save();say('СВЕТ: '+TOD_NAMES[S.cityTod],1.3)};
 $('#bCtl').onclick=()=>{S.set.ctl=S.set.ctl==='btn'?'joy':'btn';document.body.classList.toggle('btnctl',S.set.ctl==='btn');save();say(S.set.ctl==='btn'?'КНОПКИ ◀ ▶ + ПЕДАЛИ':'ДЖОЙСТИК',1.4)};
 
+// Мультитач 3 педалей (Сцепление, Тормоз, Газ) + шифтеры
 const hold=(k,on)=>{
   const R=RT.R;if(!R||R.ph==='finish')return;window.NDAudio?.init();
-  if(k==='gas')R.me.gas=on;if(k==='brake')R.me.brkOn=on;
-  if(on&&k==='up')shiftUp(R.me,true);if(on&&k==='down')shiftDown(R.me,true);
+  if(k==='gas')R.me.gas=on;
+  if(k==='brake')R.me.brkOn=on;
+  if(k==='clutch')R.me.clutch=on;
+  if(on&&k==='up')shiftUp(R.me,true);
+  if(on&&k==='down')shiftDown(R.me,true);
   if(on&&k==='n2o'&&(R.me.nt>0||R.me.infNit)&&R.ph==='go')R.me.nit=!R.me.nit;
 };
 const PT=new Map();
-function relAll(){PT.forEach(v=>v.el.classList.remove('pressed'));PT.clear();if(RT.R){RT.R.me.gas=false;RT.R.me.brkOn=false}if(RT.C){RT.C.brake=false;RT.C.nit=false;RT.C.drf=false;RT.C.gasB=false;RT.C.lt=false;RT.C.rt=false}}
-$('#racePanel').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-h]');if(!b)return;e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}PT.set(e.pointerId,{k:b.dataset.h,el:b});b.classList.add('pressed');hold(b.dataset.h,true);if(b.dataset.h==='gas')buzz()});
+function relAll(){PT.forEach(v=>v.el.classList.remove('pressed'));PT.clear();if(RT.R){RT.R.me.gas=false;RT.R.me.brkOn=false;RT.R.me.clutch=false}if(RT.C){RT.C.brake=false;RT.C.nit=false;RT.C.drf=false;RT.C.gasB=false;RT.C.lt=false;RT.C.rt=false}}
+$('#racePanel').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-h]');if(!b)return;e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}PT.set(e.pointerId,{k:b.dataset.h,el:b});b.classList.add('pressed');hold(b.dataset.h,true);if(b.dataset.h==='gas'||b.dataset.h==='clutch')buzz()});
 const ptUp=e=>{const v=PT.get(e.pointerId);if(!v)return;PT.delete(e.pointerId);v.el.classList.remove('pressed');if(![...PT.values()].some(x=>x.k===v.k))hold(v.k,false)};
 ['pointerup','pointercancel','lostpointercapture'].forEach(t=>$('#racePanel').addEventListener(t,ptUp));
 addEventListener('blur',relAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)relAll()});
 ['gesturestart','contextmenu'].forEach(t=>document.addEventListener(t,e=>{if(RT.R||RT.mode==='city')e.preventDefault()}));
-addEventListener('keydown',e=>{RT.K[e.code]=1;if(e.repeat)return;if(e.code==='Space')hold('gas',true);if(e.code==='ArrowUp'||e.code==='ShiftLeft')hold('up',true);if(e.code==='KeyN')hold('n2o',true);if(e.code==='ArrowDown')hold('down',true)});
-addEventListener('keyup',e=>{RT.K[e.code]=0;if(e.code==='Space')hold('gas',false)});
+addEventListener('keydown',e=>{RT.K[e.code]=1;if(e.repeat)return;if(e.code==='Space')hold('gas',true);if(e.code==='KeyC')hold('clutch',true);if(e.code==='KeyB')hold('brake',true);if(e.code==='ArrowUp'||e.code==='ShiftLeft')hold('up',true);if(e.code==='KeyN')hold('n2o',true);if(e.code==='ArrowDown')hold('down',true)});
+addEventListener('keyup',e=>{RT.K[e.code]=0;if(e.code==='Space')hold('gas',false);if(e.code==='KeyC')hold('clutch',false);if(e.code==='KeyB')hold('brake',false)});
 
 window.NDOnline.init({
   getProfile:()=>{const i=S.cur,s=stats(i),q=st(i);return{nick:S.nick,lvl:lvl(),elo:S.elo,car:i,hp:s.hp,w:s.w,col:q.c,ext:q.ext,plate:q.plate,clan:S.clan?.tag||'',clanCol:S.clan?.col||'#465066',loc:RT.cityLoc||0,status:RT.mode}},
@@ -1422,14 +1618,14 @@ window.ND={
         getOnline:()=>window.NDOnline.state,
         onSelectPOI:p=>showPOICard(p),
         onSelectDistrict:(dk,d)=>showDistrictCard(dk,d),
-        onTapEmpty:()=>$('#poiCard').classList.add('hidden')
+        onTapEmpty:()=>{$('#poiCard').classList.add('hidden');document.body.classList.remove('poi-open')}
       });
     }catch{}
     openSheet('map');
-    if(!S.intro)setTimeout(()=>openStoryEpisode(0),180);
+    if(!S.intro&&STORY_EPISODES.length)setTimeout(()=>openStoryEpisode(0),180);
     requestAnimationFrame(frame);
   }
 };
 </script>
-<script src="./render.js"></script>
+<script src="./render.js?v=6"></script>
 </body></html>
