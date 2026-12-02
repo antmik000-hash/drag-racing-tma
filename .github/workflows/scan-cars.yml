@@ -1,37 +1,38 @@
-name: Scan Cars
+name: Process and Scan Cars
 
 on:
   push:
     paths:
       - '**/cars/**'
-      - '**/scan_cars.js'
+      - '**/process_cars.py'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build-list:
+  process-cars:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: 20
-      - name: Run scan_cars.js
+          python-version: '3.11'
+      - name: Install Pillow & NumPy
+        run: pip install pillow numpy
+      - name: Process images and generate cars_list.js
         run: |
-          if [ -f "scan_cars.js" ]; then
-            node scan_cars.js
-          elif [ -f "drag-tma/scan_cars.js" ]; then
-            node drag-tma/scan_cars.js
+          if [ -f "process_cars.py" ]; then
+            python process_cars.py
+          elif [ -f "drag-tma/process_cars.py" ]; then
+            python drag-tma/process_cars.py
           else
-            echo "scan_cars.js не найден"
+            echo "process_cars.py не найден"
             exit 1
           fi
-      - name: Commit cars_list.js
+      - name: Commit processed cars
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          if [ -f "cars_list.js" ]; then git add cars_list.js; fi
-          if [ -f "drag-tma/cars_list.js" ]; then git add drag-tma/cars_list.js; fi
-          git diff --staged --quiet || (git commit -m "Auto-update cars_list.js" && git push)
+          git add -A
+          git diff --staged --quiet || (git commit -m "Auto-process cars to transparent webp" && git push)
