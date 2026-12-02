@@ -1228,7 +1228,7 @@
     openboss: e => openBossModal(e.dataset.v),
     openep: e => openStoryEpisode(+e.dataset.v),
     gtab: e => { RT.garTab = +e.dataset.v; },
-    tsub: e => { RT.tunSub = +e.dataset.v; },
+    tsub: e => { RT.tunSub = +e.dataset.v; RT.focusPart = null; },
     ssub: e => { RT.styleSub = +e.dataset.v; },
     shsub: e => { RT.shopSub = +e.dataset.v; },
     clsub: e => { RT.clanSub = +e.dataset.v; },
@@ -1236,15 +1236,12 @@
     goshop: () => openSheet('shop'),
     pickown: e => { const idx = +e.dataset.v; if (S.o[idx]) { S.cur = idx; RT.garYaw = 0; RT.stkSel = -1; window.NDR?.clearSpr(); } },
     fixtire: () => { const i = S.cur, q = st(i), fee = tireCost(i); if (S.o[i] && q.tire < 99 && S.cash >= fee) { S.cash -= fee; q.tire = 100; window.NDAudio?.beep(780, 0.1); say('НОВАЯ РЕЗИНА 100%!', 1.1); } },
-    usep: e => { const id = +e.dataset.v, idx = S.inv.findIndex(p => p.id === id); if (idx < 0) return; const p = S.inv[idx], u = st(S.cur).u; if ((u[p.u] || 0) >= 5) return; u[p.u] = Math.min(5, (u[p.u] || 0) + RAR[p.tier][2]); S.inv.splice(idx, 1); S.u++; window.NDAudio?.beep(880, 0.12); say('ДЕТАЛЬ УСТАНОВЛЕНА!', 1.1); },
-    sellp: e => { const id = +e.dataset.v, idx = S.inv.findIndex(p => p.id === id); if (idx < 0) return; S.cash += S.inv[idx].sell; S.inv.splice(idx, 1); },
-    craft: e => {
-      const tr = +e.dataset.v; if (tr >= 3) return;
-      const idxs = []; S.inv.forEach((p, k) => { if (p.tier === tr && idxs.length < 3) idxs.push(k); });
-      if (idxs.length < 3) return;
-      idxs.reverse().forEach(k => S.inv.splice(k, 1));
-      const np = rollPart(tr + 1); S.inv.push(np);
-      window.NDAudio?.beep(940, 0.15); buzz('medium'); say('СКРАФЧЕНО: ' + np.name, 1.5);
+    usep: e => {
+      const id = +e.dataset.v, idx = S.inv.findIndex(p => p.id === id); if (idx < 0) return;
+      const p = S.inv[idx], u = st(S.cur).u; if ((u[p.u] || 0) >= 5) return;
+      u[p.u] = Math.min(5, (u[p.u] || 0) + RAR[p.tier][2]);
+      RT.focusPart = p.u;
+      S.inv.splice(idx, 1); S.u++; window.NDAudio?.beep(880, 0.12); say('ДЕТАЛЬ УСТАНОВЛЕНА!', 1.1);
     },
     copen: e => openCase(+e.dataset.v, false),
     copenf: e => openCase(+e.dataset.v, true),
