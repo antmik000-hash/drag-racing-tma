@@ -393,65 +393,6 @@
   const PLATE_STYLES = [['Без номера', 0], ['РФ Стандарт', 1500], ['Блат Чёрный', 18000], ['Золотой VIP', 95000], ['JDM Япония', 24000], ['Европа EU', 21000]];
   const TOD_NAMES = ['АВТО', 'ДЕНЬ', 'ЗАКАТ', 'РАССВЕТ', 'НОЧЬ'];
 
-  // Авто-подхват всех машин и мотоциклов из cars_list.js (40 старых + 55 новых с любыми именами)
-  if (Array.isArray(window.ND_CAR_FILES) && window.ND_CAR_FILES.length) {
-    const MOTO_PRESETS = [
-      ['Cross Dirt 250', 68, 118, 42000, 2.05, 'b', 5, 'i4', 11500, 0, 'rwd', 'MOTO', 'Кроссовый байк: пушинкой летит через кочки и трамплины.'],
-      ['Suzuk Hayabusa Gen3', 197, 264, 1450000, 2.18, 'b', 6, 'i4', 11000, 0, 'rwd', 'MOTO', 'Легенда скоростных прямых: устойчивый и быстрый.'],
-      ['Ducat Panigal V4S', 215, 195, 2900000, 2.09, 'b', 6, 'v10', 14500, 0, 'rwd', 'MOTO', 'Литровый спортбайк: 215 л.с. на 195 кг и 14 500 об/мин.'],
-      ['Hondaa Monkey 125', 48, 104, 19500, 1.71, 'b', 4, 'i4', 9500, 0, 'rwd', 'MOTO', 'Компактный мини-байк для ночных улиц.']
-    ];
-    const EXTRA_AUTO = CARS.slice(28).filter(x => !x.bike);
-    const old40 = CARS.slice(0, 40);
-    const rebuilt = [];
-    let autoCursor = 0, motoCursor = 0;
-
-    window.ND_CAR_FILES.forEach((f, idx) => {
-      if (idx < 40 && !f.bike && old40[idx]) {
-        rebuilt.push({ ...old40[idx], src: f.src });
-      } else if (f.bike) {
-        const mp = MOTO_PRESETS[motoCursor % MOTO_PRESETS.length];
-        motoCursor++;
-        rebuilt.push({
-          n: mp[0], hp: mp[1], w: mp[2], pr: mp[3], len: mp[4], t: 'b', g: mp[6],
-          eng: mp[7], rpmMax: mp[8], tb: !!mp[9], drive: 'rwd', bike: true,
-          cls: 'MOTO', desc: mp[12], p: TP.b, src: f.src
-        });
-      } else {
-        const tpl = EXTRA_AUTO[autoCursor % EXTRA_AUTO.length];
-        const tierBump = Math.floor(autoCursor / EXTRA_AUTO.length);
-        autoCursor++;
-        rebuilt.push({
-          ...tpl,
-          n: tierBump ? `${tpl.n} GT${tierBump + 1}` : tpl.n,
-          hp: Math.round(tpl.hp * (1 + tierBump * 0.12)),
-          pr: Math.round(tpl.pr * (1 + tierBump * 0.35)),
-          bike: false,
-          src: f.src
-        });
-      }
-    });
-
-    if (rebuilt.length) {
-      CARS.length = 0;
-      rebuilt.forEach(c => CARS.push(c));
-      ORD.length = 0;
-      CARS.map((_, i) => i).sort((a, b) => CARS[a].pr - CARS[b].pr).forEach(i => ORD.push(i));
-      CC.length = 0;
-      CARS.forEach(c => {
-        if (c.bike) CC.push('MOTO');
-        else if (c.cls === 'X' || c.pr >= 10000000) CC.push('SUP');
-        else if (c.t === 'm') CC.push('MUS');
-        else if (c.cls === 'D' || c.cls === 'C') CC.push('CLS');
-        else if (/Nissei|Toyoda|Hondo|Mazdo|Subaro|Mitsubi|Datsin|Lexor/i.test(c.n)) CC.push('JDM');
-        else if (c.cls === 'S') CC.push('MOD');
-        else CC.push('EU');
-      });
-    }
-  }
-
-  window.NDData = {
-    // ===== ТОЧНАЯ ПРИВЯЗКА ВСЕХ 55 НОВЫХ ФАЙЛОВ ПО ИМЕНИ ФАЙЛА =====
   const NEW_55_BY_FILE = {
     '1796232378986': ['Lara Largus Wagon', 128, 1260, 18500, 4.47, 'u', 5, 'i4', 6800, 0, 'fwd', 'D', 'Вместительный универсал для дальних доставок и городских маршрутов.'],
     '1796232380919': ['Lara Vesta Sport', 155, 1240, 44000, 4.41, 'd', 5, 'i4', 7200, 0, 'fwd', 'C', 'Приёмистый седан с поджатой подвеской и уличным характером.'],
@@ -544,6 +485,8 @@
       });
     }
   }
+
+  window.NDData = {
     COL, LC, CLAN_COLS, TP, GEAR_SETS, CARS, STARTER_CARS, ORD, CLN, CC,
     DIST, trackElevation, trackGripAt,
     BOSSES, CHARACTERS, MAX_CHAR, bossPortraitImg, bossFullBodyImg,
