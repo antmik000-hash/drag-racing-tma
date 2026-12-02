@@ -114,11 +114,6 @@
     return im;
   }
 
-  // ===== ТОЧНАЯ ГЕОМЕТРИЯ КОЛЁС (измерена по исходным картинкам, 39 авто) =====
-  // flip=1: спрайт смотрит влево, при загрузке отражается так, чтобы перед был справа.
-  // rx/fx — центр заднего/переднего колеса как доля ширины кузова; rr/fr — радиус шины / ширина кузова.
-  const CAR_GEO = {"Nissei Skyrunner R-34":{"flip":0,"rx":0.2073,"fx":0.7984,"rr":0.0741,"fr":0.0741},"Toyoda Supreme MK-4":{"flip":0,"rx":0.2166,"fx":0.7969,"rr":0.0721,"fr":0.0728},"Hondo NX-Racer":{"flip":1,"rx":0.2068,"fx":0.7898,"rr":0.0716,"fr":0.0716},"Mazdo RZ-7 Rotary":{"flip":1,"rx":0.2166,"fx":0.8067,"rr":0.0763,"fr":0.0763},"Bayern M3 Coupe GT":{"flip":1,"rx":0.2118,"fx":0.8358,"rr":0.0761,"fr":0.0761},"Ferrara F-40 Corsa":{"flip":0,"rx":0.1943,"fx":0.7644,"rr":0.0762,"fr":0.0762},"Subaro Imprezo WRX":{"flip":0,"rx":0.2056,"fx":0.8013,"rr":0.0729,"fr":0.0718},"Mitsubi Lancer Evo":{"flip":1,"rx":0.203,"fx":0.791,"rr":0.0726,"fr":0.0743},"Porsha 930 Turbo":{"flip":0,"rx":0.2447,"fx":0.7875,"rr":0.0745,"fr":0.0745},"Lamborgin Countax":{"flip":0,"rx":0.1858,"fx":0.78,"rr":0.0721,"fr":0.072},"Chevrolette Camara SS":{"flip":0,"rx":0.2063,"fx":0.8215,"rr":0.0785,"fr":0.0779},"Dodgey Challenger R/T":{"flip":0,"rx":0.2155,"fx":0.8098,"rr":0.0749,"fr":0.0737},"Fordd Mustang Fastback":{"flip":1,"rx":0.2213,"fx":0.8146,"rr":0.0676,"fr":0.066},"Audy Quattro S1":{"flip":1,"rx":0.2309,"fx":0.7795,"rr":0.0748,"fr":0.0755},"Bugati Veyran 16.4":{"flip":0,"rx":0.1688,"fx":0.7901,"rr":0.0821,"fr":0.0801},"Datsin 240Z Fairlady":{"flip":0,"rx":0.2164,"fx":0.8068,"rr":0.0785,"fr":0.0757},"Volkswagon Golf GTI":{"flip":1,"rx":0.175,"fx":0.8019,"rr":0.073,"fr":0.0737},"Mini Cooperr S":{"flip":0,"rx":0.1446,"fx":0.8282,"rr":0.0771,"fr":0.0731},"Jeepa Wrangler 4x4":{"flip":0,"rx":0.2089,"fx":0.8401,"rr":0.0935,"fr":0.0935},"Hondo Civik Type-R":{"flip":1,"rx":0.1621,"fx":0.7948,"rr":0.078,"fr":0.0779},"Chevrolette Corvete C7":{"flip":1,"rx":0.1921,"fx":0.8031,"rr":0.08,"fr":0.0788},"Fordd GT-40 Le Mans":{"flip":0,"rx":0.1842,"fx":0.7681,"rr":0.0797,"fr":0.0792},"Audy R8 V10":{"flip":0,"rx":0.1683,"fx":0.785,"rr":0.0779,"fr":0.0792},"Mercedez AMG GT":{"flip":1,"rx":0.2161,"fx":0.8031,"rr":0.078,"fr":0.0769},"Paganni Zonta R":{"flip":1,"rx":0.1718,"fx":0.7811,"rr":0.0802,"fr":0.0772},"Lara 2101 Classic":{"flip":0,"rx":0.2447,"fx":0.8459,"rr":0.0751,"fr":0.0739},"Lara 2112 Hatch":{"flip":0,"rx":0.1851,"fx":0.8065,"rr":0.076,"fr":0.0754},"Lara Niva 4x4":{"flip":0,"rx":0.2082,"fx":0.8208,"rr":0.0967,"fr":0.0967},"Toyoda Sprinter 86":{"flip":0,"rx":0.229,"fx":0.8069,"rr":0.0707,"fr":0.0719},"Nissei Silvana S-15":{"flip":0,"rx":0.2108,"fx":0.7995,"rr":0.0759,"fr":0.0753},"Nissei Fairlady 350":{"flip":1,"rx":0.1895,"fx":0.82,"rr":0.0781,"fr":0.0781},"Mazdo Roadster MX":{"flip":0,"rx":0.2074,"fx":0.8079,"rr":0.0784,"fr":0.0784},"Hondo S-2K":{"flip":1,"rx":0.2065,"fx":0.8113,"rr":0.0799,"fr":0.0804},"Bayern M5 Sedan":{"flip":1,"rx":0.2076,"fx":0.8204,"rr":0.0684,"fr":0.072},"Mercedez 190 Sport":{"flip":1,"rx":0.2288,"fx":0.8423,"rr":0.0724,"fr":0.0731},"Lexor LF-X":{"flip":1,"rx":0.2003,"fx":0.7994,"rr":0.0781,"fr":0.0794},"Dodgey Viper GTS":{"flip":0,"rx":0.2232,"fx":0.8075,"rr":0.0776,"fr":0.0776},"Pontiak Firebolt TA":{"flip":0,"rx":0.2269,"fx":0.8078,"rr":0.073,"fr":0.0736},"McLaran F-1 GTR":{"flip":0,"rx":0.1373,"fx":0.7812,"rr":0.0767,"fr":0.0767}};
-
   // ===== АНАЛИЗ КОЛЁС И КОНТУРА (0.00px БИЕНИЯ НА ВСЕХ 40 АВТО) =====
   function analyzeSprite(cn, carIdx) {
     if (GEO[carIdx]) return GEO[carIdx];
@@ -202,19 +197,10 @@
     };
 
     const rw = findWheel(.08, .38, .205), fw = findWheel(.62, .92, .795);
-    let wr = Math.max(10, Math.min(bh * .242, (rw.r + fw.r) * .5));
-    let groundY = Math.max(rw.groundY, fw.groundY);
-    let wx1 = Math.max(minX + bw * .11, Math.min(minX + bw * .34, rw.cx));
-    let wx2 = Math.max(minX + bw * .66, Math.min(minX + bw * .89, fw.cx));
-    // Если для машины есть измеренная геометрия — она точнее эвристики по силуэту.
-    const G = CARS[carIdx] && CAR_GEO[CARS[carIdx].n];
-    if (G) {
-      wx1 = minX + bw * G.rx; wx2 = minX + bw * G.fx;
-      wr = bw * (G.rr + G.fr) * .5;
-      const gb = Math.max(botY[Math.round(wx1)] || 0, botY[Math.round(wx2)] || 0);
-      if (gb > 0) groundY = gb;
-    }
-    const wy = groundY - wr;
+    const wr = Math.max(10, Math.min(bh * .242, (rw.r + fw.r) * .5));
+    const groundY = Math.max(rw.groundY, fw.groundY), wy = groundY - wr;
+    const wx1 = Math.max(minX + bw * .11, Math.min(minX + bw * .34, rw.cx));
+    const wx2 = Math.max(minX + bw * .66, Math.min(minX + bw * .89, fw.cx));
     const stockTone = (rw.stockTone + fw.stockTone) * .5;
 
     let roofL = minX + bw * .32, roofR = minX + bw * .62;
@@ -509,9 +495,7 @@
     const cw = 480, ch = Math.max(40, Math.round(cw * im.naturalHeight / im.naturalWidth)), pad = Math.round(cw * .1);
     const cn = document.createElement('canvas'); cn.width = cw + pad * 2; cn.height = ch + pad * 2;
     const x = cn.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-    const GG = CAR_GEO[CARS[i].n];
-    if (GG && GG.flip) { x.save(); x.translate(cn.width, 0); x.scale(-1, 1); x.drawImage(im, pad, pad, cw, ch); x.restore(); }
-    else x.drawImage(im, pad, pad, cw, ch);
+    x.drawImage(im, pad, pad, cw, ch);
 
     const M = analyzeSprite(cn, i);
     const imgD = x.getImageData(0, 0, cn.width, cn.height), a = imgD.data;
