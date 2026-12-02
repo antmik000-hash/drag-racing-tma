@@ -6,10 +6,12 @@
 
   let ws = null, bc = null, reconnTimer = null, pingTimer = null, reconnDelay = 1500;
   let hooks = {};
+  const localPeers = new Map();
 
   const state = {
     connected: false,
-    mode: 'local', // 'ws' | 'p2p' | 'local'
+    authedTg: false,
+    mode: 'local', // 'ws' | 'local'
     myId: MY_TAB_ID,
     totalOnline: 1,
     byLoc: { 0: 1 },
@@ -18,13 +20,15 @@
     clanChat: [],
     incomingChallenge: null,
     activeRoomId: null,
-    p2p: {
-      peer: null, conn: null, code: '', role: '',
-      status: 'Не подключено', opp: null, readyMe: false, readyOpp: false
+    matchmaking: {
+      active: false,
+      startedAt: 0,
+      status: 'Не в поиске',
+      dist: 402
     }
   };
 
-  // ===== ПОДПИСАННЫЕ КОДЫ ПОДАРКОВ (РАБОТАЮТ И С СЕРВЕРОМ, И ОФФЛАЙН) =====
+  // ===== ПОДПИСАННЫЕ КОДЫ ПОДАРКОВ (АДМИНКА v3) =====
   function giftHash(str) {
     let h = 2166136261;
     for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
@@ -61,12 +65,18 @@
 
   function notify() { hooks.onUpdate?.(state); }
 
-  // ===== ЛОКАЛЬНАЯ СИНХРОНИЗАЦИЯ ВКЛАДОК (РЕАЛЬНЫЙ ОНЛАЙН ПРИ ТЕСТЕ В 2 ОКНАХ) =====
-  const localPeers = new Map(); // id -> { profile, ts }
+  function wsSend(obj) {
+    if (ws && ws.readyState === 1) {
+      try { ws.send(JSON.stringify(obj)); return true; } catch {}
+    }
+    return false;
+  }
+
+  // ===== ЛОКАЛЬНАЯ СИНХРОНИЗАЦИЯ ВКЛАДОК (ДЛЯ ТЕСТА БЕЗ ВНЕШНЕГО СЕРВЕРА) =====
   function initBroadcast() {
     if (typeof BroadcastChannel === 'undefined') return;
     try {
-      bc = new BroadcastChannel('night_drag_live_v4');
+      bc = new BroadcastChannel('night_drag_live_v5');
       bc.onmessage = e => {
         const msg = e.data;
         if (!msg || msg.from === MY_TAB_ID) return;
@@ -97,30 +107,23 @@
     const list = [];
     if (me) list.push({ ...me, id: MY_TAB_ID });
     for (const v of localPeers.values()) list.push(v.p);
-    if (state.p2p.conn?.open && state.p2p.opp) {
-      list.push({ ...state.p2p.opp, id: 'p2p_peer' });
-    }
     const byLoc = {};
     for (const p of list) byLoc[p.loc || 0] = (byLoc[p.loc || 0] || 0) + 1;
-    state.mode = state.p2p.conn?.open ? 'p2p' : 'local';
+    state.mode = 'local';
     state.players = list;
     state.totalOnline = list.length;
     state.byLoc = byLoc;
     notify();
   }
 
-  // ===== WEBSOCKET-КЛИЕНТ К SERVER.JS =====
-  function wsSend(obj) {
-    if (ws && ws.readyState === 1) {
-      try { ws.send(JSON.stringify(obj)); return true; } catch {}
-    }
-    return false;
-  }
-
+  // ===== WEBSOCKET К SERVER.JS (TELEGRAM AUTH + АВТОПОДБОР + АНТИЧИТ + ОБЛАЧНОЕ СОХРАНЕНИЕ) =====
   function disconnectWS() {
     clearTimeout(reconnTimer); clearInterval(pingTimer);
     if (ws) { try { ws.close(); } catch {} ws = null; }
     state.connected = false;
+    state.authedTg = false;
+    state.matchmaking.active = false;
+    state.matchmaking.status = 'Не в поиске';
     updateLocalPresence();
   }
 
@@ -128,18 +131,20 @@
     const target = url || getServerUrl();
     if (!target) { updateLocalPresence(); return; }
     clearTimeout(reconnTimer);
-    try {
-      ws = new WebSocket(target);
-    } catch {
-      updateLocalPresence(); return;
-    }
+    try { ws = new WebSocket(target); } catch { updateLocalPresence(); return; }
 
     ws.onopen = () => {
       state.connected = true;
       state.mode = 'ws';
       reconnDelay = 1500;
+      const tg = window.Telegram?.WebApp;
       const p = hooks.getProfile?.();
-      if (p) wsSend({ t: 'hello', p });
+      wsSend({
+        t: 'auth',
+        initData: tg?.initData || '',
+        tgUser: tg?.initDataUnsafe?.user || null,
+        p
+      });
       clearInterval(pingTimer);
       pingTimer = setInterval(() => wsSend({ t: 'ping' }), 20000);
       hooks.onToast?.('СЕРВЕР ОНЛАЙН ПОДКЛЮЧЁН', 1.5);
@@ -149,11 +154,20 @@
     ws.onmessage = e => {
       let msg; try { msg = JSON.parse(e.data); } catch { return; }
       if (!msg || !msg.t) return;
-      if (msg.t === 'welcome') { state.myId = msg.id; }
-      else if (msg.t === 'presence') {
+
+      if (msg.t === 'welcome') {
+        state.myId = msg.id;
+        state.authedTg = !!msg.authedTg;
+        if (msg.cloudSave) hooks.onCloudLoad?.(msg.cloudSave);
+        notify();
+      } else if (msg.t === 'presence') {
         state.totalOnline = msg.total || 1;
         state.byLoc = msg.byLoc || {};
         state.players = msg.players || [];
+        notify();
+      } else if (msg.t === 'mm_status') {
+        state.matchmaking.active = !!msg.active;
+        state.matchmaking.status = msg.status || (msg.active ? 'Поиск соперника...' : 'Остановлено');
         notify();
       } else if (msg.t === 'clans') {
         state.serverClans = msg.list || [];
@@ -180,10 +194,20 @@
         hooks.onToast?.(`${msg.nick} ОТКЛОНИЛ ВЫЗОВ`, 1.8);
       } else if (msg.t === 'race_start') {
         state.activeRoomId = msg.rid;
+        state.matchmaking.active = false;
+        state.matchmaking.status = 'Соперник найден!';
         state.incomingChallenge = null;
-        hooks.onRaceStart?.({ dk: msg.dk, dist: msg.dist, wet: msg.wet, opp: msg.opp, via: 'ws' });
+        hooks.onRaceStart?.({
+          rid: msg.rid, dk: msg.dk, dist: msg.dist, wet: msg.wet,
+          opp: msg.opp, serverAuth: true
+        });
+        notify();
       } else if (msg.t === 'race_state') {
         hooks.onRaceState?.(msg.s);
+      } else if (msg.t === 'race_result') {
+        // Официальный античит-вердикт от сервера!
+        state.activeRoomId = null;
+        hooks.onServerRaceResult?.(msg);
       } else if (msg.t === 'opp_left') {
         state.activeRoomId = null;
         hooks.onToast?.('СОПЕРНИК ВЫШЕЛ ИЗ ЗАЕЗДА', 1.8);
@@ -197,6 +221,7 @@
     ws.onclose = () => {
       clearInterval(pingTimer);
       state.connected = false;
+      state.matchmaking.active = false;
       ws = null;
       updateLocalPresence();
       if (getServerUrl()) {
@@ -206,101 +231,36 @@
     };
   }
 
-  // ===== LIVE P2P-КОМНАТЫ (РАБОТАЮТ НА VERCEL БЕЗ СЕРВЕРА) =====
-  function p2pLeave() {
-    try { state.p2p.conn?.close(); } catch {}
-    try { state.p2p.peer?.destroy(); } catch {}
-    state.p2p = { peer: null, conn: null, code: '', role: '', status: 'Не подключено', opp: null, readyMe: false, readyOpp: false };
-    updateLocalPresence();
-  }
-
-  function p2pBind(conn) {
-    state.p2p.conn = conn;
-    conn.on('open', () => {
-      state.p2p.status = 'Друг подключён!';
-      conn.send({ t: 'hello', p: hooks.getProfile?.() });
-      updateLocalPresence();
-    });
-    conn.on('data', msg => {
-      if (!msg || !msg.t) return;
-      if (msg.t === 'hello') {
-        state.p2p.opp = msg.p;
-        state.p2p.status = 'В комнате: ' + (msg.p.clan ? `[${msg.p.clan}] ` : '') + msg.p.nick;
-        updateLocalPresence();
-      } else if (msg.t === 'ready') {
-        state.p2p.readyOpp = true;
-        notify();
-        if (state.p2p.role === 'host' && state.p2p.readyMe) p2pLaunchHost();
-      } else if (msg.t === 'go') {
-        state.p2p.readyMe = false; state.p2p.readyOpp = false;
-        hooks.onRaceStart?.({ dk: msg.dk, dist: msg.dist, wet: msg.wet, opp: state.p2p.opp, via: 'p2p' });
-      } else if (msg.t === 'st') {
-        hooks.onRaceState?.(msg.s);
-      } else if (msg.t === 'gift') {
-        hooks.onGift?.(msg.g, true);
-      } else if (msg.t === 'clan_msg') {
-        state.clanChat.push(msg.entry);
-        hooks.onClanChat?.(msg.entry);
-        notify();
-      }
-    });
-    conn.on('close', () => {
-      state.p2p.status = 'Соперник вышел';
-      state.p2p.opp = null; state.p2p.readyOpp = false;
-      updateLocalPresence();
-    });
-  }
-
-  function p2pHost() {
-    if (typeof Peer === 'undefined') { hooks.onToast?.('P2P загружается...', 1.5); return; }
-    p2pLeave();
-    const code = String(1000 + Math.floor(Math.random() * 9000));
-    state.p2p.code = code; state.p2p.role = 'host'; state.p2p.status = 'Создаю комнату...';
-    notify();
-    try {
-      const peer = new Peer('ndrg-' + code);
-      state.p2p.peer = peer;
-      peer.on('open', () => { state.p2p.status = 'Код комнаты: ' + code; notify(); });
-      peer.on('connection', c => p2pBind(c));
-      peer.on('error', err => { state.p2p.status = 'Ошибка P2P (' + (err.type || 'retry') + ')'; notify(); });
-    } catch { state.p2p.status = 'Ошибка P2P'; notify(); }
-  }
-
-  function p2pJoin(code) {
-    code = String(code || '').replace(/\D/g, '').slice(0, 4);
-    if (code.length < 4) { hooks.onToast?.('ВВЕДИ 4 ЦИФРЫ КОДА', 1.3); return; }
-    if (typeof Peer === 'undefined') { hooks.onToast?.('P2P загружается...', 1.5); return; }
-    p2pLeave();
-    state.p2p.code = code; state.p2p.role = 'guest'; state.p2p.status = 'Подключение к ' + code + '...';
-    notify();
-    try {
-      const peer = new Peer();
-      state.p2p.peer = peer;
-      peer.on('open', () => p2pBind(peer.connect('ndrg-' + code, { reliable: false })));
-      peer.on('error', () => { state.p2p.status = 'Комната не найдена'; notify(); });
-    } catch { state.p2p.status = 'Ошибка подключения'; notify(); }
-  }
-
-  function p2pLaunchHost() {
-    const opts = hooks.getRaceOpts?.() || { dk: 0, dist: 402, wet: 0 };
-    state.p2p.conn?.send({ t: 'go', ...opts });
-    state.p2p.readyMe = false; state.p2p.readyOpp = false;
-    hooks.onRaceStart?.({ ...opts, opp: state.p2p.opp, via: 'p2p' });
-  }
-
-  function p2pReady() {
-    state.p2p.readyMe = true;
-    state.p2p.conn?.send({ t: 'ready' });
-    if (state.p2p.role === 'host' && state.p2p.readyOpp) p2pLaunchHost();
+  // ===== АВТОПОДБОР СОПЕРНИКА БЕЗ КОДОВ КОМНАТ =====
+  function joinMatchmaking(opts = {}) {
+    if (!state.connected) {
+      // Если отдельный WebSocket-сервер ещё не подключён — используем встроенный быстрый подбор
+      hooks.onLocalQuickMatch?.(opts);
+      return;
+    }
+    const p = hooks.getProfile?.();
+    state.matchmaking.active = true;
+    state.matchmaking.startedAt = Date.now();
+    state.matchmaking.dist = opts.dist === 804 ? 804 : 402;
+    state.matchmaking.status = 'Подбор соперника по уровню...';
+    wsSend({ t: 'mm_join', dist: state.matchmaking.dist, wet: opts.wet ? 1 : 0, p });
     notify();
   }
 
-  // ===== ЕДИНЫЕ ДЕЙСТВИЯ ДЛЯ UI =====
-  function pushPresence(loc, status) {
+  function leaveMatchmaking() {
+    if (state.matchmaking.active && state.connected) wsSend({ t: 'mm_leave' });
+    state.matchmaking.active = false;
+    state.matchmaking.status = 'Не в поиске';
+    notify();
+  }
+
+  // ===== ПОЗИЦИЯ НА КАРТЕ, ВЫЗОВЫ, ТЕЛЕМЕТРИЯ И ОБЛАЧНОЕ СОХРАНЕНИЕ =====
+  function pushPresence(loc, status, mapPos) {
     const p = hooks.getProfile?.();
     if (!p) return;
     p.loc = loc ?? p.loc ?? 0;
-    p.status = status || p.status || 'city';
+    p.status = status || p.status || 'map';
+    if (mapPos) { p.mx = mapPos.x; p.my = mapPos.y; }
     if (state.connected) wsSend({ t: 'presence', p });
     else {
       try { bc?.postMessage({ t: 'ping_tab', from: MY_TAB_ID, p: { ...p, id: MY_TAB_ID } }); } catch {}
@@ -308,13 +268,20 @@
     }
   }
 
+  let cloudTimer = 0;
+  function saveCloud(saveObj) {
+    if (!state.connected || !saveObj) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(() => {
+      wsSend({ t: 'cloud_save', data: saveObj });
+    }, 1200);
+  }
+
   function challengePlayer(targetId, opts) {
     if (state.connected) {
       wsSend({ t: 'challenge', to: targetId, dk: opts?.dk || 0, dist: opts?.dist || 402, wet: opts?.wet ? 1 : 0 });
-    } else if (targetId === 'p2p_peer' && state.p2p.conn?.open) {
-      p2pReady();
     } else {
-      hooks.onToast?.('Подключи WebSocket-сервер или P2P-комнату', 1.8);
+      hooks.onToast?.('Подключи WebSocket-сервер в Настройках для PvP', 1.8);
     }
   }
 
@@ -329,13 +296,22 @@
     const now = performance.now();
     if (!force && now - lastTelemetry < 45) return;
     lastTelemetry = now;
-    if (state.connected && state.activeRoomId) wsSend({ t: 'race_state', s });
-    else if (state.p2p.conn?.open) state.p2p.conn.send({ t: 'st', s });
+    if (state.connected && state.activeRoomId) {
+      wsSend({ t: 'race_state', rid: state.activeRoomId, s });
+    }
+  }
+
+  function submitRaceFinish(payload) {
+    if (state.connected && state.activeRoomId) {
+      wsSend({ t: 'race_finish', rid: state.activeRoomId, ...payload });
+      return true;
+    }
+    return false;
   }
 
   function leaveRace() {
     if (state.connected && state.activeRoomId) {
-      wsSend({ t: 'race_leave' });
+      wsSend({ t: 'race_leave', rid: state.activeRoomId });
       state.activeRoomId = null;
     }
   }
@@ -350,7 +326,6 @@
       state.clanChat.push(entry);
       if (state.clanChat.length > 60) state.clanChat.shift();
       try { bc?.postMessage({ t: 'clan_msg', from: MY_TAB_ID, entry }); } catch {}
-      if (state.p2p.conn?.open) state.p2p.conn.send({ t: 'clan_msg', entry });
       hooks.onClanChat?.(entry);
       notify();
     }
@@ -364,10 +339,6 @@
     if (state.connected) {
       wsSend({ t: 'admin_gift', secret: 'ADMIN777', to: toNick, gift });
       return 'ws';
-    }
-    if (state.p2p.conn?.open) {
-      state.p2p.conn.send({ t: 'gift', g: gift });
-      return 'p2p';
     }
     try { bc?.postMessage({ t: 'gift_in', from: MY_TAB_ID, gift }); } catch {}
     return 'code';
@@ -388,9 +359,9 @@
 
   window.NDOnline = {
     init, state, getServerUrl, setServerUrl, connectWS, disconnectWS,
-    pushPresence, challengePlayer, respondChallenge, sendRaceState, leaveRace,
+    pushPresence, saveCloud, joinMatchmaking, leaveMatchmaking,
+    challengePlayer, respondChallenge, sendRaceState, submitRaceFinish, leaveRace,
     sendClanChat, clanAction, sendAdminGift,
-    p2pHost, p2pJoin, p2pReady, p2pLeave,
     encodeGift, decodeGift
   };
 })();
