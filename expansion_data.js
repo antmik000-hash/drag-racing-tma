@@ -6,9 +6,26 @@
   D._expLoaded = true;
 
   // =========================================================================
-  // 1. ДОБАВЛЕНИЕ 3 НОВЫХ МАШИН (GT-R, FERRARI 812, ROLLS-ROYCE PHANTOM VIII)
+  // 0. БЕЗЛИМИТНЫЙ ГАРАЖ (УБИРАЕМ ОГРАНИЧЕНИЕ СЛОТОВ)
+  // =========================================================================
+  D.GARAGE_SLOT_BASE = 999;
+  D.GARAGE_SLOT_MAX = 999;
+  D.calcSlotCost = () => 0;
+
+  // =========================================================================
+  // 1. NISSAN 350Z + 3 НОВЫЕ МАШИНЫ (GT-R, FERRARI 812, ROLLS-ROYCE PHANTOM VIII)
   // =========================================================================
   const NEW_CARS = [
+    {
+      id: 'nissan_350z',
+      n: 'Nissan 350Z',
+      hp: 306, w: 1465, pr: 245000, len: 4.31, t: 'a', g: 6,
+      eng: 'v6', rpmMax: 7500, tb: false, drive: 'rwd', cls: 'B',
+      cat: 'JDM',
+      desc: 'Классическое заднеприводное купе Z33 — идеальный баланс под дрифт и уличный драг.',
+      matchRe: /350\s*z|z33|fairlady|ниссан\s*350/i,
+      wheelFix: { rx: 0.205, fx: 0.798, cy: 0.745, r: 0.081, lockAxle: true }
+    },
     {
       id: 'nissan_gtr_r35',
       n: 'Nissan GT-R R35',
@@ -17,7 +34,8 @@
       cat: 'JDM',
       desc: 'Легендарный «Годзилла» с полным приводом ATTESA и молниеносным стартом.',
       src: 'cars/custom/nissan_gtr.jpg',
-      wheelFix: { rx: 0.200, fx: 0.820, cy: 0.755, r: 0.094, lockAxle: true }
+      matchRe: /gt-?r\s*r?35/i,
+      wheelFix: { rx: 0.196, fx: 0.817, cy: 0.755, r: 0.078, lockAxle: true }
     },
     {
       id: 'ferrari_812_sf',
@@ -27,7 +45,8 @@
       cat: 'SUP',
       desc: 'Атмосферный V12 на 8900 об/мин — итальянская пуля на длинной прямой.',
       src: 'cars/custom/ferrari_812.jpg',
-      wheelFix: { rx: 0.201, fx: 0.793, cy: 0.760, r: 0.095, lockAxle: true }
+      matchRe: /812\s*superfast/i,
+      wheelFix: { rx: 0.201, fx: 0.801, cy: 0.760, r: 0.080, lockAxle: true }
     },
     {
       id: 'rr_phantom_viii',
@@ -40,7 +59,8 @@
       topSpeedMul: 1.34,
       desc: 'Абсолютный король скорости за $5B. Секретный битурбо V12 и карбон-титановое шасси.',
       src: 'cars/custom/rr_phantom8.jpg',
-      wheelFix: { rx: 0.199, fx: 0.852, cy: 0.750, r: 0.088, lockAxle: true }
+      matchRe: /phantom\s*viii/i,
+      wheelFix: { rx: 0.207, fx: 0.858, cy: 0.750, r: 0.071, lockAxle: true }
     }
   ];
 
@@ -49,11 +69,17 @@
   if (!Array.isArray(D.CC)) D.CC = [];
 
   for (const nc of NEW_CARS) {
-    const exists = D.CARS.findIndex(c => c && (c.id === nc.id || c.n === nc.n));
+    const exists = D.CARS.findIndex(c => c && (
+      c.id === nc.id || c.n === nc.n ||
+      (nc.matchRe && (nc.matchRe.test(c.n || '') || nc.matchRe.test(c.src || '')))
+    ));
     if (exists >= 0) {
-      Object.assign(D.CARS[exists], nc);
-      D.CC[exists] = nc.cat;
-    } else {
+      // Если 350Z уже есть в основном каталоге — сохраняем его родную картинку src, но ставим точный wheelFix
+      const keepSrc = D.CARS[exists].src;
+      Object.assign(D.CARS[exists], nc.src ? nc : { wheelFix: nc.wheelFix });
+      if (!nc.src && keepSrc) D.CARS[exists].src = keepSrc;
+      if (!D.CC[exists]) D.CC[exists] = nc.cat;
+    } else if (nc.src) {
       const idx = D.CARS.length;
       D.CARS.push(nc);
       D.CC[idx] = nc.cat;
@@ -61,10 +87,8 @@
     }
   }
 
-  // Сортируем витрину салона по цене, чтобы Phantom VIII стоял на самом верху как вершина
   D.ORD.sort((a, b) => (D.CARS[a]?.pr || 0) - (D.CARS[b]?.pr || 0));
 
-  // Перекрываем расчёт мощности: Phantom VIII ($5B) получает свой абсолютный лимит до 5600 л.с.
   const origCalcHp = D.calcRealisticHp;
   D.calcRealisticHp = (baseHp, u, swapId = 0, cls = 'D', turboHp = 100) => {
     const isPhantom = baseHp >= 3000;
@@ -81,13 +105,13 @@
   };
 
   // =========================================================================
-  // 2. ФИКС ПОСАДКИ ДИСКОВ ДЛЯ NISSAN 350Z И НОВЫХ МОДЕЛЕЙ
+  // 2. ФИКС ПОСАДКИ ДИСКОВ (СРАБАТЫВАЕТ ПО ИМЕНИ, ФАЙЛУ ИЛИ ПОЛЮ wheelFix)
   // =========================================================================
   const WHEEL_FIX_PATTERNS = [
-    { re: /350\s*z|fairlady\s*z|z33/i, fix: { rx: 0.212, fx: 0.788, cy: 0.745, r: 0.089, lockAxle: true } },
-    { re: /gt-?r\s*r?35/i,             fix: { rx: 0.200, fx: 0.820, cy: 0.755, r: 0.094, lockAxle: true } },
-    { re: /812\s*superfast/i,          fix: { rx: 0.201, fx: 0.793, cy: 0.760, r: 0.095, lockAxle: true } },
-    { re: /phantom\s*viii/i,           fix: { rx: 0.199, fx: 0.852, cy: 0.750, r: 0.088, lockAxle: true } }
+    { re: /350\s*z|z33|fairlady|ниссан\s*350/i, fix: { rx: 0.205, fx: 0.798, cy: 0.745, r: 0.081, lockAxle: true } },
+    { re: /gt-?r\s*r?35/i,                     fix: { rx: 0.196, fx: 0.817, cy: 0.755, r: 0.078, lockAxle: true } },
+    { re: /812\s*superfast/i,                  fix: { rx: 0.201, fx: 0.801, cy: 0.760, r: 0.080, lockAxle: true } },
+    { re: /phantom\s*viii/i,                   fix: { rx: 0.207, fx: 0.858, cy: 0.750, r: 0.071, lockAxle: true } }
   ];
 
   D.CARS.forEach(c => {
@@ -98,7 +122,10 @@
 
   D.getWheelFix = carIdx => {
     const c = D.CARS[carIdx];
-    return c?.wheelFix || null;
+    if (!c) return null;
+    if (c.wheelFix) return c.wheelFix;
+    const hit = WHEEL_FIX_PATTERNS.find(p => p.re.test(c.n || '') || p.re.test(c.src || ''));
+    return hit ? hit.fix : null;
   };
 
   // =========================================================================
