@@ -20,6 +20,17 @@ body.inrace #mapCv,body.city #mapCv,body.drift #mapCv{display:none}
 .ico-btn:active{transform:scale(.94)}
 body.inrace #top .map-only,body.city #top .map-only,body.drift #top .map-only{display:none}
 
+/* АВАТАРКИ */
+.ava-mini{width:18px;height:18px;border-radius:5px;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid var(--line2);background:#121622}
+.ava-mini svg{width:100%;height:100%;display:block}
+.ava-badge{width:46px;height:46px;border-radius:10px;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border:1.5px solid var(--line2);background:#121622}
+.ava-badge.sm{width:30px;height:30px;border-radius:7px}
+.ava-badge svg{width:100%;height:100%;display:block}
+.ava-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ava-tile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 4px;border-radius:8px;background:#111520;border:1px solid var(--line);cursor:pointer;text-align:center}
+.ava-tile.on{border-color:var(--acc);background:rgba(217,154,56,.16)}
+.ava-tile .an{font:700 8.5px "Inter",sans-serif;color:#eef2fa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:74px}
+
 #mapTools{position:fixed;left:50%;transform:translateX(-50%);top:calc(52px + env(safe-area-inset-top));width:100%;max-width:520px;padding:0 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:6px;pointer-events:none;z-index:8}
 #mapTools>*{pointer-events:auto}
 body.sheet-open #mapTools,body.inrace #mapTools,body.city #mapTools,body.drift #mapTools{display:none}
@@ -94,10 +105,11 @@ h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .sw.locked::after{content:"$";font-size:9px;background:rgba(0,0,0,.62);padding:1px 3px;border-radius:3px}
 .ext-btn{flex-direction:column;gap:2px;padding:7px 3px;font-size:10px;line-height:1.15}
 .ext-pr{font:700 8px "JetBrains Mono",monospace;opacity:.85}
-.rim-tile,.starter-card{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;border-radius:8px;background:#121622;border:1px solid var(--line2);cursor:pointer;text-align:center}
-.rim-tile.on,.starter-card.on{border-color:var(--acc);background:rgba(217,154,56,.18)}
+.rim-tile,.starter-card,.vinyl-tile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border-radius:8px;background:#121622;border:1px solid var(--line2);cursor:pointer;text-align:center}
+.rim-tile.on,.starter-card.on,.vinyl-tile.on{border-color:var(--acc);background:rgba(217,154,56,.18)}
 .rim-tile img{width:46px;height:46px;object-fit:contain;border-radius:50%}
 .starter-card img{width:100%;height:42px;object-fit:contain}
+.vinyl-tile img{width:100%;height:44px;object-fit:cover;border-radius:5px;border:1px solid var(--line)}
 .hidden{display:none!important}
 .ctag{font:700 9.5px "JetBrains Mono",monospace;padding:2px 5px;border-radius:4px;color:#fff;display:inline-block}
 .dot-on{width:7px;height:7px;border-radius:50%;background:var(--grn);display:inline-block}
@@ -107,17 +119,21 @@ h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .stat-bars{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#0f131d;border:1px solid var(--line);border-radius:8px;padding:7px 8px}
 .stat-bars .sb-lbl{font-size:9px;color:var(--mut);margin-bottom:3px;display:flex;justify-content:space-between}
 
-/* ГАРАЖ, БЕЗЛИМИТНЫЙ ТЮНИНГ И СВАПЫ */
-.gar-hero{background:linear-gradient(180deg,#161b28,#111520);border:1px solid var(--line2);border-radius:11px;padding:11px;display:flex;flex-direction:column;gap:9px}
+/* ГАРАЖ, СЛОТЫ, АТМОСФЕРА, ТОПЛИВО И ТУРБИНА */
+.gar-hero{background:linear-gradient(180deg,#161b28,#111520);border:1px solid var(--line2);border-radius:11px;padding:11px;display:flex;flex-direction:column;gap:8px}
 .gar-specs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 .gar-spec{background:#0c0f16;border:1px solid var(--line);border-radius:7px;padding:6px 4px;text-align:center}
 .gar-spec span{display:block;font-size:8.5px;color:var(--mut);margin-bottom:2px}
 .gar-spec b{font:700 11px "JetBrains Mono",monospace;color:#fff}
+.maint-box{display:flex;flex-direction:column;gap:6px;background:#0d1018;border:1px solid var(--line);border-radius:8px;padding:8px}
+.maint-row{display:flex;align-items:center;gap:7px}
+.maint-row .mlbl{width:88px;font:700 9.5px "JetBrains Mono",monospace;color:#cfd6e6;flex-shrink:0}
 .gar-dock{display:flex;gap:7px;overflow-x:auto;padding-bottom:3px}
 .gar-dock::-webkit-scrollbar{height:3px}
 .gar-dock::-webkit-scrollbar-thumb{background:#2d3548;border-radius:3px}
 .gar-car-slot{flex:0 0 118px;padding:6px;border-radius:9px;background:#121622;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
 .gar-car-slot.on{border-color:var(--crim2);background:linear-gradient(180deg,rgba(158,38,52,.26),#141824)}
+.gar-car-slot.empty{border-style:dashed;border-color:var(--line2);justify-content:center;color:var(--mut);min-height:86px}
 .gar-car-slot img{width:98px;height:44px;object-fit:contain}
 .gar-car-slot .gn{font:700 9px "Inter",sans-serif;color:#eef2fa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:106px}
 .gar-car-slot .gp{font:600 8px "JetBrains Mono",monospace;color:var(--acc)}
@@ -127,11 +143,19 @@ h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .gar-tile.ws{grid-column:span 2;background:linear-gradient(135deg,rgba(158,38,52,.42),#171c28 70%);border-color:var(--crim2)}
 .gar-tile b{font:700 11.5px "Inter",sans-serif;color:#fff}
 .gar-tile span{font:500 9.5px "Inter",sans-serif;color:#9aa4b8}
+.theme-card{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;border-radius:8px;background:#10141f;border:1px solid var(--line);border-left:3px solid var(--tc,#9e2634)}
+.theme-card.on{border-color:var(--acc);background:linear-gradient(90deg,rgba(217,154,56,.14),#111522)}
 .part-card{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:8px;background:#111520;border:1px solid var(--line);border-left:3px solid currentColor}
 .part-ico{width:34px;height:34px;border-radius:7px;background:#181e2c;border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .part-ico svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9}
 .swap-card{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;border-radius:8px;background:#10141f;border:1px solid var(--line)}
 .swap-card.on{border-color:var(--acc);background:linear-gradient(90deg,rgba(217,154,56,.16),#111522)}
+
+/* МИНИ-ИВЕНТЫ, ЧЁРНЫЙ ГРУЗ, НЕЛЕГАЛКИ И РЕВАНШИ */
+.event-banner{border:1px solid var(--evc,var(--acc));background:linear-gradient(135deg,rgba(158,38,52,.22),#131722 72%);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:5px}
+.risk-card{border-left:3px solid var(--acc);background:linear-gradient(135deg,rgba(217,154,56,.10),#141824 68%)}
+.illegal-card{border-left:3px solid var(--crim2);background:linear-gradient(135deg,rgba(184,50,66,.14),#141824 68%)}
+.rematch-box{border:1px solid var(--crim2);background:rgba(158,38,52,.14);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px}
 
 /* ТОП-ЛИСТ И ВИТРИНА ЛУЧШЕЙ МАШИНЫ В ПРОФИЛЕ */
 .showcase-box{display:flex;align-items:center;gap:10px;padding:9px;border-radius:9px;background:linear-gradient(135deg,rgba(158,38,52,.22),#0f131d 70%);border:1px solid var(--line2)}
@@ -144,7 +168,7 @@ h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .lb-rank.r3{background:rgba(196,120,62,.22);border-color:#cd7f32;color:#e3a262}
 .lb-car-img{width:62px;height:30px;object-fit:contain;flex-shrink:0;background:#0b0e15;border:1px solid var(--line);border-radius:5px;padding:2px}
 
-/* НОВЫЙ 3D-ВИЗУАЛ ПОРТОВЫХ КОНТЕЙНЕРОВ */
+/* 3D-ВИЗУАЛ ПОРТОВЫХ КОНТЕЙНЕРОВ */
 .cnt-tier-card{border-left:3px solid var(--cc,#d99a38)}
 .cnt-mini-head{display:flex;align-items:center;gap:8px}
 .cnt-mini-box{width:46px;height:34px;border-radius:6px;border:1.5px solid var(--cc,#d99a38);background:repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 5px,rgba(0,0,0,.22) 5px 10px),linear-gradient(180deg,#242c3e,#141925);display:flex;align-items:center;justify-content:center;flex-shrink:0}
