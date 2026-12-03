@@ -85,7 +85,7 @@ body.inrace #nav,body.city #nav,body.drift #nav{display:none}
 h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .badge{font:700 9px "JetBrains Mono",monospace;padding:2px 6px;border-radius:4px;background:#1e2433;color:#d6dce8;border:1px solid #323b50;white-space:nowrap}
 .r0{color:#cfd6e0;border-color:#4b5563}.r1{color:#6cb4e8;border-color:#3a6f9c}.r2{color:#b596e8;border-color:#694fa3}.r3{color:#e8ba4a;border-color:#9e731c}
-.pips{font:700 11px "JetBrains Mono",monospace;color:var(--acc);letter-spacing:1.5px}
+.pips{font:700 11px "JetBrains Mono",monospace;color:var(--acc);letter-spacing:1.2px}
 .tbar{height:6px;background:#1f2536;border-radius:4px;overflow:hidden;flex:1}
 .tbar>div{height:100%;border-radius:4px;transition:width .25s}
 .text-input,select.text-input{width:100%;background:#0c0f16;border:1px solid var(--line2);border-radius:6px;padding:7px 8px;color:#eef2fa;font:600 11px "JetBrains Mono",monospace}
@@ -107,7 +107,7 @@ h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .stat-bars{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#0f131d;border:1px solid var(--line);border-radius:8px;padding:7px 8px}
 .stat-bars .sb-lbl{font-size:9px;color:var(--mut);margin-bottom:3px;display:flex;justify-content:space-between}
 
-/* ГАРАЖ И АВТОМАСТЕРСКАЯ */
+/* ГАРАЖ, БЕЗЛИМИТНЫЙ ТЮНИНГ И СВАПЫ */
 .gar-hero{background:linear-gradient(180deg,#161b28,#111520);border:1px solid var(--line2);border-radius:11px;padding:11px;display:flex;flex-direction:column;gap:9px}
 .gar-specs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 .gar-spec{background:#0c0f16;border:1px solid var(--line);border-radius:7px;padding:6px 4px;text-align:center}
@@ -130,27 +130,52 @@ h2{margin:0;font-size:13px;font-weight:700;color:#fff;line-height:1.2}
 .part-card{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:8px;background:#111520;border:1px solid var(--line);border-left:3px solid currentColor}
 .part-ico{width:34px;height:34px;border-radius:7px;background:#181e2c;border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .part-ico svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9}
+.swap-card{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;border-radius:8px;background:#10141f;border:1px solid var(--line)}
+.swap-card.on{border-color:var(--acc);background:linear-gradient(90deg,rgba(217,154,56,.16),#111522)}
 
-/* ПОРТОВЫЕ КОНТЕЙНЕРЫ: ПЛОМБЫ, СТВОРКИ, ЛУЧИ, ТЕНЬ И СВЕЧЕНИЕ */
-.cnt-box-preview{position:relative;height:78px;border-radius:9px;border:2px solid var(--cc,#d99a38);background:repeating-linear-gradient(90deg,#1a1f2c 0 12px,#131722 12px 24px);overflow:hidden;display:flex;align-items:center;justify-content:center}
-.cnt-seal{position:relative;z-index:3;padding:4px 10px;border-radius:4px;background:rgba(10,12,18,.92);border:1px solid var(--cc,#d99a38);color:#fff;font-weight:700;font-size:11px;letter-spacing:1.2px;box-shadow:0 2px 10px rgba(0,0,0,.6)}
-.cnt-stage{position:relative;min-height:166px;border-radius:10px;border:1.5px solid var(--line2);background:radial-gradient(circle at 50% 55%,#1d2436,#080a0f 82%);overflow:hidden;display:flex;align-items:center;justify-content:center;padding:12px}
-.cnt-door{position:absolute;top:0;bottom:0;width:50.5%;background:repeating-linear-gradient(90deg,#22293b 0 10px,#161b26 10px 20px);border:1px solid #3c4761;z-index:4;transition:transform .8s cubic-bezier(.22,.92,.28,1)}
-.cnt-door.left{left:0;border-right:2px solid #090b10}
-.cnt-door.right{right:0;border-left:2px solid #090b10}
-.cnt-lock{position:absolute;top:50%;transform:translateY(-50%);width:7px;height:26px;border-radius:2px;background:#d99a38;box-shadow:0 0 8px rgba(217,154,56,.6)}
-.cnt-door.left .cnt-lock{right:6px}
-.cnt-door.right .cnt-lock{left:6px}
-.cnt-stage.opened .cnt-door.left{transform:translateX(-96%)}
-.cnt-stage.opened .cnt-door.right{transform:translateX(96%)}
-.cnt-beams{position:absolute;inset:0;background:conic-gradient(from 0deg at 50% 50%,transparent 0deg,rgba(255,215,120,.14) 25deg,transparent 55deg,rgba(255,215,120,.12) 190deg,transparent 230deg);opacity:0;transition:opacity .6s;pointer-events:none;z-index:1}
-.cnt-stage.opened .cnt-beams{opacity:1}
+/* ТОП-ЛИСТ И ВИТРИНА ЛУЧШЕЙ МАШИНЫ В ПРОФИЛЕ */
+.showcase-box{display:flex;align-items:center;gap:10px;padding:9px;border-radius:9px;background:linear-gradient(135deg,rgba(158,38,52,.22),#0f131d 70%);border:1px solid var(--line2)}
+.showcase-box img{width:116px;height:56px;object-fit:contain;flex-shrink:0;filter:drop-shadow(0 4px 10px rgba(0,0,0,.65))}
+.lb-row{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;background:#111520;border:1px solid var(--line)}
+.lb-row.me{border-color:var(--acc);background:linear-gradient(90deg,rgba(217,154,56,.15),#121622)}
+.lb-rank{width:26px;height:26px;border-radius:6px;background:#1b2131;border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;font:700 10.5px "JetBrains Mono",monospace;color:#cfd6e6;flex-shrink:0}
+.lb-rank.r1{background:rgba(217,154,56,.24);border-color:#e8ba4a;color:#f5d061}
+.lb-rank.r2{background:rgba(180,192,212,.18);border-color:#b8c4d8;color:#eef2fa}
+.lb-rank.r3{background:rgba(196,120,62,.22);border-color:#cd7f32;color:#e3a262}
+.lb-car-img{width:62px;height:30px;object-fit:contain;flex-shrink:0;background:#0b0e15;border:1px solid var(--line);border-radius:5px;padding:2px}
+
+/* НОВЫЙ 3D-ВИЗУАЛ ПОРТОВЫХ КОНТЕЙНЕРОВ */
+.cnt-tier-card{border-left:3px solid var(--cc,#d99a38)}
+.cnt-mini-head{display:flex;align-items:center;gap:8px}
+.cnt-mini-box{width:46px;height:34px;border-radius:6px;border:1.5px solid var(--cc,#d99a38);background:repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 5px,rgba(0,0,0,.22) 5px 10px),linear-gradient(180deg,#242c3e,#141925);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.cnt-mini-box span{font:700 8px "JetBrains Mono",monospace;color:#fff;background:rgba(9,11,16,.84);padding:1px 3px;border-radius:2px}
+.cnt-dock-scene,.cnt-3d-stage{border-radius:10px;border:1.5px solid var(--cc,#d99a38);background:#090c12;overflow:hidden;display:flex;flex-direction:column}
+.cnt-crane-bar{background:linear-gradient(180deg,#1c2231,#111520);border-bottom:1px solid #2b3346;padding:4px 8px;text-align:center}
+.cnt-crane-bar span{font:700 8.5px "JetBrains Mono",monospace;color:#cfd6e6;letter-spacing:1px}
+.cnt-hazard-strip{height:8px;background:repeating-linear-gradient(-45deg,#d99a38 0 8px,#14171f 8px 16px);opacity:.85}
+.cnt-3d-shell{position:relative;height:96px;perspective:720px;background:#0b0e15;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.cnt-3d-inner{position:relative;min-height:178px;perspective:820px;background:radial-gradient(ellipse at 50% 62%,#1e2638 0%,#080a10 78%);display:flex;align-items:center;justify-content:center;padding:12px;overflow:hidden}
+.cnt-3d-door{position:absolute;top:0;bottom:0;width:50.5%;background:repeating-linear-gradient(90deg,#252d40 0 11px,#181e2c 11px 22px);border:1.5px solid #404c68;z-index:4;transition:transform .85s cubic-bezier(.2,.9,.26,1),filter .6s;box-shadow:inset 0 0 18px rgba(0,0,0,.55)}
+.cnt-3d-door.left{left:0;transform-origin:left center;border-right:2px solid #090b10}
+.cnt-3d-door.right{right:0;transform-origin:right center;border-left:2px solid #090b10}
+.cnt-3d-stage.opened .cnt-3d-door.left{transform:rotateY(-106deg);filter:brightness(.65)}
+.cnt-3d-stage.opened .cnt-3d-door.right{transform:rotateY(106deg);filter:brightness(.65)}
+.cnt-rod{position:absolute;top:8px;bottom:8px;width:4px;border-radius:2px;background:linear-gradient(180deg,#cfd6e6,#586278);box-shadow:0 0 4px rgba(0,0,0,.6)}
+.cnt-3d-door.left .cnt-rod{right:10px}.cnt-3d-door.left .cnt-rod.r2{right:22px}
+.cnt-3d-door.right .cnt-rod{left:10px}.cnt-3d-door.right .cnt-rod.r2{left:22px}
+.cnt-padlock{position:relative;z-index:5;padding:5px 11px;border-radius:5px;background:rgba(10,13,20,.94);border:1.5px solid var(--cc,#d99a38);color:#fff;font:700 10.5px "JetBrains Mono",monospace;letter-spacing:1.2px;box-shadow:0 3px 12px rgba(0,0,0,.75)}
+.cnt-turntable{position:absolute;bottom:14px;width:74%;height:26px;border-radius:50%;background:radial-gradient(ellipse at 50% 50%,rgba(255,255,255,.12),rgba(9,11,16,.85) 75%);border:1px solid rgba(255,255,255,.14);z-index:1}
+.cnt-3d-stage.revealed .cnt-turntable{border-color:var(--rc,#d99a38);box-shadow:0 0 18px var(--rc,#d99a38)}
+.cnt-beams{position:absolute;inset:0;background:conic-gradient(from 0deg at 50% 50%,transparent 0deg,rgba(255,215,120,.14) 24deg,transparent 54deg,rgba(255,215,120,.12) 190deg,transparent 230deg);opacity:0;transition:opacity .6s;pointer-events:none;z-index:1}
+.cnt-3d-stage.opened .cnt-beams{opacity:1}
 .cnt-glow{position:absolute;inset:0;background:radial-gradient(circle at 50% 55%,var(--rc,#d99a38),transparent 68%);opacity:0;transition:opacity .55s ease;pointer-events:none;z-index:1}
-.cnt-stage.revealed .cnt-glow{opacity:.34}
+.cnt-3d-stage.revealed .cnt-glow{opacity:.36}
 .cnt-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6}
 .cnt-flash.go{animation:cntFlash .65s ease-out forwards}
 @keyframes cntFlash{0%{opacity:.85}100%{opacity:0}}
-.cnt-sparks{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(255,190,65,.32),transparent 60%);animation:sparkPulse .35s infinite alternate;z-index:3;pointer-events:none}
+.cnt-torch{position:absolute;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle,#fff 0%,#ffcc55 42%,rgba(255,115,30,0) 75%);z-index:6;animation:torchCut .85s ease-in-out infinite alternate}
+@keyframes torchCut{0%{transform:translate(-6px,-18px) scale(.9)}100%{transform:translate(6px,18px) scale(1.25)}}
+.cnt-sparks{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(255,190,65,.32),transparent 60%);animation:sparkPulse .32s infinite alternate;z-index:5;pointer-events:none}
 @keyframes sparkPulse{from{opacity:.35;transform:scale(.96)}to{opacity:.9;transform:scale(1.04)}}
 .cnt-car-wrap{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
 .cnt-car-wrap img{width:214px;height:88px;object-fit:contain;transition:filter .65s ease,transform .55s cubic-bezier(.2,1.15,.35,1)}
@@ -248,7 +273,7 @@ body.flip.btnctl #cbL{left:auto;right:12px}
 body.city.btnctl .cbtn.ped-g{display:inline-flex}
 .cbtn.drf{width:62px;height:42px;border-color:var(--acc);color:var(--acc);border-radius:10px}
 .cbtn.n2{width:54px;height:42px;border-color:var(--blu);color:#8ad2ff;border-radius:10px}
-.cbtn.sm{height:30px;padding:0 10px;border-radius:15px;font-size:9.5px;border-width:1px}
+.cbtn.sm{height:30px;padding:0 9px;border-radius:15px;font-size:9px;border-width:1px}
 
 /* МОБИЛЬНОЕ УПРАВЛЕНИЕ 2.5D ДРИФТА */
 #driftTop{position:fixed;left:10px;right:10px;top:calc(54px + env(safe-area-inset-top));display:none;justify-content:space-between;align-items:center;gap:8px;z-index:12;pointer-events:none}
