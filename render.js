@@ -732,6 +732,17 @@
 
     stripWhiteBg(x, cn.width, cn.height);
     const M = analyzeSprite(cn, i);
+    const _wf = window.NDData?.getWheelFix?.(i);
+    if (_wf && _wf.lockAxle && !M._wfApplied) {
+      const _lx = M.minX ?? pad;
+      const _bw = M.bw ?? ((M.maxX != null && M.minX != null) ? (M.maxX - M.minX) : cw);
+      const _by = M.maxY ?? ((M.minY != null && M.bh != null) ? (M.minY + M.bh) : (M.wy + M.wr));
+      M.wx1 = _lx + _bw * _wf.rx;
+      M.wx2 = _lx + _bw * _wf.fx;
+      M.wr = _bw * _wf.r;
+      M.wy = _by - M.wr * 1.04;
+      M._wfApplied = true;
+    }
 
     // Сохраняем родные заводские колёса спрайта, чтобы при стоке (rim=0) они идеально совпадали и крутились
     const stockWheelR = extractWheelPatch(cn, M.wx1, M.wy, M.wr * 1.01);
