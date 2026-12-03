@@ -17,7 +17,7 @@
     getTimeOfDay, wearTires, tireCost, startRace, streetBasePrize,
     clanCashMult, enterGarage, start
   } = ND;
-  const { COL, CARS, DIST, TOD_NAMES, trackElevation, trackGripAt } = DATA;
+  const { COL, CARS, DIST, trackElevation, trackGripAt } = DATA;
 
   let lowQuality = !!S.set?.lowQ;
   const getMaxDpr = () => (lowQuality ? 1.5 : 3.0);
@@ -111,27 +111,44 @@
     return isBike ? (MOTO_THUMBS[idx] || '') : (WHEEL_THUMBS[idx] || '');
   }
 
-  function getFallbackWheel(carIdx, stockTone) {
-    const k = (carIdx % 3) + '_' + Math.round((stockTone || 0.5) * 10);
+  function getFallbackWheel(carIdx, stockTone, isBike = false) {
+    const k = (isBike ? 'b_' : 'c_') + (carIdx % 3) + '_' + Math.round((stockTone || 0.5) * 10);
     if (FALLBACK_WHEELS[k]) return FALLBACK_WHEELS[k];
-    const sz = 96, cx = 48, cy = 48, r = 44;
+    const sz = 112, cx = 56, cy = 56, r = 50;
     const c = document.createElement('canvas'); c.width = c.height = sz;
     const x = c.getContext('2d');
-    x.fillStyle = '#141820'; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#090b0f'; x.beginPath(); x.arc(cx, cy, r * 0.72, 0, Math.PI * 2); x.fill();
-    const hi = Math.round(155 + (stockTone || 0.5) * 85), lo = Math.round(75 + (stockTone || 0.5) * 60);
+    // Покрышка с профилем
+    x.fillStyle = '#12151d'; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = '#252b38'; x.lineWidth = 4; x.beginPath(); x.arc(cx, cy, r - 4, 0, Math.PI * 2); x.stroke();
+    // Полость диска
+    x.fillStyle = '#07090d'; x.beginPath(); x.arc(cx, cy, r * (isBike ? 0.76 : 0.72), 0, Math.PI * 2); x.fill();
+    // Тормозной диск с перфорацией для байка
+    if (isBike) {
+      x.strokeStyle = '#7c879c'; x.lineWidth = 5;
+      x.beginPath(); x.arc(cx, cy, r * 0.56, 0, Math.PI * 2); x.stroke();
+      x.fillStyle = '#d99a38'; x.beginPath(); x.arc(cx, cy, r * 0.34, 0, Math.PI * 2); x.fill();
+    }
+    // Обод и спицы
+    const hi = Math.round(165 + (stockTone || 0.5) * 80), lo = Math.round(80 + (stockTone || 0.5) * 60);
     const g = x.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-    g.addColorStop(0, `rgb(${hi},${hi + 3},${hi + 8})`); g.addColorStop(1, `rgb(${lo},${lo + 3},${lo + 8})`);
-    x.strokeStyle = g; x.lineWidth = 5;
-    x.beginPath(); x.arc(cx, cy, r * 0.65, 0, Math.PI * 2); x.stroke();
-    x.lineCap = 'round'; x.lineWidth = 5.5;
-    const spN = 5 + (carIdx % 3);
+    g.addColorStop(0, `rgb(${hi},${hi + 4},${hi + 10})`); g.addColorStop(1, `rgb(${lo},${lo + 4},${lo + 10})`);
+    x.strokeStyle = isBike ? '#d6deec' : g;
+    x.lineWidth = isBike ? 4 : 5;
+    x.beginPath(); x.arc(cx, cy, r * (isBike ? 0.74 : 0.65), 0, Math.PI * 2); x.stroke();
+    if (isBike) {
+      x.strokeStyle = '#c94552'; x.lineWidth = 2.2;
+      x.beginPath(); x.arc(cx, cy, r * 0.78, 0, Math.PI * 2); x.stroke();
+    }
+    x.lineCap = 'round'; x.lineWidth = isBike ? 4.2 : 5.5;
+    x.strokeStyle = g;
+    const spN = isBike ? 6 : (5 + (carIdx % 3));
     for (let j = 0; j < spN; j++) {
       const a = j * Math.PI * 2 / spN;
-      x.beginPath(); x.moveTo(cx + Math.cos(a) * r * 0.18, cy + Math.sin(a) * r * 0.18);
-      x.lineTo(cx + Math.cos(a) * r * 0.64, cy + Math.sin(a) * r * 0.64); x.stroke();
+      x.beginPath(); x.moveTo(cx + Math.cos(a) * r * 0.16, cy + Math.sin(a) * r * 0.16);
+      x.lineTo(cx + Math.cos(a) * r * (isBike ? 0.72 : 0.64), cy + Math.sin(a) * r * (isBike ? 0.72 : 0.64)); x.stroke();
     }
-    x.fillStyle = '#1d222d'; x.beginPath(); x.arc(cx, cy, r * 0.2, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#1b202b'; x.beginPath(); x.arc(cx, cy, r * 0.2, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#d99a38'; x.beginPath(); x.arc(cx, cy, r * 0.08, 0, Math.PI * 2); x.fill();
     FALLBACK_WHEELS[k] = c;
     return c;
   }
@@ -141,10 +158,11 @@
     if (isBike) {
       const mIdx = Math.max(0, Math.min(MOTO_COUNT - 1, wheelIdx || 0));
       if (motoLoaded && CUT_MOTO_WHEELS[mIdx]) return CUT_MOTO_WHEELS[mIdx];
+      return getFallbackWheel(carIdx || 0, stockTone, true);
     }
     const idx = Math.max(0, Math.min(PACK_COUNT - 1, wheelIdx || 0));
     if (packLoaded && CUT_WHEELS[idx]) return CUT_WHEELS[idx];
-    return getFallbackWheel(carIdx || 0, stockTone);
+    return getFallbackWheel(carIdx || 0, stockTone, false);
   }
 
   // ===== ОПАСНЫЕ УЧАСТКИ НА ТРАССАХ ДРАГА =====
@@ -165,8 +183,8 @@
       list.push({ type: 'ramp', x: 248, w: 13, h: 1.05, label: 'СТЫК МОСТА' });
       list.push({ type: 'spikes', x: 332, w: 10, label: 'ОСКОЛКИ / ГВОЗДИ' });
     } else if (b === 'mountain') {
-      list.push({ type: 'ramp', x: 175, w: 15, h: 1.22, label: 'ТРАМПЛИН ПЕРЕВАЛА' });
-      list.push({ type: 'pothole', x: 420, w: 13, label: 'КАМНЕПАД / ЯМА' });
+      list.push({ type: 'ramp', x: 175, w: 15, h: 1.22, label: 'СНЕЖНЫЙ ТРАМПЛИН' });
+      list.push({ type: 'pothole', x: 420, w: 13, label: 'ЛЕДЯНОЙ РАЗЛОМ' });
       if (distM >= 700) list.push({ type: 'ramp', x: 615, w: 15, h: 1.18, label: 'ПОДБРОС' });
     } else if (b === 'highway') {
       list.push({ type: 'ramp', x: 210, w: 14, h: 1.12, label: 'СТЫК ЭСТАКАДЫ' });
@@ -235,24 +253,26 @@
     ctx.restore();
   }
 
-  // ===== АСФАЛЬТ И ВИХРЕВОЙ ДЫМ =====
-  let aspPatDay = null, aspPatNight = null, cityAspPat = null;
-  function makeAsphaltTile(dark, sz = 192, hSz = 128) {
+  // ===== АСФАЛЬТ, ЗИМНИЙ СНЕЖНЫЙ АСФАЛЬТ И ВИХРЕВОЙ ДЫМ =====
+  let aspPatDay = null, aspPatNight = null, aspPatSnow = null, cityAspPat = null, citySnowPat = null;
+  function makeAsphaltTile(mode, sz = 192, hSz = 128) {
+    const dark = mode === 'dark', snow = mode === 'snow';
     const c = document.createElement('canvas'); c.width = sz; c.height = hSz;
     const x = c.getContext('2d');
-    x.fillStyle = dark ? '#181c26' : '#2f3542';
+    x.fillStyle = snow ? '#283242' : (dark ? '#181c26' : '#2f3542');
     x.fillRect(0, 0, sz, hSz);
 
-    x.fillStyle = dark ? 'rgba(8,10,15,.35)' : 'rgba(18,22,30,.20)';
+    x.fillStyle = snow ? 'rgba(210,228,248,.12)' : (dark ? 'rgba(8,10,15,.35)' : 'rgba(18,22,30,.20)');
     x.fillRect(Math.round(sz * 0.1), Math.round(hSz * 0.14), Math.round(sz * 0.34), Math.round(hSz * 0.28));
-    x.fillStyle = dark ? 'rgba(255,255,255,.025)' : 'rgba(255,255,255,.045)';
+    x.fillStyle = snow ? 'rgba(235,244,255,.16)' : (dark ? 'rgba(255,255,255,.025)' : 'rgba(255,255,255,.045)');
     x.fillRect(Math.round(sz * 0.54), Math.round(hSz * 0.56), Math.round(sz * 0.36), Math.round(hSz * 0.24));
 
     const cnt = Math.round(sz * hSz * 0.11);
     for (let i = 0; i < cnt; i++) {
       const px = Math.floor(hs(i * 3.7) * sz), py = Math.floor(hs(i * 9.3) * hSz);
       const r = hs(i * 5.1);
-      if (r > 0.72) x.fillStyle = dark ? 'rgba(220,228,242,.08)' : 'rgba(255,255,255,.11)';
+      if (snow) x.fillStyle = r > 0.58 ? 'rgba(235,245,255,.18)' : 'rgba(12,18,28,.26)';
+      else if (r > 0.72) x.fillStyle = dark ? 'rgba(220,228,242,.08)' : 'rgba(255,255,255,.11)';
       else if (r > 0.36) x.fillStyle = dark ? 'rgba(130,140,160,.06)' : 'rgba(195,205,220,.08)';
       else x.fillStyle = dark ? 'rgba(3,5,8,.42)' : 'rgba(0,0,0,.24)';
       x.fillRect(px, py, (i % 3 === 0) ? 2 : 1, 1 + (i % 2));
@@ -270,12 +290,14 @@
     x.stroke();
     return c;
   }
-  function getAsphaltPattern(isNight) {
-    if (isNight) return aspPatNight || (aspPatNight = m.createPattern(makeAsphaltTile(true, 192, 128), 'repeat'));
-    return aspPatDay || (aspPatDay = m.createPattern(makeAsphaltTile(false, 192, 128), 'repeat'));
+  function getAsphaltPattern(isNight, isSnow = false) {
+    if (isSnow) return aspPatSnow || (aspPatSnow = m.createPattern(makeAsphaltTile('snow', 192, 128), 'repeat'));
+    if (isNight) return aspPatNight || (aspPatNight = m.createPattern(makeAsphaltTile('dark', 192, 128), 'repeat'));
+    return aspPatDay || (aspPatDay = m.createPattern(makeAsphaltTile('day', 192, 128), 'repeat'));
   }
-  function getCityAsphalt() {
-    return cityAspPat || (cityAspPat = m.createPattern(makeAsphaltTile(true, 144, 144), 'repeat'));
+  function getCityAsphalt(isSnow = false) {
+    if (isSnow) return citySnowPat || (citySnowPat = m.createPattern(makeAsphaltTile('snow', 144, 144), 'repeat'));
+    return cityAspPat || (cityAspPat = m.createPattern(makeAsphaltTile('dark', 144, 144), 'repeat'));
   }
 
   const SMOKE_PUFFS = [];
@@ -333,6 +355,7 @@
 
     const emitAt = (offM, mult) => {
       const isWet = zoneType === 'puddle' || (RT.R && RT.R.wet);
+      const isSnow = zoneType === 'snow' || zoneType === 'ice' || (RT.R && RT.R.snow);
       const isGravel = zoneType === 'gravel';
       const kind = isWet ? 'spray' : (isGravel ? 'dust' : 'smoke');
       const sz = (kind === 'smoke' ? (13 + slipLevel * 14) : (kind === 'dust' ? (12 + slipLevel * 11) : (4 + slipLevel * 4))) * mult;
@@ -345,7 +368,7 @@
         vx: -(4.5 + carV * 0.38 + Math.random() * 6),
         vy: -(7 + Math.random() * (kind === 'smoke' ? 14 : 24)),
         l: life, ml: life,
-        col: isWet ? 'rgba(185,222,250,.65)' : 'rgba(225,230,240,.7)',
+        col: isSnow ? 'rgba(238,248,255,.85)' : (isWet ? 'rgba(185,222,250,.65)' : 'rgba(225,230,240,.7)'),
         sz,
         grow: kind === 'smoke' ? (24 + slipLevel * 24) : (kind === 'dust' ? 18 : 6),
         alpha: Math.min(0.88, 0.34 + slipLevel * 0.56),
@@ -356,17 +379,7 @@
         kind, laneY
       });
 
-      if (!lowQuality && kind === 'smoke' && slipLevel > 0.48 && Math.random() < 0.42) {
-        if (RT.PARTS.length > maxP) RT.PARTS.shift();
-        RT.PARTS.push({
-          x: carX + offM, y: (isMe ? 1 : -33),
-          vx: -(10 + carV * 0.5 + Math.random() * 14),
-          vy: -(16 + Math.random() * 26), g: 120,
-          l: 0.32, ml: 0.32, col: '#11141a', sz: 1.8, kind: 'rubber', laneY
-        });
-      }
-
-      if (!isWet && RT.MARKS) {
+      if (!isWet && !isSnow && RT.MARKS) {
         if (RT.MARKS.length > (lowQuality ? 60 : 110)) RT.MARKS.shift();
         RT.MARKS.push({ x: carX + offM, isMe, a: Math.min(0.58, 0.18 + slipLevel * 0.4), len: Math.max(0.55, carV * 0.045 + 0.45) });
       }
@@ -377,7 +390,7 @@
     else { emitAt(rearOff, 0.92); if (Math.random() < 0.7) emitAt(frontOff, 0.76); }
   }
 
-  // ===== УДАЛЕНИЕ БЕЛОГО ФОНА И АНАЛИЗ АРОК КОЛЁС =====
+  // ===== УДАЛЕНИЕ БЕЛОГО ФОНА И ТОЧНЫЙ АНАЛИЗ АРОК КОЛЁС =====
   function stripWhiteBg(ctx, w, h) {
     try {
       const img = ctx.getImageData(0, 0, w, h);
@@ -387,12 +400,11 @@
       const q = new Int32Array(total);
       let head = 0, tail = 0;
 
-      // Пиксель считается «фоновым белым/светлым», если он яркий и почти без насыщенности
       const isBgLight = p4 => {
         if (d[p4 + 3] < 12) return true;
         const r = d[p4], g = d[p4 + 1], b = d[p4 + 2];
         const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-        return mn > 224 && (mx - mn) < 28;
+        return mn > 220 && (mx - mn) < 32;
       };
 
       const pushIf = idx => {
@@ -412,7 +424,6 @@
         if (y < h - 1) pushIf(idx + w);
       }
 
-      // Очищаем найденный внешний фон и мягко сглаживаем границу
       for (let idx = 0; idx < total; idx++) {
         if (visited[idx]) {
           d[idx * 4 + 3] = 0;
@@ -422,7 +433,7 @@
           if (nearBg) {
             const p4 = idx * 4;
             const mn = Math.min(d[p4], d[p4 + 1], d[p4 + 2]);
-            if (mn > 205) d[p4 + 3] = Math.max(0, Math.min(255, Math.round((255 - mn) * 5)));
+            if (mn > 202) d[p4 + 3] = Math.max(0, Math.min(255, Math.round((255 - mn) * 4.8)));
           }
         }
       }
@@ -460,7 +471,7 @@
     catch {
       const fb = {
         minX: w * 0.08, maxX: w * 0.92, minY: h * 0.12, maxY: h * 0.88,
-        bw: w * 0.84, bh: h * 0.76, wx1: w * 0.25, wx2: w * 0.75, wy: h * 0.72, wr: h * 0.16,
+        bw: w * 0.84, bh: h * 0.76, wx1: w * 0.24, wx2: w * 0.76, wy: h * 0.72, wr: h * 0.17,
         stockTone: 0.52, roofL: w * 0.34, roofR: w * 0.62, rearTopY: h * 0.45, noseY: h * 0.55,
         sillY: h * 0.78, frontBotY: h * 0.78, rearBotY: h * 0.78,
         topY: new Int16Array(w).fill(Math.round(h * 0.2)), botY: new Int16Array(w).fill(Math.round(h * 0.85))
@@ -511,27 +522,27 @@
           const cx = (bestL + bestR) * 0.5, halfW = (bestR - bestL) * 0.5, hSlice = Math.max(1.5, locMaxY - lvlY);
           cxList.push(cx);
           const rEst = (halfW * halfW + hSlice * hSlice) / (2 * hSlice);
-          const rLo = isBike ? bw * 0.10 : bw * 0.062;
-          const rHi = isBike ? bw * 0.18 : bw * 0.102;
+          const rLo = isBike ? bw * 0.11 : bw * 0.064;
+          const rHi = isBike ? bw * 0.20 : bw * 0.104;
           if (rEst > rLo && rEst < rHi) rList.push(rEst);
         }
       });
 
       cxList.sort((a, b) => a - b); rList.sort((a, b) => a - b);
-      let cx = cxList.length ? cxList[cxList.length >> 1] : (minX + bw * fPref);
-      const rMin = isBike ? Math.max(bw * 0.115, bh * 0.18) : Math.max(bw * 0.068, bh * 0.165);
-      const rMax = isBike ? Math.min(bw * 0.165, bh * 0.26) : Math.min(bw * 0.088, bh * 0.232);
+      const cx = cxList.length ? cxList[cxList.length >> 1] : (minX + bw * fPref);
+      const rMin = isBike ? Math.max(bw * 0.135, bh * 0.21) : Math.max(bw * 0.070, bh * 0.170);
+      const rMax = isBike ? Math.min(bw * 0.185, bh * 0.29) : Math.min(bw * 0.090, bh * 0.235);
       let r = rList.length ? rList[rList.length >> 1] : (rMin + rMax) * 0.5;
       r = Math.max(rMin, Math.min(rMax, r));
       return { cx, groundY: locMaxY, r };
     };
 
-    const rw = findWheel(isBike ? 0.10 : 0.12, isBike ? 0.36 : 0.36, isBike ? 0.22 : 0.23);
-    const fw = findWheel(isBike ? 0.64 : 0.64, isBike ? 0.90 : 0.88, isBike ? 0.78 : 0.76);
-    const wr = Math.max(9, Math.min(bh * (isBike ? 0.26 : 0.232), (rw.r + fw.r) * 0.5));
+    const rw = findWheel(isBike ? 0.08 : 0.12, isBike ? 0.36 : 0.36, isBike ? 0.21 : 0.23);
+    const fw = findWheel(isBike ? 0.64 : 0.64, isBike ? 0.92 : 0.88, isBike ? 0.79 : 0.76);
+    const wr = Math.max(10, Math.min(bh * (isBike ? 0.29 : 0.235), (rw.r + fw.r) * 0.5));
     const groundY = Math.max(rw.groundY, fw.groundY), wy = groundY - wr;
-    const wx1 = Math.max(minX + bw * 0.12, Math.min(minX + bw * 0.36, rw.cx));
-    const wx2 = Math.max(minX + bw * 0.64, Math.min(minX + bw * 0.88, fw.cx));
+    const wx1 = Math.max(minX + bw * (isBike ? 0.12 : 0.13), Math.min(minX + bw * 0.35, rw.cx));
+    const wx2 = Math.max(minX + bw * 0.65, Math.min(minX + bw * (isBike ? 0.88 : 0.87), fw.cx));
 
     let roofL = minX + bw * 0.32, roofR = minX + bw * 0.62;
     const roofTol = minY + bh * 0.075;
@@ -657,7 +668,6 @@
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
     x.drawImage(im, pad, pad, cw, ch);
 
-    // Убираем белый/светлый фон вокруг кузова
     stripWhiteBg(x, cn.width, cn.height);
 
     const M = analyzeSprite(cn, i);
@@ -718,15 +728,21 @@
       x.putImageData(imgD, 0, 0);
     } catch {}
 
-    if (!isBike) {
-      x.save();
+    // Для авто — тёмные арки; для байков — вырезаем статичные колёса из спрайта, чтобы живые крутящиеся колёса всегда были видны
+    x.save();
+    if (isBike) {
+      x.globalCompositeOperation = 'destination-out';
+      [M.wx1, M.wx2].forEach(wx => {
+        x.beginPath(); x.arc(wx, M.wy, M.wr * 0.96, 0, Math.PI * 2); x.fill();
+      });
+    } else {
       x.globalCompositeOperation = 'source-atop';
       [M.wx1, M.wx2].forEach(wx => {
         x.fillStyle = '#07090d';
         x.beginPath(); x.arc(wx, M.wy, M.wr * 1.02, 0, Math.PI * 2); x.fill();
       });
-      x.restore();
     }
+    x.restore();
 
     drawHDExterior(x, M, ext, CARS[i]?.t || 'c');
     SPR[k] = { body: cn, M, pad, cw, ch, isBike };
@@ -736,84 +752,174 @@
 
   const NEO_COLS = [null, '#4da6ff', '#d94c5b', '#a86bf5', '#42d68a', '#f2bd49'];
 
-  // Отрисовка пилота, вилли, амортизаторов и вращающихся колёс на мотоцикле
+  // ===== ПЕРЕДЕЛАННЫЙ МОТОЦИКЛ: ЖИВЫЕ КОЛЁСА, ПОДВЕСКА (ВИЛКА + ПРУЖИНА), СТАНТ/ВИЛЛИ И ДЕТАЛЬНЫЙ ПИЛОТ =====
   function drawMotoRiderAndWheels(c, sp, ox, oy, sc, w, spin, pitch) {
-    const wRadius = sp.M.wr * sc * 0.94;
+    const wRadius = Math.max(12, sp.M.wr * sc * 1.02);
     const wDiam = wRadius * 2;
     const rwX = ox + sp.M.wx1 * sc;
     const fwX = ox + sp.M.wx2 * sc;
     const wheelY = oy + sp.M.wy * sc;
+    const forkComp = Math.max(-0.4, Math.min(1.0, c.forkComp || 0));
+    const suspShift = forkComp * wRadius * 0.24;
+    const wheelImg = getWheelSprite(c.ext?.mrim ?? 1, 0.55, c.i, true);
 
     const drawBikeWheel = (cx, cy) => {
       m.save();
       m.translate(cx, cy);
-      // Тормозной диск
-      m.fillStyle = '#5c667a';
-      m.beginPath(); m.arc(0, 0, wRadius * 0.56, 0, Math.PI * 2); m.fill();
-      m.fillStyle = '#12151e';
-      m.beginPath(); m.arc(0, 0, wRadius * 0.44, 0, Math.PI * 2); m.fill();
-      // Вращающийся обод/спицы
+      // Тень шины
+      m.fillStyle = '#0b0e14';
+      m.beginPath(); m.arc(0, 0, wRadius, 0, Math.PI * 2); m.fill();
+      // Вращающееся колесо
       m.save();
       m.rotate(spin);
       m.imageSmoothingEnabled = true;
-      m.drawImage(getWheelSprite(c.ext?.mrim ?? 1, 0.55, c.i, true), -wRadius, -wRadius, wDiam, wDiam);
-      m.strokeStyle = 'rgba(235,240,250,.75)';
-      m.lineWidth = 1.6;
-      for (let k = 0; k < 4; k++) {
-        const ang = (k * Math.PI) / 4;
+      m.imageSmoothingQuality = 'high';
+      m.drawImage(wheelImg, -wRadius, -wRadius, wDiam, wDiam);
+      // Чёткие спицы + тормозной ротор поверх для видимого вращения на любой скорости
+      m.strokeStyle = 'rgba(220,230,245,0.68)';
+      m.lineWidth = Math.max(1.4, wRadius * 0.085);
+      for (let k = 0; k < 6; k++) {
+        const ang = (k * Math.PI) / 3;
         m.beginPath();
-        m.moveTo(Math.cos(ang) * wRadius * 0.15, Math.sin(ang) * wRadius * 0.15);
-        m.lineTo(Math.cos(ang) * wRadius * 0.78, Math.sin(ang) * wRadius * 0.78);
+        m.moveTo(Math.cos(ang) * wRadius * 0.16, Math.sin(ang) * wRadius * 0.16);
+        m.lineTo(Math.cos(ang) * wRadius * 0.72, Math.sin(ang) * wRadius * 0.72);
         m.stroke();
       }
+      m.strokeStyle = 'rgba(217,154,56,0.85)';
+      m.lineWidth = Math.max(1.2, wRadius * 0.07);
+      m.beginPath(); m.arc(0, 0, wRadius * 0.44, 0, Math.PI * 2); m.stroke();
       m.restore();
+      // Неподвижный тормозной суппорт и ось
+      m.fillStyle = '#c94552';
+      rrect(m, -wRadius * 0.52, -wRadius * 0.22, wRadius * 0.22, wRadius * 0.42, 2); m.fill();
+      m.fillStyle = '#cfd6e6';
+      m.beginPath(); m.arc(0, 0, wRadius * 0.14, 0, Math.PI * 2); m.fill();
       m.restore();
     };
 
-    // Заднее колесо (ось вилли)
+    // Плавный стант/вилли вокруг точки контакта заднего колеса
+    const wheelieAng = -(Math.max(-0.07, Math.min(0.46, (c.wheelie || 0) - Math.min(0, pitch) * 0.9)));
+
+    // 1. Заднее колесо стоит на земле
     drawBikeWheel(rwX, wheelY);
 
-    // Вилли: при резком старте / разгоне / вихре мотоцикл задирает переднее колесо вверх вокруг заднего
-    const wheelieAng = Math.max(-0.34, Math.min(0.08, pitch * 2.8 - ((c.v > 4 && c.v < 48 && Math.sin(RT.T * 6) > 0.2) ? 0.08 : 0)));
+    // 2. Поворот рамы, передней вилки, переднего колеса и пилота вокруг задней оси
     m.save();
     m.translate(rwX, wheelY);
     m.rotate(wheelieAng);
     m.translate(-rwX, -wheelY);
 
-    // Переднее колесо и вилка подвески
-    drawBikeWheel(fwX, wheelY);
-    m.strokeStyle = '#c4cde0';
-    m.lineWidth = Math.max(2, w * 0.024);
+    // Задний маятник + видимый пружинный моноамортизатор (сжимается при старте и посадке)
+    const swingTopX = rwX + (fwX - rwX) * 0.34;
+    const swingTopY = wheelY - wRadius * 0.82 + suspShift * 0.6;
+    m.strokeStyle = '#5c667a'; m.lineWidth = Math.max(2.6, wRadius * 0.18); m.lineCap = 'round';
+    m.beginPath(); m.moveTo(rwX, wheelY); m.lineTo(swingTopX, wheelY - wRadius * 0.12); m.stroke();
+
+    // Пружина заднего амортизатора (золотой шток + красные витки)
+    const shX1 = rwX + (fwX - rwX) * 0.19, shY1 = wheelY - wRadius * 0.18;
+    const shX2 = swingTopX - wRadius * 0.1, shY2 = swingTopY;
+    m.strokeStyle = '#d99a38'; m.lineWidth = Math.max(1.8, wRadius * 0.1);
+    m.beginPath(); m.moveTo(shX1, shY1); m.lineTo(shX2, shY2); m.stroke();
+    m.strokeStyle = '#c94552'; m.lineWidth = Math.max(1.5, wRadius * 0.08);
     m.beginPath();
-    m.moveTo(fwX, wheelY);
-    m.lineTo(fwX - w * 0.14, wheelY - w * 0.24);
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6;
+      const sx = shX1 + (shX2 - shX1) * t + ((k & 1) ? -3.2 : 3.2);
+      const sy = shY1 + (shY2 - shY1) * t;
+      k === 0 ? m.moveTo(sx, sy) : m.lineTo(sx, sy);
+    }
     m.stroke();
 
-    // Кузов мотоцикла
-    m.imageSmoothingEnabled = true;
-    m.drawImage(sp.body, ox, oy, sp.body.width * sc, sp.body.height * sc);
+    // Переднее колесо (ход подвески по вертикали)
+    const fwY = wheelY - suspShift * 0.45;
+    drawBikeWheel(fwX, fwY);
 
-    // Пилот в экипировке и шлеме (наклоняется при разгоне и вилли)
-    const lean = Math.max(-0.35, Math.min(0.32, (c.v || 0) * 0.003 - wheelieAng * 0.6));
-    const px = ox + (sp.M.wx1 + (sp.M.wx2 - sp.M.wx1) * 0.44) * sc;
-    const py = wheelY - wRadius * 1.15;
+    // Передняя телескопическая перевёрнутая вилка (золотой стакан + хром-перо)
+    const steerTopX = fwX - (fwX - rwX) * 0.22;
+    const steerTopY = wheelY - wRadius * 1.48 + suspShift;
+    m.strokeStyle = '#d8e0ef'; m.lineWidth = Math.max(2.4, wRadius * 0.15);
+    m.beginPath(); m.moveTo(fwX, fwY); m.lineTo(steerTopX, steerTopY); m.stroke();
+    m.strokeStyle = '#d99a38'; m.lineWidth = Math.max(3.2, wRadius * 0.21);
+    m.beginPath();
+    m.moveTo(steerTopX, steerTopY);
+    m.lineTo(steerTopX + (fwX - steerTopX) * 0.56, steerTopY + (fwY - steerTopY) * 0.56);
+    m.stroke();
+
+    // Кузов мотоцикла (сжатие подвески опускает раму относительно колёс)
+    m.imageSmoothingEnabled = true;
+    m.imageSmoothingQuality = 'high';
+    m.drawImage(sp.body, ox, oy + suspShift * 0.65, sp.body.width * sc, sp.body.height * sc);
+
+    // Детальный пилот в гоночной экипировке
+    const seatX = rwX + (fwX - rwX) * 0.36;
+    const seatY = wheelY - wRadius * 1.06 + suspShift * 0.65;
+    const handleX = steerTopX - wRadius * 0.06;
+    const handleY = steerTopY + wRadius * 0.06;
+    const pegX = rwX + (fwX - rwX) * 0.38;
+    const pegY = wheelY - wRadius * 0.22 + suspShift * 0.5;
+    const tuck = Math.min(0.42, (c.v || 0) * 0.0045) - Math.max(0, -wheelieAng) * 0.55;
+
+    const hipX = seatX, hipY = seatY - wRadius * 0.12;
+    const kneeX = hipX + wRadius * 0.52, kneeY = hipY + wRadius * 0.34;
+    const shldX = hipX + Math.cos(-0.62 + tuck) * wRadius * 0.92;
+    const shldY = hipY + Math.sin(-0.62 + tuck) * wRadius * 0.92;
+    const elbowX = (shldX + handleX) * 0.5 - wRadius * 0.08;
+    const elbowY = (shldY + handleY) * 0.5 + wRadius * 0.18;
+    const headX = shldX + Math.cos(-0.48 + tuck) * wRadius * 0.42;
+    const headY = shldY + Math.sin(-0.48 + tuck) * wRadius * 0.42;
+
+    // Бедро + колено + голень в бронештанах
+    m.lineCap = 'round'; m.lineJoin = 'round';
+    m.strokeStyle = '#181c26'; m.lineWidth = Math.max(4.5, wRadius * 0.30);
+    m.beginPath(); m.moveTo(hipX, hipY); m.lineTo(kneeX, kneeY); m.lineTo(pegX, pegY); m.stroke();
+    // Слайдер на колене
+    m.fillStyle = '#d99a38';
+    m.beginPath(); m.arc(kneeX + 1, kneeY, Math.max(2, wRadius * 0.12), 0, Math.PI * 2); m.fill();
+    // Мотобот на подножке
+    m.fillStyle = '#0f1219';
+    m.beginPath(); m.ellipse(pegX + wRadius * 0.12, pegY + 2, wRadius * 0.24, wRadius * 0.11, 0.18, 0, Math.PI * 2); m.fill();
+    m.fillStyle = '#c94552'; m.fillRect(pegX - 2, pegY - 1, wRadius * 0.14, 2.5);
+
+    // Торс в кожаной гоночной куртке с горбом аэродинамики и полосой
+    const suitCol = hsl(COL[(c.col || 0) % COL.length], 4);
+    m.strokeStyle = '#12151e'; m.lineWidth = Math.max(7.5, wRadius * 0.50);
+    m.beginPath(); m.moveTo(hipX, hipY); m.lineTo(shldX, shldY); m.stroke();
+    m.strokeStyle = suitCol; m.lineWidth = Math.max(5.5, wRadius * 0.38);
+    m.beginPath(); m.moveTo(hipX, hipY); m.lineTo(shldX, shldY); m.stroke();
+    // Аэро-горб на спине
+    m.fillStyle = '#e8ecf4';
+    m.beginPath();
+    m.ellipse((hipX + shldX) * 0.5 - wRadius * 0.12, (hipY + shldY) * 0.5 - wRadius * 0.16, wRadius * 0.28, wRadius * 0.11, -0.58 + tuck, 0, Math.PI * 2);
+    m.fill();
+
+    // Рука с налокотником и перчаткой на руле
+    m.strokeStyle = '#1b202d'; m.lineWidth = Math.max(4.0, wRadius * 0.24);
+    m.beginPath(); m.moveTo(shldX, shldY); m.lineTo(elbowX, elbowY); m.lineTo(handleX, handleY); m.stroke();
+    m.strokeStyle = suitCol; m.lineWidth = Math.max(2.6, wRadius * 0.16);
+    m.beginPath(); m.moveTo(shldX, shldY); m.lineTo(elbowX, elbowY); m.stroke();
+    m.fillStyle = '#252c3b'; m.beginPath(); m.arc(handleX, handleY, Math.max(2.4, wRadius * 0.13), 0, Math.PI * 2); m.fill();
+
+    // Спорт-шлем (интеграл) с тёмным визором, полосой и бликом
+    const hRad = Math.max(5.5, wRadius * 0.34);
     m.save();
-    m.translate(px, py);
-    m.rotate(lean);
-    // Ноги и ботинки на подножках
-    m.strokeStyle = '#1c212e'; m.lineWidth = Math.max(2.5, w * 0.032);
-    m.beginPath(); m.moveTo(0, 0); m.lineTo(w * 0.07, w * 0.07); m.lineTo(w * 0.05, w * 0.14); m.stroke();
-    // Куртка пилота
-    m.fillStyle = '#9e2634';
-    rrect(m, -w * 0.055, -w * 0.15, w * 0.11, w * 0.16, 4); m.fill();
-    // Руки на руле
-    m.strokeStyle = '#252b3b'; m.lineWidth = Math.max(2, w * 0.025);
-    m.beginPath(); m.moveTo(w * 0.02, -w * 0.12); m.lineTo(w * 0.15, -w * 0.10); m.stroke();
-    // Шлем и визор
+    m.translate(headX, headY);
+    m.rotate(-0.18 + tuck * 0.7);
     m.fillStyle = '#eef2fa';
-    m.beginPath(); m.arc(w * 0.02, -w * 0.21, w * 0.068, 0, Math.PI * 2); m.fill();
-    m.fillStyle = '#111622';
-    m.fillRect(w * 0.025, -w * 0.235, w * 0.062, w * 0.038);
+    m.beginPath(); m.ellipse(0, 0, hRad * 1.12, hRad * 0.96, 0, 0, Math.PI * 2); m.fill();
+    // Красная графика шлема
+    m.strokeStyle = '#b83242'; m.lineWidth = Math.max(1.8, hRad * 0.22);
+    m.beginPath(); m.arc(0, 0, hRad * 0.85, Math.PI * 0.95, Math.PI * 1.75); m.stroke();
+    // Тёмный тонированный визор
+    m.fillStyle = '#0e1422';
+    m.beginPath();
+    m.moveTo(hRad * 0.12, -hRad * 0.42);
+    m.lineTo(hRad * 1.04, -hRad * 0.18);
+    m.lineTo(hRad * 0.94, hRad * 0.30);
+    m.lineTo(hRad * 0.14, hRad * 0.18);
+    m.closePath(); m.fill();
+    // Блик на визоре
+    m.strokeStyle = 'rgba(130,210,255,0.75)'; m.lineWidth = 1.4;
+    m.beginPath(); m.moveTo(hRad * 0.28, -hRad * 0.22); m.lineTo(hRad * 0.84, -hRad * 0.08); m.stroke();
     m.restore();
 
     m.restore();
@@ -829,9 +935,9 @@
       const airPx = Math.max(0, (c.z || 0) * (w / 4.4));
       const flatDrop = c.punctured ? (w * 0.016 + Math.sin(RT.T * 48) * 1.2) : 0;
       const ox = baseX - sp.pad * sc, oy = gy - (sp.M.wy + sp.M.wr) * sc - airPx + flatDrop;
-      const lowDrop = sp.isBike ? 0 : (((c.ext?.low || 0) * 0.0075 + (c.susLv || 0) * 0.0012 + (c.rideH || 0) * 0.003) * w);
+      const lowDrop = sp.isBike ? 0 : (((c.ext?.low || 0) * 0.0075 + Math.min(8, c.susLv || 0) * 0.001 + (c.rideH || 0) * 0.003) * w);
       const squatPx = (c.squat || 0) * (w / 180), bouncePx = (c.bounce || 0) * (w / 240);
-      const pitch = (c.pitch || 0) * (sp.isBike ? 1.85 : 1.0) + (c.punctured ? 0.022 : 0);
+      const pitch = (c.pitch || 0) + (c.punctured ? 0.022 : 0);
       const yawScale = c.yaw != null ? Math.cos(c.yaw) : 1;
       const absYaw = Math.max(0.14, Math.abs(yawScale)), dir = yawScale >= 0 ? 1 : -1;
 
@@ -881,19 +987,25 @@
       }
 
       m.save();
-      m.translate(pivX, pivY + lowDrop + squatPx + bouncePx);
-      m.rotate(pitch);
-      m.translate(-pivX, -pivY);
-
-      if (c.flame) {
-        const fx = ox + sp.M.minX * sc - 2, fy = oy + (sp.M.rearBotY - sp.M.bh * 0.08) * sc, fl = w * (0.08 + Math.random() * 0.12);
-        const fg = m.createLinearGradient(fx, fy, fx - fl, fy); fg.addColorStop(0, '#fff'); fg.addColorStop(0.4, c.nit ? '#5cc8ff' : '#ff9a33'); fg.addColorStop(1, 'rgba(255,80,0,0)');
-        m.fillStyle = fg; m.beginPath(); m.moveTo(fx, fy - 3.8); m.lineTo(fx - fl, fy); m.lineTo(fx, fy + 3.8); m.closePath(); m.fill();
-      }
-
       if (sp.isBike) {
+        m.translate(0, bouncePx * 0.5);
+        if (c.flame) {
+          const fx = ox + sp.M.minX * sc - 2, fy = oy + (sp.M.rearBotY - sp.M.bh * 0.12) * sc, fl = w * (0.08 + Math.random() * 0.12);
+          const fg = m.createLinearGradient(fx, fy, fx - fl, fy); fg.addColorStop(0, '#fff'); fg.addColorStop(0.4, c.nit ? '#5cc8ff' : '#ff9a33'); fg.addColorStop(1, 'rgba(255,80,0,0)');
+          m.fillStyle = fg; m.beginPath(); m.moveTo(fx, fy - 3.4); m.lineTo(fx - fl, fy); m.lineTo(fx, fy + 3.4); m.closePath(); m.fill();
+        }
         drawMotoRiderAndWheels(c, sp, ox, oy, sc, w, c.spin || 0, pitch);
       } else {
+        m.translate(pivX, pivY + lowDrop + squatPx + bouncePx);
+        m.rotate(pitch);
+        m.translate(-pivX, -pivY);
+
+        if (c.flame) {
+          const fx = ox + sp.M.minX * sc - 2, fy = oy + (sp.M.rearBotY - sp.M.bh * 0.08) * sc, fl = w * (0.08 + Math.random() * 0.12);
+          const fg = m.createLinearGradient(fx, fy, fx - fl, fy); fg.addColorStop(0, '#fff'); fg.addColorStop(0.4, c.nit ? '#5cc8ff' : '#ff9a33'); fg.addColorStop(1, 'rgba(255,80,0,0)');
+          m.fillStyle = fg; m.beginPath(); m.moveTo(fx, fy - 3.8); m.lineTo(fx - fl, fy); m.lineTo(fx, fy + 3.8); m.closePath(); m.fill();
+        }
+
         const rimIdx = c.ext?.rim || 0;
         const wheelImg = getWheelSprite(rimIdx, sp.M.stockTone, c.i, false);
         const wRadius = sp.M.wr * sc * 1.04;
@@ -952,8 +1064,7 @@
     });
     CQ.length = 0;
   }
-
-  // ===== ШОУРУМ-ГАРАЖ, ОТДЕЛЬНАЯ АВТОМАСТЕРСКАЯ И ДИНОСТЕНД =====
+// ===== ШОУРУМ-ГАРАЖ, ОТДЕЛЬНАЯ АВТОМАСТЕРСКАЯ И ДИНОСТЕНД =====
   function buildStageCanvas(w, h, mode) {
     const sc = lowQuality ? 1.5 : 2.5, oc = document.createElement('canvas');
     oc.width = Math.round(w * sc); oc.height = Math.round(h * sc);
@@ -1059,23 +1170,23 @@
     }
   }
 
-  // ===== 2.5D ДРАГ-ТРАССА =====
+  // ===== 2.5D ДРАГ-ТРАССА (ПОДДЕРЖКА СНЕГА, ЛЬДА И СНЕГОПАДА) =====
   const SKY_TOD = {
     1: ['#245ea6', '#5c9ad6', '#c6e0f7'], 2: ['#1c1429', '#8c3b43', '#e69b50'],
     3: ['#161e36', '#4c567a', '#e0a28e'], 4: ['#070912', '#111626', '#20263b']
   };
 
-  function drawRaceBG(w, h, camM, dk, tod, wet, meV) {
+  function drawRaceBG(w, h, camM, dk, tod, wet, snow, meV) {
     const D = DIST[dk] || DIST[0], biome = D.biome, isNight = tod === 4, isDay = tod === 1;
     const roadTop = h * 0.56, roadBot = h * 0.905, ppm = w / 18.5;
     const toX = xm => w * 0.52 + (xm - camM) * ppm;
-    const skyPal = SKY_TOD[tod] || SKY_TOD[4];
+    const skyPal = snow && !isDay ? ['#0a111f', '#1c2b42', '#4c6582'] : (SKY_TOD[tod] || SKY_TOD[4]);
 
     const skyG = m.createLinearGradient(0, 0, 0, roadTop);
     skyG.addColorStop(0, skyPal[0]); skyG.addColorStop(0.58, skyPal[1]); skyG.addColorStop(1, skyPal[2]);
     m.fillStyle = skyG; m.fillRect(0, 0, w, roadTop);
 
-    if (isNight) {
+    if (isNight && !snow) {
       m.fillStyle = 'rgba(235,235,248,.68)';
       for (let k = 0; k < 28; k++) if (hs(k + RT.T * 0.35) > 0.28) m.fillRect(hs(k) * w, hs(k + 9) * h * 0.32, 1.5, 1.5);
     }
@@ -1085,9 +1196,10 @@
     m.fillStyle = sg; m.beginPath(); m.arc(sx, sy, sr * 3, 0, 7); m.fill();
     m.fillStyle = isNight ? '#eae8f5' : '#fff2cf'; m.beginPath(); m.arc(sx, sy, sr, 0, 7); m.fill();
 
-    const sil1 = isDay ? '#476180' : '#181d2e', sil2 = isDay ? '#2c3f57' : '#101421';
+    const sil1 = snow ? '#526a85' : (isDay ? '#476180' : '#181d2e');
+    const sil2 = snow ? '#2e4157' : (isDay ? '#2c3f57' : '#101421');
     if (biome === 'mountain') {
-      const drawPeaks = (sp, base, amp, col) => {
+      const drawPeaks = (sp, base, amp, col, cap) => {
         const step = w * 0.20, off = camM * sp, i0 = Math.floor(off / step) - 1;
         m.fillStyle = col; m.beginPath(); m.moveTo(-20, base);
         for (let i = i0; i <= i0 + w / step + 3; i++) {
@@ -1095,8 +1207,15 @@
           m.lineTo(px, base - ph); m.lineTo(px + step * 0.5, base - ph * 0.32);
         }
         m.lineTo(w + 40, base); m.closePath(); m.fill();
+        if (cap && snow) {
+          m.fillStyle = 'rgba(232,244,255,.78)';
+          for (let i = i0; i <= i0 + w / step + 3; i++) {
+            const px = i * step - off, ph = (amp * (0.55 + hs(i * 4.3) * 0.65)) * h;
+            m.beginPath(); m.moveTo(px, base - ph); m.lineTo(px + step * 0.16, base - ph * 0.72); m.lineTo(px - step * 0.12, base - ph * 0.76); m.closePath(); m.fill();
+          }
+        }
       };
-      drawPeaks(2.2, roadTop, 0.42, sil1); drawPeaks(6, roadTop, 0.26, sil2);
+      drawPeaks(2.2, roadTop, 0.42, sil1, true); drawPeaks(6, roadTop, 0.26, sil2, false);
     } else if (biome === 'coast') {
       const seaTop = h * 0.41, seaG = m.createLinearGradient(0, seaTop, 0, roadTop);
       seaG.addColorStop(0, isDay ? '#1e6ca8' : '#3a2338'); seaG.addColorStop(1, isDay ? '#174f7d' : '#141829');
@@ -1107,6 +1226,7 @@
         for (let i = i0; i < i0 + w / step + 3; i++) {
           const x = i * step - off, hh = (mh + hs(i + sd) * (xh - mh)) * h, bw = step * (0.72 + hs(i * 3 + sd) * 0.24);
           m.fillStyle = col; m.fillRect(x, yb - hh, bw, hh);
+          if (snow) { m.fillStyle = 'rgba(232,244,255,.65)'; m.fillRect(x, yb - hh, bw, 3); }
           m.fillStyle = 'rgba(0,0,0,.3)'; m.fillRect(x + bw - 5, yb - hh, 5, hh);
           if (win) {
             m.fillStyle = 'rgba(235,205,130,.50)';
@@ -1126,8 +1246,9 @@
       else if (biome === 'airport') { m.fillStyle = sil2; m.beginPath(); m.arc(x + 36, roadTop, 30, Math.PI, 0); m.fill(); }
       else if (biome === 'arena') { m.fillStyle = '#1c1f2e'; m.fillRect(x, roadTop - 26, w * 0.2, 26); m.fillStyle = '#d99a38'; m.fillRect(x + 6, roadTop - 30, 14, 3); }
       else if (biome === 'mountain' || biome === 'coast') {
-        m.fillStyle = biome === 'coast' ? '#2c6b42' : '#1e4a32';
+        m.fillStyle = snow ? '#2a4a4e' : (biome === 'coast' ? '#2c6b42' : '#1e4a32');
         m.beginPath(); m.arc(x + 18, roadTop - 16, 14, 0, 7); m.fill();
+        if (snow) { m.fillStyle = 'rgba(235,246,255,.85)'; m.beginPath(); m.arc(x + 16, roadTop - 20, 9, Math.PI, 0); m.fill(); }
       }
 
       if (!isDay) {
@@ -1137,7 +1258,7 @@
         m.fillStyle = lCol; m.beginPath(); m.arc(px + 9, roadTop - 50, 2.5, 0, 7); m.fill();
         if (!lowQuality) {
           const cg = m.createLinearGradient(px + 9, roadTop - 48, px + 9, roadTop + 26);
-          cg.addColorStop(0, 'rgba(255,220,150,.16)'); cg.addColorStop(1, 'rgba(255,220,150,0)');
+          cg.addColorStop(0, snow ? 'rgba(210,235,255,.20)' : 'rgba(255,220,150,.16)'); cg.addColorStop(1, 'rgba(255,220,150,0)');
           m.fillStyle = cg; m.beginPath(); m.moveTo(px + 6, roadTop - 48); m.lineTo(px + 12, roadTop - 48); m.lineTo(px + 34, roadTop + 26); m.lineTo(px - 16, roadTop + 26); m.closePath(); m.fill();
         }
       }
@@ -1146,8 +1267,8 @@
     const segPx = 10, elevPx = xm => -trackElevation(dk, xm).y * 1.35;
     for (let px = 0; px < w; px += segPx) {
       const xm = camM + (px - w * 0.52) / ppm, dy = elevPx(xm), bIdx = Math.floor(xm / 1.4);
-      m.fillStyle = '#0d1017'; m.fillRect(px, roadTop - 11 + dy, segPx + 1, 3.5);
-      m.fillStyle = ((bIdx & 1) === 0) ? '#9e2634' : '#dce2ed'; m.fillRect(px, roadTop - 7.5 + dy, segPx + 1, 7.5);
+      m.fillStyle = snow ? '#d8e8f8' : '#0d1017'; m.fillRect(px, roadTop - 11 + dy, segPx + 1, 3.5);
+      m.fillStyle = ((bIdx & 1) === 0) ? (snow ? '#4692cc' : '#9e2634') : '#e8eff8'; m.fillRect(px, roadTop - 7.5 + dy, segPx + 1, 7.5);
     }
 
     m.save();
@@ -1156,7 +1277,7 @@
     m.lineTo(w, roadBot); m.closePath(); m.clip();
 
     m.save(); m.translate(-(camM * ppm) % 192, roadTop - 22);
-    m.fillStyle = getAsphaltPattern(isNight || wet); m.fillRect(-192, 0, w + 384, roadBot - roadTop + 56); m.restore();
+    m.fillStyle = getAsphaltPattern(isNight || wet, snow); m.fillRect(-192, 0, w + 384, roadBot - roadTop + 56); m.restore();
 
     const roadDepth = m.createLinearGradient(0, roadTop, 0, roadBot);
     roadDepth.addColorStop(0, 'rgba(0,0,0,.36)');
@@ -1164,9 +1285,9 @@
     roadDepth.addColorStop(1, 'rgba(0,0,0,.20)');
     m.fillStyle = roadDepth; m.fillRect(0, roadTop - 16, w, roadBot - roadTop + 32);
 
-    if (wet || biome === 'coast') {
+    if (wet || snow || biome === 'coast') {
       const refG = m.createLinearGradient(0, roadTop, 0, roadBot);
-      refG.addColorStop(0, wet ? 'rgba(92,158,218,.18)' : 'rgba(255,190,120,.08)');
+      refG.addColorStop(0, snow ? 'rgba(210,235,255,.16)' : (wet ? 'rgba(92,158,218,.18)' : 'rgba(255,190,120,.08)'));
       refG.addColorStop(1, 'rgba(0,0,0,0)');
       m.fillStyle = refG; m.fillRect(0, roadTop - 16, w, roadBot - roadTop + 32);
     }
@@ -1174,6 +1295,8 @@
     for (const [za, zb, zType] of D.zones) {
       const x1 = Math.max(0, toX(za)), x2 = Math.min(w, toX(zb)); if (x2 <= x1) continue;
       if (zType === 'puddle') { m.fillStyle = 'rgba(72,152,212,.26)'; m.fillRect(x1, roadTop - 16, x2 - x1, roadBot - roadTop + 32); }
+      else if (zType === 'snow') { m.fillStyle = 'rgba(220,238,255,.22)'; m.fillRect(x1, roadTop - 16, x2 - x1, roadBot - roadTop + 32); }
+      else if (zType === 'ice') { m.fillStyle = 'rgba(130,210,255,.26)'; m.fillRect(x1, roadTop - 16, x2 - x1, roadBot - roadTop + 32); }
       else if (zType === 'gravel') { m.fillStyle = 'rgba(138,118,92,.28)'; m.fillRect(x1, roadTop - 16, x2 - x1, roadBot - roadTop + 32); }
       else if (zType === 'patched') { m.fillStyle = 'rgba(10,12,18,.26)'; m.fillRect(x1, roadTop - 16, x2 - x1, roadBot - roadTop + 32); }
       else if (zType === 'dragstrip') { m.fillStyle = 'rgba(158,38,52,.11)'; m.fillRect(x1, roadTop - 16, x2 - x1, roadBot - roadTop + 32); }
@@ -1339,7 +1462,9 @@
         CQ.push({
           i: S.cur, r: w / 2 + gw / 2, gy: h * 0.82, w: gw, col: q.c, refl: !isDyno, isPlayer: true, isDay: false,
           yaw: isDyno ? 0 : (RT.garYaw || 0), rideH: q.rideH || 0,
-          spin: isDyno ? dy.spin : RT.T * 0.35, pitch: isDyno ? dy.pitch : 0,
+          spin: isDyno ? dy.spin : RT.T * 0.45, pitch: isDyno ? dy.pitch : 0,
+          wheelie: isDyno && dy.run && isBike ? 0.14 * Math.sin(dy.p * Math.PI) : 0,
+          forkComp: isDyno && dy.run && isBike ? 0.22 : 0,
           bounce: isDyno && dy.run ? Math.sin(RT.T * 42) * 0.7 : Math.sin(RT.T * 2) * 0.22,
           ext: q.ext, brkLv: q.u[5], susLv: q.u[7], hlOn: 1, flame: isDyno && dy.flame > 0
         });
@@ -1366,7 +1491,7 @@
         m.save();
         if (R.zoom > 1.01) { const pivX = w * 0.56, pivY = h * 0.78; m.translate(pivX, pivY); m.scale(R.zoom, R.zoom); m.translate(-pivX, -pivY); }
         m.translate(0, shk);
-        const { toX, ppm, elevPx } = drawRaceBG(w, h, focusM, R.dk, R.tod, R.wet, me.v);
+        const { toX, ppm, elevPx } = drawRaceBG(w, h, focusM, R.dk, R.tod, R.wet, !!R.snow, me.v);
         const myLen = CARS[S.cur].bike ? 2.95 : CARS[S.cur].len;
         const aiLen = CARS[R.ci].bike ? 2.95 : CARS[R.ci].len;
         const myCarW = myLen * ppm * 1.02, meElev = elevPx(me.x), aiElev = elevPx(ai.x);
@@ -1376,14 +1501,17 @@
           CQ.push({
             i: R.ci, r: toX(ai.x), gy: h * 0.728 + aiElev * 0.65, w: aiLen * ppm * 0.93,
             col: R.oppCol != null ? R.oppCol : (R.ci + 3) % COL.length, ext: R.oppExt || undefined,
-            isPlayer: false, isDay, wetRefl: R.wet || !isDay, z: ai.z || 0, spin: ai.spin, pitch: ai.pitch + aiSlope, squat: ai.squat || 0, bounce: ai.bounce,
+            isPlayer: false, isDay, wetRefl: R.wet || !isDay, z: ai.z || 0, spin: ai.spin, pitch: ai.pitch + aiSlope,
+            wheelie: ai.wheelie || 0, forkComp: ai.forkComp || 0,
+            squat: ai.squat || 0, bounce: ai.bounce,
             brkOn: ai.brkOn, nit: ai.nit, slipOn: (ai.slipLevel || 0) > 0.2, v: ai.v, hlOn: 1
           });
         }
         CQ.push({
           i: S.cur, r: toX(me.x), gy: h * 0.882 + meElev * 0.85, w: myCarW, col: st(S.cur).c, isPlayer: true, isDay,
           wetRefl: R.wet || !isDay, rideH: st(S.cur).rideH || 0, z: me.z || 0, punctured: !!me.punctured,
-          spin: me.spin, pitch: me.pitch + meSlope, squat: me.squat || 0, bounce: me.bounce,
+          spin: me.spin, pitch: me.pitch + meSlope, wheelie: me.wheelie || 0, forkComp: me.forkComp || 0,
+          squat: me.squat || 0, bounce: me.bounce,
           ext: st(S.cur).ext, brkLv: st(S.cur).u[5], susLv: st(S.cur).u[7],
           brkOn: me.brkOn, rev: me.gear === -1, nit: me.nit, slipOn: (me.slipLevel || 0) > 0.2,
           v: me.v, hlOn: 1, chute: me.chute, flame: me.nit || me.sf > 0.14
@@ -1412,7 +1540,16 @@
           }
         }
 
-        if (R.wet && (lowQuality || !window.NDShaders?.isEnabled())) {
+        // Падающий снег на зимних драг-локациях
+        if (R.snow) {
+          m.fillStyle = 'rgba(235,246,255,.82)';
+          const flCnt = lowQuality ? 26 : 54;
+          for (let k = 0; k < flCnt; k++) {
+            const fx = (((hs(k * 7.3) * w - RT.T * (38 + me.v * 3.8)) % w) + w) % w;
+            const fy = ((hs(k * 13.7) * h + RT.T * (65 + (k % 4) * 18)) % (h * 0.905));
+            m.beginPath(); m.arc(fx, fy, 1.3 + (k % 3) * 0.7, 0, Math.PI * 2); m.fill();
+          }
+        } else if (R.wet && (lowQuality || !window.NDShaders?.isEnabled())) {
           m.fillStyle = 'rgba(10,14,24,.22)'; m.fillRect(0, 0, w, h * 0.905); m.strokeStyle = 'rgba(185,220,250,.45)'; m.lineWidth = 1;
           for (let k = 0; k < 38; k++) { const rx = (hs(k) * w + RT.T * 90 + me.v * 4) % w, ry = (hs(k + 5) * h * 0.9 + RT.T * 460) % (h * 0.9); m.beginPath(); m.moveTo(rx, ry); m.lineTo(rx - 4, ry + 11); m.stroke(); }
         }
@@ -1454,7 +1591,7 @@
           }
 
           const zone = trackGripAt(R.dk, me.x);
-          const surfLab = { asphalt: 'АСФАЛЬТ', patched: 'ЛАТКИ', puddle: 'ЛУЖА!', gravel: 'ГРАВИЙ!', concrete: 'ПЛИТЫ', dragstrip: 'СТРИП', wave: 'ВОЛНЫ' }[zone.type] || '';
+          const surfLab = { asphalt: 'АСФАЛЬТ', patched: 'ЛАТКИ', puddle: 'ЛУЖА!', gravel: 'ГРАВИЙ!', concrete: 'ПЛИТЫ', dragstrip: 'СТРИП', wave: 'ВОЛНЫ', snow: 'СНЕГ!', ice: 'ЛЁД!' }[zone.type] || '';
           m.fillStyle = '#fff'; m.font = '700 10.5px "JetBrains Mono",monospace'; m.textAlign = 'left';
           const leftTxt = R.ph === 'finish' ? (me.v > 1 ? `ТОРМОЖЕНИЕ · ${Math.round(me.v * 3.6)} км/ч` : 'ФИНИШ · ОСТАНОВКА') : `${(R.myT || R.clock).toFixed(2)}c · ${Math.min(R.D, Math.max(0, Math.round(me.x)))}/${R.D}м · ${surfLab}`;
           m.fillText(leftTxt, 12, h - 5); m.textAlign = 'right';
@@ -1495,7 +1632,7 @@
   }
   function gauges() {
     const k = cvs('#gg'); if (!k || !RT.R) return;
-    const { x, w, h } = k, me = RT.R.me, r = Math.min(h * 0.45, w * 0.20), mx = Math.ceil(me.max / 1000) * 1000, gz = 0.86 - 0.012 * me.clt;
+    const { x, w, h } = k, me = RT.R.me, r = Math.min(h * 0.45, w * 0.20), mx = Math.ceil(me.max / 1000) * 1000, gz = Math.max(0.76, 0.86 - 0.01 * Math.min(10, me.clt));
     const stepRpm = mx > 10000 ? 2000 : 1000;
     const dial = (cx, cy, val, max, step, lab, red, fmt) => {
       x.lineWidth = 4; x.strokeStyle = '#232838'; x.beginPath(); x.arc(cx, cy, r, 0.75 * Math.PI, 2.25 * Math.PI); x.stroke();
@@ -1515,13 +1652,14 @@
       x.fillStyle = '#8b95a8'; x.font = '700 8.5px "JetBrains Mono",monospace'; x.fillText(lab, cx, cy + r * 0.68);
     };
     dial(w * 0.21, h * 0.53, me.rpm, mx, stepRpm, 'RPM x1000', me.max * 0.93 / mx, v => v / 1000);
-    dial(w * 0.79, h * 0.53, Math.abs(me.v) * 3.6, 460, 100, 'KM/H', 0, v => v);
+    dial(w * 0.79, h * 0.53, Math.abs(me.v) * 3.6, 500, 100, 'KM/H', 0, v => v);
     const q = me.rpm / me.max;
     x.fillStyle = q > gz && q < 0.985 ? '#3fb977' : q >= 0.985 ? '#c94552' : '#232838'; x.beginPath(); x.arc(w * 0.5, 14, 6, 0, 7); x.fill();
     const gTxt = me.gear === -1 ? 'R' : (me.gear || 'N');
     x.fillStyle = me.sf > 0 ? '#fff' : (me.gear === -1 ? '#c94552' : '#d99a38');
     x.font = `700 ${me.sf > 0 ? 34 : 30}px "JetBrains Mono",monospace`; x.textAlign = 'center'; x.fillText(gTxt, w * 0.5, h * 0.54 + 5);
-    if ((me.z || 0) > 0.15) { x.fillStyle = '#52a5e0'; x.font = '700 8px "JetBrains Mono",monospace'; x.fillText('ПОЛЁТ!', w * 0.5, h * 0.54 + 21); }
+    if ((me.wheelie || 0) > 0.14) { x.fillStyle = '#d99a38'; x.font = '700 8px "JetBrains Mono",monospace'; x.fillText('ВИЛЛИ!', w * 0.5, h * 0.54 + 21); }
+    else if ((me.z || 0) > 0.15) { x.fillStyle = '#52a5e0'; x.font = '700 8px "JetBrains Mono",monospace'; x.fillText('ПОЛЁТ!', w * 0.5, h * 0.54 + 21); }
     else if (me.punctured) { x.fillStyle = '#e05252'; x.font = '700 8px "JetBrains Mono",monospace'; x.fillText('ПРОКОЛ!', w * 0.5, h * 0.54 + 21); }
     else if ((me.slipLevel || 0) > 0.25) { x.fillStyle = '#e8ba4a'; x.font = '700 8px "JetBrains Mono",monospace'; x.fillText('БУКС!', w * 0.5, h * 0.54 + 21); }
     else { x.fillStyle = '#8b95a8'; x.font = '700 8px "JetBrains Mono",monospace'; x.fillText(`КПП ${me.maxG} MT`, w * 0.5, h * 0.54 + 21); }
@@ -1529,7 +1667,7 @@
   }
   function dynoChart() {
     const k = cvs('#dy'); if (!k) return;
-    const { x, w, h } = k, s = stats(S.cur), mx = CARS[S.cur].rpmMax || 7800, dy = RT.dy;
+    const { x, w, h } = k, s = stats(S.cur), mx = s.rpmMax || 7800, dy = RT.dy;
     const hp = r => s.hp * Math.max(0.14, 1 - 2.1 * (r - 0.85) ** 2), tq = r => hp(r) * 7127 / (r * mx), X = r => 28 + (r - 0.14) / 0.86 * (w - 40);
     let pkT = 0; for (let r = 0.14; r <= 1; r += 0.01) pkT = Math.max(pkT, tq(r));
     x.strokeStyle = '#1f2533'; x.lineWidth = 1;
@@ -1545,19 +1683,30 @@
     x.fillStyle = '#d99a38'; x.textAlign = 'left'; x.fillText(`HP: ${Math.round(hp(curR))} (Пик ${s.hp})`, 10, 13);
     x.fillStyle = '#52a5e0'; x.textAlign = 'right'; x.fillText(`Н·м: ${Math.round(tq(curR))} (Пик ${Math.round(pkT)})`, w - 10, 13);
     x.fillStyle = '#8b95a8'; x.textAlign = 'center'; x.fillText(`${Math.round(curR * mx)} RPM · ${CARS[S.cur].drive.toUpperCase()} · ${CARS[S.cur].g} MT`, w / 2, h - 4);
-  }
-
-  // ===== ГОРОД: GTA-GPS МАРШРУТ, УМНАЯ ПОЛИЦИЯ, ДРУЗЬЯ И МИНИКАРТА =====
+        }
+    // ===== ГОРОД: БЕЗ ЗАСТРЕВАНИЙ, GTA-5 GPS, МИНИКАРТА, NPC-ПЕШЕХОДЫ, СВЕТОФОРЫ, ДЕКОР, СНЕГ И УМНЫЕ КОПЫ =====
   const TS = 36, BLK = 16, RW = 4, BLK_PX = TS * BLK;
   const md = (a, n) => ((a % n) + n) % n;
-  const JN = { delivery: 'ДОСТАВКА', checkpoints: 'ЧЕКПОИНТЫ', chase: 'ПОГОНЯ' };
+  const JN = { delivery: 'ДОСТАВКА', checkpoints: 'ЧЕКПОИНТЫ', chase: 'ПОГОНЯ', speedtrap: 'РАДАР' };
   const MODE_NAMES = { free: 'СВОБОДНАЯ ЕЗДА', tag: 'ДОГОНЯЛКИ', knockout: 'ВЫШИБАЛЫ', cops: 'ПОБЕГ ОТ КОПОВ' };
   const curCityDk = () => (RT.cityLoc != null ? RT.cityLoc : 0);
+  const isCitySnow = dk => !!(DIST[dk]?.snow || S.winterMode);
 
   let koOutCD = 0, koHitCD = 0;
+  let wantedStars = 0, wantedDecay = 0, redLightCD = 0;
   const tracers = [];
+  const citySnowflakes = Array.from({ length: 58 }, () => ({ x: Math.random(), y: Math.random(), r: 1.3 + Math.random() * 2.1, sp: 0.22 + Math.random() * 0.42 }));
 
-  // Прокладка маршрута по улицам сетки города (как GPS в GTA 5)
+  // Цикл светофоров: 0 = N-S зелёный / E-W красный, 1 = жёлтый, 2 = E-W зелёный / N-S красный, 3 = жёлтый
+  function getTrafficSignal() {
+    const cyc = RT.T % 14;
+    if (cyc < 5.5) return { ns: 'green', ew: 'red' };
+    if (cyc < 7.0) return { ns: 'yellow', ew: 'red' };
+    if (cyc < 12.5) return { ns: 'red', ew: 'green' };
+    return { ns: 'red', ew: 'yellow' };
+  }
+
+  // Прокладка GPS-маршрута по улицам (как в GTA 5)
   function buildGpsRoute(c, tx, ty) {
     if (!c || !Number.isFinite(tx) || !Number.isFinite(ty) || Math.abs(tx) > 1e7) return [];
     const roadMid = RW * TS * 0.5;
@@ -1566,18 +1715,17 @@
     const bx1 = Math.round((tx - roadMid) / BLK_PX);
     const by1 = Math.round((ty - roadMid) / BLK_PX);
 
-    const maxSteps = 10;
+    const maxSteps = 12;
     const clampedBx1 = Math.max(bx0 - maxSteps, Math.min(bx0 + maxSteps, bx1));
     const clampedBy1 = Math.max(by0 - maxSteps, Math.min(by0 + maxSteps, by1));
 
     const startKey = bx0 + ',' + by0;
-    const goalKey = clampedBx1 + ',' + clampedBy1;
     const queue = [{ bx: bx0, by: by0, path: [{ bx: bx0, by: by0 }] }];
     const seen = new Set([startKey]);
     let bestPath = queue[0].path;
     let bestDist = Math.hypot(bx1 - bx0, by1 - by0);
 
-    while (queue.length && queue.length < 260) {
+    while (queue.length && queue.length < 320) {
       const cur = queue.shift();
       const dGoal = Math.hypot(bx1 - cur.bx, by1 - cur.by);
       if (dGoal < bestDist) { bestDist = dGoal; bestPath = cur.path; }
@@ -1593,6 +1741,14 @@
     }
 
     const pts = [{ x: c.x, y: c.y }];
+    // Привязка к ближайшей точке перекрёстка / проспекта
+    const startNodeX = bx0 * BLK_PX + roadMid;
+    const startNodeY = by0 * BLK_PX + roadMid;
+    if (bestPath.length > 1) {
+      const n1 = bestPath[1];
+      if (n1.bx !== bx0) pts.push({ x: c.x, y: startNodeY });
+      else pts.push({ x: startNodeX, y: c.y });
+    }
     for (let i = 1; i < bestPath.length; i++) {
       const nd = bestPath[i];
       pts.push({ x: nd.bx * BLK_PX + roadMid, y: nd.by * BLK_PX + roadMid });
@@ -1623,35 +1779,97 @@
     if (bt === 'roundabout') {
       const rCx = roadW * 0.5, rCy = roadW * 0.5;
       const dRing = Math.hypot(lx - rCx, ly - rCy);
-      if (dRing < TS * 0.95) return true;
+      if (dRing < TS * 0.90) return true;
       if (dRing < TS * 2.55) return false;
     }
 
     if (lx < roadW || ly < roadW) return false;
 
     const sx = lx - roadW, sy = ly - roadW, sw = BLK_PX - roadW, sh = BLK_PX - roadW;
-    if (sx < TS * 0.7 || sy < TS * 0.7 || sx > sw - TS * 0.7 || sy > sh - TS * 0.7) return false;
+    // Тротуар проезжаемый по краям (0.85 * TS), чтобы машина не застревала у бордюров
+    if (sx < TS * 0.82 || sy < TS * 0.82 || sx > sw - TS * 0.82 || sy > sh - TS * 0.82) return false;
 
     if (bt === 'scurve') {
-      if (sy > sh * 0.22 && sy < sh * 0.42 && sx < sw * 0.68) return false;
-      if (sx > sw * 0.48 && sx < sw * 0.68 && sy >= sh * 0.22 && sy <= sh * 0.78) return false;
-      if (sy > sh * 0.58 && sy < sh * 0.78 && sx > sw * 0.48) return false;
+      if (sy > sh * 0.20 && sy < sh * 0.44 && sx < sw * 0.70) return false;
+      if (sx > sw * 0.46 && sx < sw * 0.70 && sy >= sh * 0.20 && sy <= sh * 0.80) return false;
+      if (sy > sh * 0.56 && sy < sh * 0.80 && sx > sw * 0.46) return false;
     } else if (bt === 'chicane') {
-      if (sx > sw * 0.38 && sx < sw * 0.60 && sy < sh * 0.64) return false;
-      if (sy > sh * 0.44 && sy < sh * 0.64 && sx >= sw * 0.38) return false;
+      if (sx > sw * 0.36 && sx < sw * 0.62 && sy < sh * 0.66) return false;
+      if (sy > sh * 0.42 && sy < sh * 0.66 && sx >= sw * 0.36) return false;
     } else if (bt === 'gas' || bt === 'garage_hub') {
-      if (sy < sh * 0.45) return false;
+      if (sy < sh * 0.48) return false;
     }
     return true;
+  }
+
+  // Проверка круглого хитбокса машины и защита от застревания в стенах
+  function carCollidesAt(x, y, rad = 11) {
+    return solidGrid(x, y) || solidGrid(x + rad, y) || solidGrid(x - rad, y) || solidGrid(x, y + rad) || solidGrid(x, y - rad);
+  }
+
+  function pushOutOfWalls(ent, rad = 11) {
+    if (!carCollidesAt(ent.x, ent.y, rad)) return false;
+    for (let step = 8; step <= 96; step += 8) {
+      for (let k = 0; k < 8; k++) {
+        const ang = (k * Math.PI) / 4;
+        const tx = ent.x + Math.cos(ang) * step, ty = ent.y + Math.sin(ang) * step;
+        if (!carCollidesAt(tx, ty, rad)) { ent.x = tx; ent.y = ty; return true; }
+      }
+    }
+    // Аварийный возврат на центр ближайшей дороги
+    const roadMid = RW * TS * 0.5;
+    ent.x = Math.round((ent.x - roadMid) / BLK_PX) * BLK_PX + roadMid;
+    ent.y = Math.round((ent.y - roadMid) / BLK_PX) * BLK_PX + roadMid;
+    return true;
+  }
+
+  function moveCarSmoothly(ent, nx, ny, rad = 11) {
+    let hit = false;
+    if (!carCollidesAt(nx, ent.y, rad)) ent.x = nx;
+    else { ent.vx *= -0.22; hit = true; }
+    if (!carCollidesAt(ent.x, ny, rad)) ent.y = ny;
+    else { ent.vy *= -0.22; hit = true; }
+    if (carCollidesAt(ent.x, ent.y, rad)) pushOutOfWalls(ent, rad);
+    return hit;
   }
 
   const np = n => n.v ? [n.fix, n.pos] : [n.pos, n.fix];
   function npcGrid(init) {
     const v = Math.random() < 0.5, d = Math.random() < 0.5 ? 1 : -1, c = RT.C;
     const i = Math.round((v ? c.x : c.y) / BLK_PX) + Math.floor(Math.random() * 3) - 1;
-    const al = v ? c.y : c.x, off = init ? Math.random() * 820 - 410 : (Math.random() < 0.5 ? 1 : -1) * (520 + Math.random() * 100);
-    const sp = 58 + Math.random() * 44;
+    const al = v ? c.y : c.x, off = init ? Math.random() * 820 - 410 : (Math.random() < 0.5 ? 1 : -1) * (520 + Math.random() * 110);
+    const sp = 56 + Math.random() * 42;
     return { v, d, fix: i * BLK_PX + (v ? (d > 0 ? 34 : 108) : (d > 0 ? 108 : 34)), pos: al + off, sp, b: sp, c: Math.floor(Math.random() * COL.length), p: CARS[Math.floor(Math.random() * Math.min(40, CARS.length))].p };
+  }
+
+  // ===== NPC-ПЕШЕХОДЫ НА ТРОТУАРАХ И ПЕРЕХОДАХ =====
+  const PED_JACKETS = ['#b83242', '#35669c', '#3d7d57', '#c78c2e', '#6f4ca8', '#485468', '#c95b34', '#d4dce8'];
+  const PED_HAIRS = ['#1a1b22', '#4a3022', '#c99338', '#8c3a2b', '#cfd6e0'];
+
+  function spawnPed(c, init = false) {
+    const bx = Math.floor((c.x + (Math.random() - 0.5) * 900) / BLK_PX);
+    const by = Math.floor((c.y + (Math.random() - 0.5) * 900) / BLK_PX);
+    const roadW = RW * TS;
+    const alongX = Math.random() < 0.5;
+    const side = Math.random() < 0.5 ? 0 : 1;
+    let x, y, vx, vy;
+    const spd = 18 + Math.random() * 14;
+    if (alongX) {
+      x = bx * BLK_PX + roadW + Math.random() * (BLK_PX - roadW);
+      y = by * BLK_PX + (side ? (roadW + 14) : (BLK_PX - 14));
+      vx = (Math.random() < 0.5 ? 1 : -1) * spd; vy = 0;
+    } else {
+      x = bx * BLK_PX + (side ? (roadW + 14) : (BLK_PX - 14));
+      y = by * BLK_PX + roadW + Math.random() * (BLK_PX - roadW);
+      vx = 0; vy = (Math.random() < 0.5 ? 1 : -1) * spd;
+    }
+    if (!init && Math.hypot(x - c.x, y - c.y) < 260) { x += 360; y += 260; }
+    return {
+      x, y, vx, vy, phase: Math.random() * 6.28,
+      state: 'walk', hitT: 0,
+      jacket: PED_JACKETS[Math.floor(Math.random() * PED_JACKETS.length)],
+      hair: PED_HAIRS[Math.floor(Math.random() * PED_HAIRS.length)]
+    };
   }
 
   function cityZoneCenter(dk) {
@@ -1660,28 +1878,64 @@
     return { x: sx * BLK_PX + RW * TS * 0.5 + 58, y: sy * BLK_PX + RW * TS * 0.5 };
   }
 
+  // ===== УМНАЯ ПОЛИЦИЯ (ДО 3 ЭКИПАЖЕЙ: ПЕРЕХВАТЧИК, ПРЕСЛЕДОВАТЕЛЬ, ФЛАНГОВЫЙ СТРЕЛОК) =====
+  function spawnCopUnit(c, roleIdx) {
+    const roadMid = RW * TS * 0.5;
+    const ang = c.a + (roleIdx === 0 ? 0.35 : (roleIdx === 1 ? -0.95 : 2.8));
+    const dist = 250 + roleIdx * 95;
+    const cx = Math.round((c.x + Math.cos(ang) * dist - roadMid) / BLK_PX) * BLK_PX + roadMid;
+    const cy = Math.round((c.y + Math.sin(ang) * dist - roadMid) / BLK_PX) * BLK_PX + roadMid;
+    const roles = ['intercept', 'flank', 'pursuit'];
+    return {
+      x: cx, y: cy, a: Math.atan2(c.y - cy, c.x - cx), vx: 0, vy: 0,
+      role: roles[roleIdx % roles.length],
+      flankSide: roleIdx % 2 === 0 ? 1 : -1,
+      caught: 0, shootCD: 1.0 + roleIdx * 0.5, stuckT: 0
+    };
+  }
+
+  function addWanted(starsDelta, reason) {
+    const prev = wantedStars;
+    wantedStars = Math.min(5, wantedStars + starsDelta);
+    wantedDecay = 18;
+    const targetCops = wantedStars >= 3 ? 3 : (wantedStars >= 2 ? 2 : 1);
+    while (RT.COPS.length < targetCops && RT.C) {
+      RT.COPS.push(spawnCopUnit(RT.C, RT.COPS.length));
+    }
+    RT.COP = RT.COPS[0] || null;
+    if (reason) say(`${reason} (${'★'.repeat(wantedStars)})`, 1.8);
+    if (wantedStars > prev) window.NDAudio?.beep(620, 0.14, 'sawtooth', 0.06);
+  }
+
   let hwyCars = [];
-  function setupScene(dk) {
+  function setupScene(dk, forceGrid = false) {
     RT.cityLoc = dk;
     const D = DIST[dk] || DIST[0];
     const inCoop = window.NDOnline?.state?.room?.kind === 'city';
-    RT.cityScene = (!inCoop && (D.id === 'street' || D.id === 'elite')) ? 'highway' : 'grid';
-    const s = stats(S.cur), mv = Math.min(290, 145 + s.hp / s.w * 180);
+    // Для миссий и коопа всегда включаем городскую сетку (фикс 14-15 миссий на Магистрали!)
+    RT.cityScene = (!forceGrid && !inCoop && !RT.J && D.id === 'elite') ? 'highway' : 'grid';
+    const s = stats(S.cur), mv = Math.min(340, 150 + Math.min(1800, s.hp) / s.w * 175);
     RT.C = {
       x: 0, y: 0, a: -Math.PI / 2, av: 0, vx: 0, vy: 0, vf: 0, vl: 0,
       steerAng: 0, wheelSpin: 0,
-      mv, ac: mv * 1.25, brk: s.brk, sus: s.sus, n2: s.n2o ? 1 : 0,
+      mv, ac: mv * 1.28, brk: s.brk, sus: Math.min(12, s.sus), n2: s.n2o ? 1 : 0,
       nit: false, brake: false, drf: false, gasB: false, lt: false, rt: false,
       rpm: 1200, skid: [], smoke: []
     };
+    RT.COPS = []; RT.COP = null; wantedStars = 0; wantedDecay = 0; redLightCD = 0;
+    tracers.length = 0;
+
     if (RT.cityScene === 'grid') {
       const zc = cityZoneCenter(dk);
       RT.C.x = zc.x + (inCoop ? (Math.random() - 0.5) * 44 : 0);
       RT.C.y = zc.y + (inCoop ? (Math.random() - 0.5) * 44 : 0);
+      pushOutOfWalls(RT.C, 11);
       RT.C.a = -Math.PI / 2;
       RT.N = []; for (let k = 0; k < (inCoop ? 5 : 8); k++) RT.N.push(npcGrid(true));
+      RT.PEDS = []; for (let k = 0; k < (lowQuality ? 10 : 18); k++) RT.PEDS.push(spawnPed(RT.C, true));
     } else {
       RT.C.x = 24; RT.C.y = 0; RT.C.a = -Math.PI / 2;
+      RT.PEDS = [];
       hwyCars = [];
       const lanes = [-108, -38, 38, 108];
       for (let k = 0; k < 10; k++) {
@@ -1690,12 +1944,11 @@
       }
     }
     RT.cam = { x: RT.C.x - innerWidth / 2, y: RT.C.y - innerHeight / 2 };
-    RT.zoom = RT.zb; RT.COP = null; RT.nearSpot = null;
-    tracers.length = 0;
+    RT.zoom = RT.zb; RT.nearSpot = null;
     window.NDOnline?.pushPresence(dk, 'city');
   }
 
-  function enterCity(dk) {
+  function enterCity(dk, forceGrid = false) {
     if (!S.o[S.cur]) return;
     dropBgCache();
     document.body.classList.add('city');
@@ -1703,7 +1956,7 @@
     document.body.classList.toggle('btnctl', S.set.ctl === 'btn');
     window.NDMap?.setActive(false);
     RT.garOpen = false; RT.mode = 'city';
-    setupScene(dk != null ? dk : (RT.cityLoc || 0));
+    setupScene(dk != null ? dk : (RT.cityLoc || 0), forceGrid);
     window.NDAudio?.init();
     const rm = window.NDOnline?.state?.room;
     say(rm && rm.kind === 'city' ? `КОМНАТА ${rm.code} · ${DIST[RT.cityLoc].n.toUpperCase()}` : DIST[RT.cityLoc].full.toUpperCase(), 1.8);
@@ -1712,7 +1965,7 @@
   function teleportToLoc(dk) { if (RT.mode !== 'city') enterCity(dk); else { setupScene(dk); say('РАЙОН: ' + DIST[dk].full.toUpperCase(), 1.6); } }
   function exitCity() {
     document.body.classList.remove('city');
-    RT.mode = 'map'; RT.C = null; RT.J = null; RT.COP = null; RT.nearSpot = null;
+    RT.mode = 'map'; RT.C = null; RT.J = null; RT.COP = null; RT.COPS = []; RT.PEDS = []; RT.nearSpot = null; wantedStars = 0;
     if (window.NDOnline?.state?.room?.kind === 'city') window.NDOnline.leaveRoom();
     window.NDAudio?.updateEngine({ on: false });
     window.NDShaders?.hide(cv);
@@ -1722,10 +1975,16 @@
   }
 
   function nextCheckpointPos(c) {
-    const an = Math.random() * Math.PI * 2, d = 220 + Math.random() * 190;
-    const bx = Math.round((c.x + Math.cos(an) * d) / BLK_PX);
-    const by = Math.round((c.y + Math.sin(an) * d) / BLK_PX);
-    return { tx: bx * BLK_PX + RW * TS * 0.5 + 56, ty: by * BLK_PX + RW * TS * 0.5 };
+    const roadMid = RW * TS * 0.5;
+    const baseBx = Math.round((c.x - roadMid) / BLK_PX);
+    const baseBy = Math.round((c.y - roadMid) / BLK_PX);
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+    const pick = dirs[Math.floor(Math.random() * dirs.length)];
+    const mult = Math.random() < 0.5 ? 1 : 2;
+    return {
+      tx: (baseBx + pick[0] * mult) * BLK_PX + roadMid,
+      ty: (baseBy + pick[1] * mult) * BLK_PX + roadMid
+    };
   }
 
   function startCityJob(ord) {
@@ -1740,26 +1999,37 @@
       return;
     }
     const targetDk = ord.dk || 0;
-    enterCity(targetDk);
+    // Всегда запускаем в городской сетке (forceGrid = true), чтобы метки и GPS никогда не пропадали
+    enterCity(targetDk, true);
     const c = RT.C;
+    const roadMid = RW * TS * 0.5;
     RT.J = {
       k: ord.kind, title: ord.title, pay: ord.pay, storyEp: ord.storyEp ?? null,
-      int: 100, cpLeft: ord.checkpoints || 6,
-      t: ord.cityTime || (ord.kind === 'chase' ? 35 : 52),
+      int: 100, cpLeft: ord.checkpoints || 6, targetSpeed: ord.targetSpeed || 165, peakSpeed: 0,
+      t: ord.cityTime || (ord.kind === 'chase' ? 35 : 68),
       tx: 1e9, ty: 1e9
     };
     if (ord.kind === 'delivery') {
-      const an = Math.random() * 7, d = 380 + Math.random() * 260;
-      RT.J.tx = Math.round((c.x + Math.cos(an) * d) / BLK_PX) * BLK_PX + RW * TS * 0.5 + 56;
-      RT.J.ty = Math.round((c.y + Math.sin(an) * d) / BLK_PX) * BLK_PX + RW * TS * 0.5;
-      say('ДОСТАВКА: ЕДЬ ПО GPS-ЛИНИИ!', 2.0);
+      const baseBx = Math.round((c.x - roadMid) / BLK_PX);
+      const baseBy = Math.round((c.y - roadMid) / BLK_PX);
+      const dx = (Math.random() < 0.5 ? 1 : -1) * (2 + Math.floor(Math.random() * 2));
+      const dy = (Math.random() < 0.5 ? 1 : -1) * (1 + Math.floor(Math.random() * 2));
+      RT.J.tx = (baseBx + dx) * BLK_PX + roadMid;
+      RT.J.ty = (baseBy + dy) * BLK_PX + roadMid;
+      say('ДОСТАВКА: ЕДЬ ПО ЗЕЛЁНОЙ ЛИНИИ GPS!', 2.2);
     } else if (ord.kind === 'checkpoints') {
       const nxt = nextCheckpointPos(c);
       RT.J.tx = nxt.tx; RT.J.ty = nxt.ty;
-      say(`ЧЕКПОИНТЫ: ОСТАЛОСЬ ${RT.J.cpLeft}!`, 2.0);
+      say(`ЧЕКПОИНТЫ: ОСТАЛОСЬ ${RT.J.cpLeft}! ЕДЬ ПО GPS!`, 2.2);
+    } else if (ord.kind === 'speedtrap') {
+      const nxt = nextCheckpointPos(c);
+      RT.J.tx = nxt.tx; RT.J.ty = nxt.ty;
+      say(`РАДАР: РАЗГОНИСЬ ДО ${RT.J.targetSpeed} КМ/Ч!`, 2.2);
     } else if (ord.kind === 'chase') {
-      RT.COP = { x: c.x + 190, y: c.y + 160, a: -Math.PI / 2, caught: 0, shootCD: 1.2, flankSide: 1 };
-      say('УХОДИ ОТ ПОЛИЦИИ И ОГНЯ!', 2.0);
+      wantedStars = 3;
+      RT.COPS = [spawnCopUnit(c, 0), spawnCopUnit(c, 1), spawnCopUnit(c, 2)];
+      RT.COP = RT.COPS[0];
+      say('ОБЛАВА! УХОДИ ОТ 3 ЭКИПАЖЕЙ ПОЛИЦИИ!', 2.2);
     }
   }
 
@@ -1778,7 +2048,7 @@
       window.NDAudio?.beep(200, 0.3, 'sawtooth');
     }
     say(ok ? 'МИССИЯ ВЫПОЛНЕНА +' + fmt$(pay) : 'МИССИЯ ПРОВАЛЕНА', 2.2);
-    RT.J = null; RT.COP = null;
+    RT.J = null; RT.COP = null; RT.COPS = []; wantedStars = 0;
     if (stEp != null) {
       setTimeout(() => { exitCity(); window.ND?.onCityStoryComplete?.(stEp, ok, pay); }, 950);
     }
@@ -1790,20 +2060,122 @@
     if (J && J.k === 'delivery') J.int = Math.max(20, J.int - v * 0.12);
   }
 
+  function stepCopAI(cop, c, dt, sp, rm) {
+    const distC = Math.hypot(c.x - cop.x, c.y - cop.y);
+    const pHead = Math.atan2(c.vy || Math.sin(c.a), c.vx || Math.cos(c.a));
+    let tgtX = c.x, tgtY = c.y;
+
+    if (cop.role === 'intercept') {
+      // Перехватчик просчитывает упреждение и заходит наперерез впереди игрока
+      const lead = Math.min(1.6, distC / 170);
+      tgtX = c.x + c.vx * lead + Math.cos(pHead + cop.flankSide * 1.2) * 34;
+      tgtY = c.y + c.vy * lead + Math.sin(pHead + cop.flankSide * 1.2) * 34;
+    } else if (cop.role === 'flank') {
+      // Фланговый экипаж держится сбоку и поджимает в «коробочку»
+      tgtX = c.x + Math.cos(pHead) * 18 + Math.cos(pHead + cop.flankSide * 1.5) * 68;
+      tgtY = c.y + Math.sin(pHead) * 18 + Math.sin(pHead + cop.flankSide * 1.5) * 68;
+    } else {
+      // Преследователь давит по пятам и закрывает путь отхода назад
+      tgtX = c.x - Math.cos(pHead) * 36;
+      tgtY = c.y - Math.sin(pHead) * 36;
+    }
+
+    // Лучи объезда препятствий: копы проверяют дорогу спереди, слева и справа и обруливают дома
+    let aimA = Math.atan2(tgtY - cop.y, tgtX - cop.x);
+    const probeD = 36;
+    const frontBlocked = solidGrid(cop.x + Math.cos(aimA) * probeD, cop.y + Math.sin(aimA) * probeD);
+    if (frontBlocked) {
+      const leftFree = !solidGrid(cop.x + Math.cos(aimA - 0.85) * probeD, cop.y + Math.sin(aimA - 0.85) * probeD);
+      const rightFree = !solidGrid(cop.x + Math.cos(aimA + 0.85) * probeD, cop.y + Math.sin(aimA + 0.85) * probeD);
+      if (leftFree && !rightFree) aimA -= 1.05;
+      else if (rightFree && !leftFree) aimA += 1.05;
+      else aimA += cop.flankSide * 1.35;
+    }
+
+    let da = aimA - cop.a;
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    cop.a += Math.max(-4.1 * dt, Math.min(4.1 * dt, da));
+
+    const maxCopSpd = Math.min(255, Math.max(135, c.mv * (0.94 + wantedStars * 0.025)));
+    const desiredSpd = distC > 240 ? maxCopSpd : Math.max(98, Math.min(maxCopSpd, sp * 0.96 + 34));
+    cop.vx = Math.cos(cop.a) * desiredSpd;
+    cop.vy = Math.sin(cop.a) * desiredSpd;
+
+    const hitWall = moveCarSmoothly(cop, cop.x + cop.vx * dt, cop.y + cop.vy * dt, 10);
+    if (hitWall) {
+      cop.stuckT = (cop.stuckT || 0) + dt;
+      cop.flankSide = -cop.flankSide;
+      if (cop.stuckT > 1.2) { pushOutOfWalls(cop, 10); cop.stuckT = 0; }
+    } else {
+      cop.stuckT = 0;
+    }
+
+    // Если коп уехал слишком далеко — перебрасываем его впереди по маршруту (как в GTA 5)
+    if (distC > 920 && (RT.J?.k === 'chase' || wantedStars >= 2)) {
+      const re = spawnCopUnit(c, Math.floor(Math.random() * 3));
+      cop.x = re.x; cop.y = re.y; cop.a = re.a;
+    }
+
+    // Столкновение с машиной игрока (PIT-манёвр / блокировка)
+    if (distC < 26) {
+      const nx = (c.x - cop.x) / (distC || 1), ny = (c.y - cop.y) / (distC || 1);
+      c.vx += nx * 42; c.vy += ny * 42;
+      cop.x -= nx * 6; cop.y -= ny * 6;
+      window.NDAudio?.bumpThump(0.5);
+    }
+
+    // Стрельба полиции при 2+ звёздах или в миссии погони
+    cop.shootCD = (cop.shootCD ?? 1.4) - dt;
+    if ((wantedStars >= 2 || RT.J?.k === 'chase') && distC > 52 && distC < 320 && cop.shootCD <= 0) {
+      cop.shootCD = 1.25 + Math.random() * 0.65;
+      const aimShot = Math.atan2(c.y - cop.y, c.x - cop.x) + (Math.random() - 0.5) * 0.14;
+      const hitDist = Math.min(distC, 315);
+      const hx = cop.x + Math.cos(aimShot) * hitDist;
+      const hy = cop.y + Math.sin(aimShot) * hitDist;
+      tracers.push({ x1: cop.x, y1: cop.y, x2: hx, y2: hy, l: 0.15 });
+      if (Math.hypot(hx - c.x, hy - c.y) < 22) {
+        c.vx *= 0.94; c.vy *= 0.94;
+        window.NDAudio?.bumpThump(0.32);
+        if (RT.J && RT.J.k === 'delivery') RT.J.int = Math.max(20, RT.J.int - 3.5);
+        say('КОПЫ ОТКРЫЛИ ОГОНЬ!', 0.8);
+      }
+    }
+
+    // Арест при плотном зажатии на малой скорости
+    if (distC < 34 && sp < 36) cop.caught = Math.min(2.0, cop.caught + dt);
+    else cop.caught = Math.max(0, cop.caught - dt * 0.75);
+
+    if (cop.caught >= 1.65) {
+      if (rm && rm.kind === 'city' && rm.mode === 'cops' && rm.active) {
+        window.NDOnline.sendRoomEvent('busted');
+        RT.COPS = []; RT.COP = null; wantedStars = 0;
+      } else {
+        const fine = Math.min(S.cash, 900 + wantedStars * 500);
+        S.cash -= fine; save();
+        if (RT.J) endJob(false, 0);
+        else { RT.COPS = []; RT.COP = null; wantedStars = 0; }
+        say(`АРЕСТ! ШТРАФ -${fmt$(fine)}`, 2.4);
+      }
+      return true;
+    }
+    return false;
+  }
+
   function cityStep(dt) {
     const c = RT.C, jy = RT.jy, K = RT.K; if (!c) return;
-    const dk = curCityDk(), wet = DIST[dk].wet, tire = st(S.cur).tire;
+    const dk = curCityDk(), wet = DIST[dk].wet, snow = isCitySnow(dk), tire = st(S.cur).tire;
     const sp = Math.hypot(c.vx, c.vy), drf = !!(c.drf || K.ShiftLeft || K.KeyC), nit = (c.nit || K.KeyN) && c.n2 > 0;
     const isBtn = S.set.ctl === 'btn';
     koOutCD = Math.max(0, koOutCD - dt);
     koHitCD = Math.max(0, koHitCD - dt);
+    redLightCD = Math.max(0, redLightCD - dt);
 
     let th = 0, rev = false, steer = 0;
     if (isBtn) {
       steer = (c.rt || K.KeyD || K.ArrowRight ? 1 : 0) - (c.lt || K.KeyA || K.ArrowLeft ? 1 : 0);
       th = (c.gasB || K.KeyW || K.ArrowUp) ? 1 : 0;
       rev = !!(c.brake || K.KeyS || K.ArrowDown || K.Space);
-      const spdFactor = Math.min(1, sp / 20), steerRate = (drf ? 4.3 : 3.4) + c.sus * 0.15;
+      const spdFactor = Math.min(1, sp / 20), steerRate = (drf ? 4.3 : 3.4) + c.sus * 0.12;
       const targetAv = steer * steerRate * (sp > 4 ? (0.45 + 0.55 * spdFactor) : 0) * (c.vf < -5 ? -1 : 1);
       c.av = (c.av || 0) + (targetAv - (c.av || 0)) * Math.min(1, dt * (drf ? 9.5 : 16));
       c.a += c.av * dt;
@@ -1815,7 +2187,7 @@
       if (mag > 0.14) {
         let da = Math.atan2(jv, jx) - c.a; da = Math.atan2(Math.sin(da), Math.cos(da));
         steer = Math.max(-1, Math.min(1, da * 1.9));
-        const tr = ((drf ? 4.4 : 3.4) + c.sus * 0.16 + 2.6 / (1 + sp / 75)) * dt;
+        const tr = ((drf ? 4.4 : 3.4) + c.sus * 0.12 + 2.6 / (1 + sp / 75)) * dt;
         c.a += Math.max(-tr, Math.min(tr, da));
       }
       th = mag > 0.14 ? Math.min(1, (mag - 0.14) / 0.62) : 0;
@@ -1833,10 +2205,12 @@
     else if (th > 0) vf += th * c.ac * (nit ? 1.85 : (drf ? 1.06 : 1)) * dt;
 
     if (drf && sp > 28) {
-      vl += steer * Math.min(155, sp) * 1.38 * dt; vl *= Math.exp(-(wet ? 1.4 : 2.1) * dt); vl = Math.max(-150, Math.min(150, vl)); vf *= Math.exp(-0.24 * dt);
+      vl += steer * Math.min(155, sp) * 1.38 * dt;
+      vl *= Math.exp(-(wet || snow ? 1.25 : 2.0) * dt);
+      vl = Math.max(-155, Math.min(155, vl)); vf *= Math.exp(-0.24 * dt);
     } else {
-      const tireM = tire < 30 ? 0.62 : 1, latGrip = ((wet ? 4.6 : 8.2) + c.sus * 0.45) * tireM;
-      vl *= Math.exp(-latGrip * dt); vf *= Math.exp(-(th ? 0.32 : 1.15) * dt);
+      const tireM = tire < 30 ? 0.62 : 1, latGrip = ((wet || snow ? 4.2 : 8.2) + c.sus * 0.35) * tireM;
+      vl *= Math.exp(-latGrip * dt); vf *= Math.exp(-(th ? 0.30 : 1.15) * dt);
     }
     vf = Math.min(vf, c.mv * (nit ? 1.38 : 1));
     c.vf = vf; c.vx = fx * vf - fy * vl; c.vy = fy * vf + fx * vl; c.vl = vl;
@@ -1845,6 +2219,8 @@
     const isSliding = sp > 40 && slipAng > 13 && slipAng < 78;
     const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt;
     RT.nearSpot = null;
+
+    const sig = getTrafficSignal();
 
     if (RT.cityScene === 'highway') {
       if (Math.abs(nx) > 138) { hitCity(sp * 0.5); c.vx *= -0.4; c.x = Math.sign(nx) * 136; c.y = ny; } else { c.x = nx; c.y = ny; }
@@ -1859,17 +2235,74 @@
         }
       });
     } else {
-      if (solidGrid(nx + fx * 14, ny + fy * 14) || solidGrid(nx, ny)) { hitCity(sp); c.vx *= -0.32; c.vy *= -0.32; } else { c.x = nx; c.y = ny; }
+      // Фикс застревания: раздельное скольжение по X и Y + выталкивание
+      if (moveCarSmoothly(c, nx, ny, 11)) hitCity(sp * 0.65);
+
       const bx = Math.floor(c.x / BLK_PX), by = Math.floor(c.y / BLK_PX);
       if (Math.hypot(c.x - (1 * BLK_PX + 8 * TS), c.y - (0 * BLK_PX + 6 * TS)) < 92) RT.nearSpot = { id: 'garage', label: 'ВОЙТИ В GARAGE' };
       else if (Math.hypot(c.x - (0 * BLK_PX + 8 * TS), c.y - (1 * BLK_PX + 6 * TS)) < 92 || (blockType(bx, by) === 'gas' && Math.hypot(c.x - (bx * BLK_PX + 8 * TS), c.y - (by * BLK_PX + 6 * TS)) < 88)) RT.nearSpot = { id: 'gas', label: 'АЗС: ШИНЫ + N2O' };
 
+      // Проверка проезда на красный сигнал светофора на высокой скорости
+      const lx = md(c.x, BLK_PX), ly = md(c.y, BLK_PX), roadW = RW * TS;
+      if (lx < roadW && ly < roadW && sp > 105 && redLightCD <= 0) {
+        const goingVert = Math.abs(c.vy) > Math.abs(c.vx);
+        const ranRed = (goingVert && sig.ns === 'red') || (!goingVert && sig.ew === 'red');
+        if (ranRed && RT.COPS.length < 2) {
+          redLightCD = 8;
+          if (wantedStars === 0 && Math.random() < 0.45) addWanted(1, 'ПРОЕЗД НА КРАСНЫЙ! КОПЫ');
+        }
+      }
+
+      // NPC-машины (останавливаются на красный сигнал светофора!)
       RT.N.forEach((n, k) => {
-        n.pos += n.d * n.sp * dt; n.sp = Math.min(n.b, n.sp + 30 * dt);
-        const [wx, wy] = np(n), al = n.v ? c.y : c.x;
-        if (Math.abs(n.pos - al) > 720) RT.N[k] = npcGrid(false);
-        else if (Math.hypot(wx - c.x, wy - c.y) < 28) { hitCity(sp); c.vx *= 0.5; c.vy *= 0.5; n.sp = 8; c.x += (c.x - wx) * 0.2; c.y += (c.y - wy) * 0.2; }
+        const [wx, wy] = np(n);
+        const nlx = md(wx, BLK_PX), nly = md(wy, BLK_PX);
+        let stopForLight = false;
+        if (n.v && sig.ns === 'red') {
+          if (n.d > 0 && nly > BLK_PX - 38 && nly < BLK_PX - 6) stopForLight = true;
+          if (n.d < 0 && nly > roadW + 6 && nly < roadW + 38) stopForLight = true;
+        } else if (!n.v && sig.ew === 'red') {
+          if (n.d > 0 && nlx > BLK_PX - 38 && nlx < BLK_PX - 6) stopForLight = true;
+          if (n.d < 0 && nlx > roadW + 6 && nlx < roadW + 38) stopForLight = true;
+        }
+        if (stopForLight) n.sp = Math.max(0, n.sp - 160 * dt);
+        else n.sp = Math.min(n.b, n.sp + 45 * dt);
+
+        n.pos += n.d * n.sp * dt;
+        const [wx2, wy2] = np(n), al = n.v ? c.y : c.x;
+        if (Math.abs(n.pos - al) > 740) RT.N[k] = npcGrid(false);
+        else if (Math.hypot(wx2 - c.x, wy2 - c.y) < 27) {
+          hitCity(sp); c.vx *= 0.55; c.vy *= 0.55; n.sp = 6;
+          const pushX = (c.x - wx2) * 0.25, pushY = (c.y - wy2) * 0.25;
+          moveCarSmoothly(c, c.x + pushX, c.y + pushY, 11);
+        }
       });
+
+      // NPC-пешеходы: ходят по тротуарам/переходам, за сбитие — звёзды розыска и полиция!
+      for (let k = 0; k < RT.PEDS.length; k++) {
+        const pd = RT.PEDS[k];
+        if (Math.hypot(pd.x - c.x, pd.y - c.y) > 760) { RT.PEDS[k] = spawnPed(c, false); continue; }
+        if (pd.state === 'hit') {
+          pd.hitT -= dt;
+          pd.x += pd.vx * dt; pd.y += pd.vy * dt;
+          pd.vx *= 0.90; pd.vy *= 0.90;
+          if (pd.hitT <= 0) RT.PEDS[k] = spawnPed(c, false);
+          continue;
+        }
+        pd.phase += dt * 7.5;
+        const pnx = pd.x + pd.vx * dt, pny = pd.y + pd.vy * dt;
+        if (solidGrid(pnx, pny)) { pd.vx = -pd.vx; pd.vy = -pd.vy; }
+        else { pd.x = pnx; pd.y = pny; }
+
+        if (Math.hypot(pd.x - c.x, pd.y - c.y) < 18 && sp > 16) {
+          pd.state = 'hit'; pd.hitT = 2.2;
+          pd.vx = c.vx * 0.75 + (Math.random() - 0.5) * 40;
+          pd.vy = c.vy * 0.75 + (Math.random() - 0.5) * 40;
+          window.NDAudio?.bumpThump(0.75);
+          try { window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('heavy'); } catch {}
+          addWanted(1, 'СБИТ ПЕШЕХОД! ПОЛИЦИЯ В ПОГОНЕ');
+        }
+      }
     }
 
     const ost = window.NDOnline?.state;
@@ -1894,14 +2327,11 @@
         } else if (rm.mode === 'knockout') {
           const zc = cityZoneCenter(dk);
           if (Math.hypot(c.x - zc.x, c.y - zc.y) > (rm.zoneR || 880) && koOutCD <= 0) {
-            koOutCD = 0.7;
-            window.NDOnline.sendRoomEvent('ko_out');
-            say('ВЕРНИСЬ В ЗОНУ!', 0.7);
+            koOutCD = 0.7; window.NDOnline.sendRoomEvent('ko_out'); say('ВЕРНИСЬ В ЗОНУ!', 0.7);
           }
           for (const p of peers) {
             if (p.alive === false) continue;
-            const dP = Math.hypot(p.x - c.x, p.y - c.y);
-            if (dP < 34 && koHitCD <= 0) {
+            if (Math.hypot(p.x - c.x, p.y - c.y) < 34 && koHitCD <= 0) {
               koHitCD = 0.55;
               const dmg = Math.max(8, Math.min(28, Math.round(sp * 0.12)));
               window.NDOnline.sendRoomEvent('ko_hit', { targetId: p.id, dmg });
@@ -1911,10 +2341,10 @@
             }
           }
         } else if (rm.mode === 'cops') {
-          if (!RT.COP) RT.COP = { x: c.x + 220, y: c.y + 180, a: -Math.PI / 2, caught: 0, shootCD: 1.2, flankSide: 1 };
+          if (!RT.COPS.length) { wantedStars = 2; RT.COPS = [spawnCopUnit(c, 0), spawnCopUnit(c, 1)]; RT.COP = RT.COPS[0]; }
         }
-      } else if (!RT.J && RT.COP) {
-        RT.COP = null;
+      } else if (!RT.J && wantedStars === 0 && RT.COPS.length) {
+        RT.COPS = []; RT.COP = null;
       }
     }
 
@@ -1930,64 +2360,31 @@
     c.smoke.forEach(s => { s.l -= dt; s.r += dt * 18; s.rot += dt * 1.4; }); c.smoke = c.smoke.filter(s => s.l > 0);
     c.rpm = 1200 + Math.min(1, Math.abs(vf) / c.mv) * 5600 + (isSliding ? 900 : 0);
 
+    if (snow) {
+      citySnowflakes.forEach(f => { f.y = (f.y + f.sp * dt) % 1; f.x = (f.x + 0.07 * dt) % 1; });
+    }
+
     window.NDAudio?.updateEngine({
-      on: true, type: CARS[S.cur].eng, maxRpm: CARS[S.cur].rpmMax, rpm: c.rpm, speed: sp * 0.25,
+      on: true, type: stats(S.cur).eng || CARS[S.cur].eng, maxRpm: stats(S.cur).rpmMax || CARS[S.cur].rpmMax, rpm: c.rpm, speed: sp * 0.25,
       throttle: th > 0.1 || nit, hasTurbo: CARS[S.cur].tb || st(S.cur).u[1] > 0,
-      slip: isSliding ? Math.min(1, slipAng / 45) : 0, wet, nit
+      slip: isSliding ? Math.min(1, slipAng / 45) : 0, wet: wet || snow, nit
     });
 
-    // ===== УМНАЯ СТРЕЛЯЮЩАЯ ПОЛИЦИЯ (БЕЗ ПРИЛИПАНИЯ ВПЛОТНУЮ СЗАДИ) =====
-    if (RT.COP) {
-      const cop = RT.COP;
-      const distC = Math.hypot(c.x - cop.x, c.y - cop.y);
-      const playerHeading = Math.atan2(c.vy || Math.sin(c.a), c.vx || Math.cos(c.a));
-      const side = cop.flankSide || 1;
-      // Цель полиции: заходить сбоку и чуть впереди/сзади под углом, чтобы пытаться подрезать, а не висеть на бампере
-      const tgtX = c.x + Math.cos(playerHeading) * (sp > 65 ? 58 : -32) + Math.cos(playerHeading + side * 1.15) * 86;
-      const tgtY = c.y + Math.sin(playerHeading) * (sp > 65 ? 58 : -32) + Math.sin(playerHeading + side * 1.15) * 86;
-
-      let da = Math.atan2(tgtY - cop.y, tgtX - cop.x) - cop.a;
-      da = Math.atan2(Math.sin(da), Math.cos(da));
-      cop.a += Math.max(-3.6 * dt, Math.min(3.6 * dt, da));
-
-      // Скорость полиции адаптируется: если игрок уходит далеко — догоняет, если рядом — держит темп преследования
-      const desiredSpd = distC > 260 ? Math.min(c.mv * 1.05, 225) : Math.max(95, Math.min(c.mv * 0.96, sp * 0.94 + 28));
-      const cnx = cop.x + Math.cos(cop.a) * desiredSpd * dt;
-      const cny = cop.y + Math.sin(cop.a) * desiredSpd * dt;
-      if (!solidGrid(cnx, cny)) { cop.x = cnx; cop.y = cny; }
-      else { cop.flankSide = -side; cop.a += 1.1; }
-
-      // Стрельба полиции на средней дистанции
-      cop.shootCD = (cop.shootCD ?? 1.2) - dt;
-      if (distC > 48 && distC < 310 && cop.shootCD <= 0) {
-        cop.shootCD = 1.15 + Math.random() * 0.55;
-        const aimAng = Math.atan2(c.y - cop.y, c.x - cop.x) + (Math.random() - 0.5) * 0.14;
-        const hitDist = Math.min(distC, 310);
-        const hx = cop.x + Math.cos(aimAng) * hitDist;
-        const hy = cop.y + Math.sin(aimAng) * hitDist;
-        tracers.push({ x1: cop.x, y1: cop.y, x2: hx, y2: hy, l: 0.14 });
-        if (Math.hypot(hx - c.x, hy - c.y) < 22) {
-          c.vx *= 0.94; c.vy *= 0.94;
-          window.NDAudio?.bumpThump(0.35);
-          if (RT.J && RT.J.k === 'delivery') RT.J.int = Math.max(20, RT.J.int - 3.5);
-          say('ПОЛИЦИЯ ОТКРЫЛА ОГОНЬ!', 0.85);
-        }
+    // Обновление всех экипажей полиции
+    if (RT.COPS.length) {
+      let minCopDist = Infinity;
+      for (const cop of RT.COPS) {
+        const busted = stepCopAI(cop, c, dt, sp, rm);
+        if (busted) break;
+        minCopDist = Math.min(minCopDist, Math.hypot(c.x - cop.x, c.y - cop.y));
       }
-
-      // Арест происходит только если копы реально вплотную прижали и машина почти стоит
-      const isPinning = distC < 25 && sp < 34;
-      if (isPinning) {
-        cop.caught += dt;
-        if (cop.caught >= 1.65) {
-          if (rm && rm.kind === 'city' && rm.mode === 'cops' && rm.active) {
-            window.NDOnline.sendRoomEvent('busted');
-            RT.COP = null;
-          } else {
-            const fine = Math.min(S.cash, 900); S.cash -= fine; save(); endJob(false, 0); say(`АРЕСТ! ШТРАФ -${fmt$(fine)}`, 2.2);
-          }
+      RT.COP = RT.COPS[0] || null;
+      if (wantedStars > 0 && RT.J?.k !== 'chase' && minCopDist > 420) {
+        wantedDecay -= dt;
+        if (wantedDecay <= 0) {
+          wantedStars = 0; RT.COPS = []; RT.COP = null;
+          say('ТЫ СКРЫЛСЯ ОТ ПОЛИЦИИ!', 1.8);
         }
-      } else {
-        cop.caught = Math.max(0, cop.caught - dt * 0.8);
       }
     }
 
@@ -1998,9 +2395,10 @@
 
     if (RT.J) {
       const J = RT.J; J.t -= dt;
-      if (J.k === 'delivery' && Math.hypot(c.x - J.tx, c.y - J.ty) < 58) endJob(true, Math.round(J.pay * J.int / 100));
+      const curKmh = Math.round(sp * 0.9);
+      if (J.k === 'delivery' && Math.hypot(c.x - J.tx, c.y - J.ty) < 62) endJob(true, Math.round(J.pay * J.int / 100));
       else if (J.k === 'checkpoints') {
-        if (Math.hypot(c.x - J.tx, c.y - J.ty) < 58) {
+        if (Math.hypot(c.x - J.tx, c.y - J.ty) < 62) {
           J.cpLeft--;
           window.NDAudio?.beep(860, 0.08);
           if (J.cpLeft <= 0) endJob(true, J.pay);
@@ -2011,13 +2409,17 @@
           }
         }
         if (J.t <= 0) endJob(false, 0);
+      } else if (J.k === 'speedtrap') {
+        J.peakSpeed = Math.max(J.peakSpeed || 0, curKmh);
+        if (curKmh >= (J.targetSpeed || 160)) endJob(true, J.pay);
+        else if (J.t <= 0) endJob(false, 0);
       } else if (J.k === 'chase' && J.t <= 0) endJob(true, J.pay);
       else if (J.t <= 0 && J.k !== 'chase') endJob(false, 0);
     }
 
     const zt = RT.zb * (sp > 160 ? 0.85 : 1); RT.zoom += (zt - RT.zoom) * Math.min(1, dt * 3);
-    const camLeadX = RT.cityScene === 'highway' ? 0 : c.vx * 0.26;
-    const camLeadY = RT.cityScene === 'highway' ? -90 : c.vy * 0.26;
+    const camLeadX = RT.cityScene === 'highway' ? 0 : c.vx * 0.24;
+    const camLeadY = RT.cityScene === 'highway' ? -90 : c.vy * 0.24;
     RT.cam.x += (c.x + camLeadX - cv.clientWidth / (2 * RT.zoom) - RT.cam.x) * Math.min(1, dt * 7);
     RT.cam.y += (c.y + camLeadY - cv.clientHeight / (2 * RT.zoom) - RT.cam.y) * Math.min(1, dt * 7);
 
@@ -2045,15 +2447,25 @@
       m.globalAlpha = 0.28; m.fillStyle = f.neoCol;
       rrect(m, -L * 0.54, -Wd * 0.62, L * 1.08, Wd * 1.24, 6); m.fill(); m.globalAlpha = 1;
     }
+    if (f && f.cop) {
+      const fl = Math.floor(RT.T * 10) & 1;
+      const g = m.createRadialGradient(0, 0, 2, 0, 0, L * 1.15);
+      g.addColorStop(0, fl ? 'rgba(255,42,58,.32)' : 'rgba(42,125,255,.32)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      m.fillStyle = g; m.beginPath(); m.arc(0, 0, L * 1.15, 0, Math.PI * 2); m.fill();
+    }
 
     m.fillStyle = 'rgba(0,0,0,.48)'; rrect(m, -L / 2 + 2, -Wd / 2 + 3, L, Wd, 3); m.fill();
 
     if (f?.isBike) {
       m.fillStyle = '#0c0e13';
-      m.fillRect(-L * 0.45, -2.5, L * 0.26, 5);
-      m.save(); m.translate(L * 0.32, 0); m.rotate(f.steer || 0); m.fillRect(-L * 0.12, -2.2, L * 0.24, 4.4); m.restore();
+      m.fillRect(-L * 0.45, -2.8, L * 0.28, 5.6);
+      m.save(); m.translate(L * 0.32, 0); m.rotate(f.steer || 0); m.fillRect(-L * 0.13, -2.5, L * 0.26, 5); m.restore();
       m.fillStyle = hsl(col, 0); rrect(m, -L * 0.38, -Wd * 0.42, L * 0.76, Wd * 0.84, 4); m.fill();
-      m.fillStyle = '#181d26'; rrect(m, -L * 0.24, -Wd * 0.32, L * 0.32, Wd * 0.64, 2); m.fill();
+      // Пилот сверху в шлеме и куртке
+      m.fillStyle = '#181d28'; rrect(m, -L * 0.20, -Wd * 0.42, L * 0.30, Wd * 0.84, 3); m.fill();
+      m.fillStyle = '#eef2fa'; m.beginPath(); m.arc(L * 0.04, 0, Wd * 0.34, 0, Math.PI * 2); m.fill();
+      m.fillStyle = '#111622'; m.fillRect(L * 0.08, -Wd * 0.24, Wd * 0.22, Wd * 0.48);
       m.fillStyle = f?.hlc || '#ffe9a8'; m.fillRect(L * 0.34, -2, 3, 4);
       m.fillStyle = f?.br ? '#ff4545' : '#8c1f1f'; m.fillRect(-L * 0.38, -2, 2.5, 4);
       m.restore();
@@ -2107,7 +2519,7 @@
     m.restore();
   }
 
-  function drawCity25DBuilding(x, y, bw, bh, heightK, style, signTxt, signCol, w, h, seed) {
+  function drawCity25DBuilding(x, y, bw, bh, heightK, style, signTxt, signCol, w, h, seed, snow) {
     const cx = x + bw * 0.5, cy = y + bh * 0.5;
     const dx = lowQuality ? -6 : Math.max(-64, Math.min(64, (cx - w * 0.5) * heightK));
     const dy = lowQuality ? -10 : Math.max(-64, Math.min(64, (cy - h * 0.5) * heightK));
@@ -2148,7 +2560,11 @@
     if (dx < 0) drawFacade(bTR, bBR, tBR, tTR, pal.w2);
     if (dx > 0) drawFacade(bTL, bBL, tBL, tTL, pal.w1);
 
-    m.fillStyle = pal.roof; m.fillRect(rx, ry, bw, bh);
+    m.fillStyle = snow ? '#4c5c70' : pal.roof; m.fillRect(rx, ry, bw, bh);
+    if (snow) {
+      m.fillStyle = 'rgba(232,244,255,.32)';
+      m.fillRect(rx + 4, ry + 4, bw - 8, bh - 8);
+    }
     m.strokeStyle = pal.trim; m.lineWidth = 2; m.strokeRect(rx + 1, ry + 1, bw - 2, bh - 2);
     if (signTxt) {
       const sc = signCol || pal.trim, gx = rx + bw * 0.5, gy = ry + bh * 0.5;
@@ -2161,8 +2577,8 @@
     }
   }
 
-  function drawCitySmoke(c, P2, z) {
-    m.fillStyle = 'rgba(6,8,14,.46)';
+  function drawCitySmoke(c, P2, z, snow) {
+    m.fillStyle = snow ? 'rgba(18,24,34,.35)' : 'rgba(6,8,14,.46)';
     c.skid.forEach(k => { const [p1, q1] = P2(k.x1, k.y1), [p2, q2] = P2(k.x2, k.y2); m.fillRect(p1, q1, 3.2 * z, 3.2 * z); m.fillRect(p2, q2, 3.2 * z, 3.2 * z); });
     c.smoke.forEach(sm => {
       const [p, q] = P2(sm.x, sm.y), img = SMOKE_PUFFS[(sm.puff || 0) % SMOKE_PUFFS.length], rad = sm.r * z * 1.4;
@@ -2171,10 +2587,91 @@
     });
   }
 
+  // Мини-радар GTA 5 (работает и в grid, и на шоссе, рисует улицы, GPS-путь, цель, друзей, копов и направление игрока)
+  function drawCityMinimap(w, c, gpsPts, peers) {
+    const rSize = 94, rX = w - rSize - 10, rY = 52;
+    m.save();
+    m.fillStyle = 'rgba(8, 12, 19, 0.90)';
+    rrect(m, rX, rY, rSize, rSize, 10); m.fill();
+    m.strokeStyle = wantedStars > 0 ? ((Math.floor(RT.T * 8) & 1) ? '#e05252' : '#4da6ff') : '#3c4763';
+    m.lineWidth = 1.6; m.stroke();
+
+    m.beginPath(); rrect(m, rX + 2, rY + 2, rSize - 4, rSize - 4, 8); m.clip();
+    const rScale = 0.052, rCx = rX + rSize * 0.5, rCy = rY + rSize * 0.5;
+    const toR = (wx, wy) => [rCx + (wx - c.x) * rScale, rCy + (wy - c.y) * rScale];
+
+    // Сетка улиц на миникарте
+    if (RT.cityScene === 'grid') {
+      const bx0 = Math.floor(c.x / BLK_PX) - 2, bx1 = bx0 + 5;
+      const by0 = Math.floor(c.y / BLK_PX) - 2, by1 = by0 + 5;
+      const rRoad = RW * TS * rScale, rBlk = BLK_PX * rScale;
+      m.fillStyle = '#252d3f';
+      for (let bx = bx0; bx <= bx1; bx++) {
+        const [rx] = toR(bx * BLK_PX, 0);
+        m.fillRect(rx, rY, rRoad, rSize);
+      }
+      for (let by = by0; by <= by1; by++) {
+        const [, ry] = toR(0, by * BLK_PX);
+        m.fillRect(rX, ry, rSize, rRoad);
+      }
+      // Кварталы
+      m.fillStyle = '#141924';
+      for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) {
+        const [rx, ry] = toR(bx * BLK_PX + RW * TS, by * BLK_PX + RW * TS);
+        m.fillRect(rx + 1, ry + 1, rBlk - rRoad - 2, rBlk - rRoad - 2);
+      }
+    } else {
+      m.fillStyle = '#252d3f'; m.fillRect(rCx - 10, rY, 20, rSize);
+    }
+
+    // GPS-линия на миникарте
+    if (gpsPts.length > 1) {
+      m.strokeStyle = '#38e89b'; m.lineWidth = 2.4;
+      m.beginPath();
+      gpsPts.forEach((pt, idx) => {
+        const [rx, ry] = toR(pt.x, pt.y);
+        idx ? m.lineTo(rx, ry) : m.moveTo(rx, ry);
+      });
+      m.stroke();
+    }
+
+    // Цель задания (зажимается по краю радара, если далеко)
+    if (RT.J && RT.J.tx < 1e7) {
+      const [rx, ry] = toR(RT.J.tx, RT.J.ty);
+      const cx = Math.max(rX + 6, Math.min(rX + rSize - 6, rx));
+      const cy = Math.max(rY + 6, Math.min(rY + rSize - 6, ry));
+      m.fillStyle = '#38e89b'; m.beginPath(); m.arc(cx, cy, 3.8, 0, Math.PI * 2); m.fill();
+      m.strokeStyle = '#090b10'; m.lineWidth = 1; m.stroke();
+    }
+
+    // Друзья
+    for (const pr of peers) {
+      const [rx, ry] = toR(pr.x, pr.y);
+      m.fillStyle = '#52a5e0'; m.beginPath();
+      m.arc(Math.max(rX + 5, Math.min(rX + rSize - 5, rx)), Math.max(rY + 5, Math.min(rY + rSize - 5, ry)), 3, 0, Math.PI * 2); m.fill();
+    }
+
+    // Копы (мигают красно-синим)
+    for (const cop of RT.COPS) {
+      const [rx, ry] = toR(cop.x, cop.y);
+      m.fillStyle = (Math.floor(RT.T * 10) & 1) ? '#ff3b4a' : '#4da6ff';
+      m.beginPath(); m.arc(Math.max(rX + 5, Math.min(rX + rSize - 5, rx)), Math.max(rY + 5, Math.min(rY + rSize - 5, ry)), 3.2, 0, Math.PI * 2); m.fill();
+    }
+
+    // Стрелка направления игрока в центре радара
+    m.save();
+    m.translate(rCx, rCy);
+    m.rotate(c.a);
+    m.fillStyle = '#fff';
+    m.beginPath(); m.moveTo(5.5, 0); m.lineTo(-4, -3.6); m.lineTo(-2.5, 0); m.lineTo(-4, 3.6); m.closePath(); m.fill();
+    m.restore();
+    m.restore();
+  }
+
   function cityDraw(w, h) {
     const c = RT.C; if (!c) return;
     const z = RT.zoom, cam = RT.cam, dk = curCityDk(), D = DIST[dk] || DIST[0];
-    const tod = getTimeOfDay(dk, true), isDay = tod === 1;
+    const tod = getTimeOfDay(dk, true), isDay = tod === 1, snow = isCitySnow(dk);
     const P2 = (x, y) => [(x - cam.x) * z, (y - cam.y) * z];
     const q = st(S.cur);
     const myNeo = NEO_COLS[q.ext.neo || 0];
@@ -2183,12 +2680,14 @@
     const rm = window.NDOnline?.state?.room;
     const peers = (rm && rm.kind === 'city') ? window.NDOnline.sampleRoomPeers() : [];
     const peerLabels = [];
+    const sig = getTrafficSignal();
+    let gpsPts = [];
 
     if (RT.cityScene === 'highway') {
-      m.fillStyle = '#0e1520'; m.fillRect(0, 0, w, h);
+      m.fillStyle = snow ? '#253244' : '#0e1520'; m.fillRect(0, 0, w, h);
       const [lx] = P2(-150, 0), roadW = 300 * z;
-      m.fillStyle = '#1d212e'; m.fillRect(lx, 0, roadW, h);
-      m.fillStyle = '#11201a'; m.fillRect(0, 0, lx, h); m.fillRect(lx + roadW, 0, w - (lx + roadW), h);
+      m.fillStyle = snow ? '#2b3444' : '#1d212e'; m.fillRect(lx, 0, roadW, h);
+      m.fillStyle = snow ? '#34475e' : '#11201a'; m.fillRect(0, 0, lx, h); m.fillRect(lx + roadW, 0, w - (lx + roadW), h);
       m.fillStyle = '#e4e8f0'; m.fillRect(lx + 3, 0, 2, h); m.fillRect(lx + roadW - 5, 0, 2, h);
       m.strokeStyle = 'rgba(232,186,74,.55)'; m.lineWidth = 2; m.setLineDash([22 * z, 24 * z]); m.lineDashOffset = cam.y * z;
       [-74, 0, 74].forEach(ox => { const [px] = P2(ox, 0); m.beginPath(); m.moveTo(px, 0); m.lineTo(px, h); m.stroke(); });
@@ -2196,62 +2695,112 @@
       hwyCars.forEach(tc => { const [tx, ty] = P2(tc.x, tc.y); if (ty > -80 && ty < h + 80) carTop(tx, ty, -Math.PI / 2, (tc.truck ? 68 : 44) * z, (tc.truck ? 24 : 20) * z, COL[tc.c], tc.p, 0, { hl: 1, truck: tc.truck, wSpin: RT.T * 5, rimIdx: tc.c % PACK_COUNT }); });
     } else {
       m.save(); m.translate(-(cam.x * z) % 144, -(cam.y * z) % 144);
-      m.fillStyle = getCityAsphalt(); m.fillRect(-144, -144, w + 288, h + 288); m.restore();
+      m.fillStyle = getCityAsphalt(snow); m.fillRect(-144, -144, w + 288, h + 288); m.restore();
 
       const bx0 = Math.floor(cam.x / BLK_PX) - 1, bx1 = Math.floor((cam.x + w / z) / BLK_PX) + 1;
       const by0 = Math.floor(cam.y / BLK_PX) - 1, by1 = Math.floor((cam.y + h / z) / BLK_PX) + 1;
       const roadW = RW * TS * z, blkSz = BLK_PX * z, sidePad = TS * 0.7 * z;
       const buildingsToDraw = [];
+      const lampsToDraw = [];
 
       for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) {
         const [ox, oy] = P2(bx * BLK_PX, by * BLK_PX);
         const bt = blockType(bx, by);
 
+        // Осевые линии
         m.strokeStyle = 'rgba(224,180,68,0.52)'; m.lineWidth = Math.max(1.5, 2 * z);
         m.setLineDash([12 * z, 12 * z]); m.beginPath();
         m.moveTo(ox + roadW * 0.5, oy + roadW); m.lineTo(ox + roadW * 0.5, oy + blkSz);
         m.moveTo(ox + roadW, oy + roadW * 0.5); m.lineTo(ox + blkSz, oy + roadW * 0.5);
         m.stroke(); m.setLineDash([]);
 
+        // Пешеходные зебры и светофоры на перекрёстках (кроме круговых)
+        if (bt !== 'roundabout') {
+          m.fillStyle = 'rgba(235,240,248,.62)';
+          const stp = roadW / 6;
+          for (let s = 1; s < 5; s++) {
+            m.fillRect(ox + s * stp, oy + roadW + 2 * z, stp * 0.55, 11 * z);
+            m.fillRect(ox + roadW + 2 * z, oy + s * stp, 11 * z, stp * 0.55);
+          }
+          // Светофоры по углам перекрёстка
+          const drawLightPole = (lx, ly, state) => {
+            const col = state === 'green' ? '#38e880' : (state === 'yellow' ? '#f0c44d' : '#ff3d4d');
+            m.fillStyle = '#181d29'; m.fillRect(lx - 3.5 * z, ly - 3.5 * z, 7 * z, 7 * z);
+            m.fillStyle = col; m.beginPath(); m.arc(lx, ly, 2.8 * z, 0, Math.PI * 2); m.fill();
+            if (!lowQuality) {
+              const g = m.createRadialGradient(lx, ly, 1, lx, ly, 15 * z);
+              g.addColorStop(0, col + '66'); g.addColorStop(1, 'rgba(0,0,0,0)');
+              m.fillStyle = g; m.beginPath(); m.arc(lx, ly, 15 * z, 0, Math.PI * 2); m.fill();
+            }
+          };
+          drawLightPole(ox + roadW + 5 * z, oy + roadW + 5 * z, sig.ns);
+          drawLightPole(ox - 5 * z, oy + roadW + 5 * z, sig.ew);
+        }
+
+        // Тротуар квартала
         const sx = ox + roadW, sy = oy + roadW, sw = blkSz - roadW, sh = blkSz - roadW;
-        m.fillStyle = '#4f5766'; rrect(m, sx, sy, sw, sh, 20 * z); m.fill();
-        m.fillStyle = '#363d4a'; rrect(m, sx + 3 * z, sy + 3 * z, sw - 6 * z, sh - 6 * z, 17 * z); m.fill();
+        m.fillStyle = snow ? '#7a8ea3' : '#4f5766'; rrect(m, sx, sy, sw, sh, 20 * z); m.fill();
+        m.fillStyle = snow ? '#536478' : '#363d4a'; rrect(m, sx + 3 * z, sy + 3 * z, sw - 6 * z, sh - 6 * z, 17 * z); m.fill();
+
+        // Уличные фонари и лавочки вдоль тротуара
+        lampsToDraw.push({ x: sx + 8 * z, y: sy + 8 * z });
+        lampsToDraw.push({ x: sx + sw - 8 * z, y: sy + sh * 0.5 });
+        lampsToDraw.push({ x: sx + sw * 0.5, y: sy + sh - 8 * z });
+
+        // Лавочки + декоративные деревья на тротуарах
+        m.fillStyle = '#5c3c28';
+        m.fillRect(sx + sw * 0.25, sy + 6 * z, 18 * z, 5 * z);
+        m.fillRect(sx + sw * 0.72, sy + sh - 11 * z, 18 * z, 5 * z);
+        m.fillStyle = snow ? '#406066' : '#1e4a32';
+        m.beginPath(); m.arc(sx + sw * 0.14, sy + sh - 12 * z, 11 * z, 0, Math.PI * 2); m.fill();
+        m.beginPath(); m.arc(sx + sw - 12 * z, sy + sh * 0.18, 10 * z, 0, Math.PI * 2); m.fill();
+        if (snow) {
+          m.fillStyle = 'rgba(235,245,255,.75)';
+          m.beginPath(); m.arc(sx + sw * 0.14 - 2 * z, sy + sh - 14 * z, 7 * z, 0, Math.PI * 2); m.fill();
+          m.beginPath(); m.arc(sx + sw - 14 * z, sy + sh * 0.18 - 2 * z, 6.5 * z, 0, Math.PI * 2); m.fill();
+        }
 
         const inX = sx + sidePad, inY = sy + sidePad, inW = sw - sidePad * 2, inH = sh - sidePad * 2;
 
         if (bt === 'scurve') {
           m.fillStyle = '#1b202b';
-          m.fillRect(sx, sy + sh * 0.22, sw * 0.68, sh * 0.20);
-          m.fillRect(sx + sw * 0.48, sy + sh * 0.22, sw * 0.20, sh * 0.56);
-          m.fillRect(sx + sw * 0.48, sy + sh * 0.58, sw * 0.52, sh * 0.20);
+          m.fillRect(sx, sy + sh * 0.20, sw * 0.70, sh * 0.24);
+          m.fillRect(sx + sw * 0.46, sy + sh * 0.20, sw * 0.24, sh * 0.60);
+          m.fillRect(sx + sw * 0.46, sy + sh * 0.56, sw * 0.54, sh * 0.24);
           m.strokeStyle = '#e8ba4a'; m.lineWidth = 1.6; m.setLineDash([8 * z, 8 * z]);
           m.beginPath();
           m.moveTo(sx, sy + sh * 0.32); m.lineTo(sx + sw * 0.58, sy + sh * 0.32);
           m.lineTo(sx + sw * 0.58, sy + sh * 0.68); m.lineTo(sx + sw, sy + sh * 0.68);
           m.stroke(); m.setLineDash([]);
-          buildingsToDraw.push({ x: inX, y: inY, w: inW * 0.42, h: inH * 0.16, hk: 0.16, style: 'brick', sign: '', sc: '', seed: bx * 5 + by });
-          buildingsToDraw.push({ x: sx + sw * 0.72, y: inY, w: sw * 0.22, h: inH * 0.50, hk: 0.20, style: 'slate', sign: '', sc: '', seed: bx * 9 + by });
-          buildingsToDraw.push({ x: inX, y: sy + sh * 0.46, w: sw * 0.42, h: inH * 0.48, hk: 0.18, style: 'brick', sign: '', sc: '', seed: bx * 13 + by });
+          buildingsToDraw.push({ x: inX, y: inY, w: inW * 0.40, h: inH * 0.14, hk: 0.16, style: 'brick', sign: '', sc: '', seed: bx * 5 + by });
+          buildingsToDraw.push({ x: sx + sw * 0.74, y: inY, w: sw * 0.20, h: inH * 0.46, hk: 0.20, style: 'slate', sign: '', sc: '', seed: bx * 9 + by });
+          buildingsToDraw.push({ x: inX, y: sy + sh * 0.48, w: sw * 0.40, h: inH * 0.44, hk: 0.18, style: 'brick', sign: '', sc: '', seed: bx * 13 + by });
         } else if (bt === 'chicane') {
           m.fillStyle = '#1b202b';
-          m.fillRect(sx + sw * 0.38, sy, sw * 0.22, sh * 0.64);
-          m.fillRect(sx + sw * 0.38, sy + sh * 0.44, sw * 0.62, sh * 0.20);
+          m.fillRect(sx + sw * 0.36, sy, sw * 0.26, sh * 0.66);
+          m.fillRect(sx + sw * 0.36, sy + sh * 0.42, sw * 0.64, sh * 0.24);
           m.strokeStyle = '#e8ba4a'; m.lineWidth = 1.6; m.setLineDash([8 * z, 8 * z]);
           m.beginPath();
           m.moveTo(sx + sw * 0.49, sy); m.lineTo(sx + sw * 0.49, sy + sh * 0.54); m.lineTo(sx + sw, sy + sh * 0.54);
           m.stroke(); m.setLineDash([]);
-          buildingsToDraw.push({ x: inX, y: inY, w: sw * 0.32, h: inH, hk: 0.21, style: 'slate', sign: '', sc: '', seed: bx * 7 + by });
-          buildingsToDraw.push({ x: sx + sw * 0.64, y: inY, w: sw * 0.30, h: sh * 0.38, hk: 0.17, style: 'brick', sign: '', sc: '', seed: bx * 11 + by });
-          buildingsToDraw.push({ x: sx + sw * 0.42, y: sy + sh * 0.68, w: sw * 0.52, h: sh * 0.26, hk: 0.19, style: 'china', sign: '', sc: '', seed: bx * 15 + by });
+          buildingsToDraw.push({ x: inX, y: inY, w: sw * 0.28, h: inH, hk: 0.21, style: 'slate', sign: '', sc: '', seed: bx * 7 + by });
+          buildingsToDraw.push({ x: sx + sw * 0.66, y: inY, w: sw * 0.26, h: sh * 0.34, hk: 0.17, style: 'brick', sign: '', sc: '', seed: bx * 11 + by });
+          buildingsToDraw.push({ x: sx + sw * 0.42, y: sy + sh * 0.70, w: sw * 0.50, h: sh * 0.22, hk: 0.19, style: 'china', sign: '', sc: '', seed: bx * 15 + by });
         } else if (bt === 'park') {
-          m.fillStyle = '#1e382a'; rrect(m, inX, inY, inW, inH, 10 * z); m.fill();
-          m.fillStyle = '#163854'; m.beginPath(); m.ellipse(inX + inW * 0.5, inY + inH * 0.5, inW * 0.26, inH * 0.22, 0, 0, 7); m.fill();
+          m.fillStyle = snow ? '#344c54' : '#1e382a'; rrect(m, inX, inY, inW, inH, 10 * z); m.fill();
+          m.fillStyle = snow ? '#6ea6cc' : '#163854'; m.beginPath(); m.ellipse(inX + inW * 0.5, inY + inH * 0.5, inW * 0.26, inH * 0.22, 0, 0, 7); m.fill();
+          // Деревья в парке
+          for (let t = 0; t < 4; t++) {
+            const tx = inX + inW * (t % 2 ? 0.8 : 0.2), ty = inY + inH * (t < 2 ? 0.22 : 0.78);
+            m.fillStyle = snow ? '#46686e' : '#26593a'; m.beginPath(); m.arc(tx, ty, 15 * z, 0, Math.PI * 2); m.fill();
+            if (snow) { m.fillStyle = 'rgba(235,246,255,.78)'; m.beginPath(); m.arc(tx - 2 * z, ty - 2 * z, 9 * z, 0, Math.PI * 2); m.fill(); }
+          }
         } else if (bt === 'garage_hub') {
-          m.fillStyle = '#1b202b'; m.fillRect(sx, sy, sw, sh * 0.45);
-          buildingsToDraw.push({ x: inX + inW * 0.1, y: sy + sh * 0.48, w: inW * 0.8, h: sh * 0.45, hk: 0.18, style: 'garage', sign: 'GARAGE', sc: '#b83242', seed: 11 });
+          m.fillStyle = '#1b202b'; m.fillRect(sx, sy, sw, sh * 0.48);
+          buildingsToDraw.push({ x: inX + inW * 0.1, y: sy + sh * 0.50, w: inW * 0.8, h: sh * 0.42, hk: 0.18, style: 'garage', sign: 'GARAGE', sc: '#b83242', seed: 11 });
         } else if (bt === 'gas') {
-          m.fillStyle = '#1b202b'; m.fillRect(sx, sy, sw, sh * 0.45);
-          buildingsToDraw.push({ x: inX + inW * 0.15, y: sy + sh * 0.48, w: inW * 0.7, h: sh * 0.42, hk: 0.12, style: 'gas', sign: 'GAS / PIT', sc: '#d99a38', seed: 22 });
+          m.fillStyle = '#1b202b'; m.fillRect(sx, sy, sw, sh * 0.48);
+          buildingsToDraw.push({ x: inX + inW * 0.15, y: sy + sh * 0.50, w: inW * 0.7, h: sh * 0.40, hk: 0.12, style: 'gas', sign: 'GAS / PIT', sc: '#d99a38', seed: 22 });
         } else if (bt === 'chinatown') {
           buildingsToDraw.push({ x: inX, y: inY, w: inW * 0.47, h: inH, hk: 0.22, style: 'brick', sign: 'BAR', sc: '#e8a84a', seed: bx * 7 + by * 3 });
           buildingsToDraw.push({ x: inX + inW * 0.52, y: inY, w: inW * 0.48, h: inH * 0.92, hk: 0.24, style: 'china', sign: 'CLUB', sc: '#d9534f', seed: bx * 11 + by * 5 });
@@ -2263,37 +2812,47 @@
 
         if (bt === 'roundabout') {
           const rCx = ox + roadW * 0.5, rCy = oy + roadW * 0.5;
-          const outerR = TS * 2.55 * z, innerR = TS * 0.95 * z;
-          m.fillStyle = '#1b202b'; m.beginPath(); m.arc(rCx, rCy, outerR, 0, Math.PI * 2); m.fill();
+          const outerR = TS * 2.55 * z, innerR = TS * 0.90 * z;
+          m.fillStyle = snow ? '#2b3444' : '#1b202b'; m.beginPath(); m.arc(rCx, rCy, outerR, 0, Math.PI * 2); m.fill();
           m.strokeStyle = 'rgba(232,186,74,0.68)'; m.lineWidth = Math.max(1.5, 2 * z);
           m.setLineDash([10 * z, 10 * z]);
           m.beginPath(); m.arc(rCx, rCy, (outerR + innerR) * 0.5, 0, Math.PI * 2); m.stroke();
           m.setLineDash([]);
           m.strokeStyle = '#d6dce6'; m.lineWidth = 2;
           m.beginPath(); m.arc(rCx, rCy, outerR, 0, Math.PI * 2); m.stroke();
-          m.fillStyle = '#4f5766'; m.beginPath(); m.arc(rCx, rCy, innerR, 0, Math.PI * 2); m.fill();
-          m.fillStyle = '#1f4230'; m.beginPath(); m.arc(rCx, rCy, innerR - 4 * z, 0, Math.PI * 2); m.fill();
+          m.fillStyle = snow ? '#7a8ea3' : '#4f5766'; m.beginPath(); m.arc(rCx, rCy, innerR, 0, Math.PI * 2); m.fill();
+          m.fillStyle = snow ? '#46686e' : '#1f4230'; m.beginPath(); m.arc(rCx, rCy, innerR - 4 * z, 0, Math.PI * 2); m.fill();
         }
       }
 
-      // GPS-линия по улицам города (как в GTA 5)
-      let gpsPts = [];
+      // Свет от уличных фонарей на асфальте
+      if (!isDay && !lowQuality) {
+        for (const lp of lampsToDraw) {
+          if (lp.x < -70 || lp.x > w + 70 || lp.y < -70 || lp.y > h + 70) continue;
+          const lg = m.createRadialGradient(lp.x, lp.y, 2, lp.x, lp.y, 56 * z);
+          lg.addColorStop(0, snow ? 'rgba(205,232,255,.20)' : 'rgba(255,215,130,.18)');
+          lg.addColorStop(1, 'rgba(0,0,0,0)');
+          m.fillStyle = lg; m.beginPath(); m.arc(lp.x, lp.y, 56 * z, 0, Math.PI * 2); m.fill();
+          m.fillStyle = '#3c4559'; m.beginPath(); m.arc(lp.x, lp.y, 2.5 * z, 0, Math.PI * 2); m.fill();
+          m.fillStyle = '#ffe9a8'; m.beginPath(); m.arc(lp.x, lp.y, 1.5 * z, 0, Math.PI * 2); m.fill();
+        }
+      }
+
+      // GTA-5 GPS-линия по дорогам города
       if (RT.J && RT.J.tx < 1e7) {
         gpsPts = buildGpsRoute(c, RT.J.tx, RT.J.ty);
         if (gpsPts.length > 1) {
           m.save();
           m.lineCap = 'round'; m.lineJoin = 'round';
-          // Тёмная обводка линии GPS
-          m.strokeStyle = 'rgba(10, 22, 38, 0.85)';
-          m.lineWidth = Math.max(5, 8.5 * z);
+          m.strokeStyle = 'rgba(10, 24, 38, 0.88)';
+          m.lineWidth = Math.max(6, 10 * z);
           m.beginPath();
           gpsPts.forEach((pt, idx) => { const [gx, gy] = P2(pt.x, pt.y); idx ? m.lineTo(gx, gy) : m.moveTo(gx, gy); });
           m.stroke();
-          // Яркая бирюзово-зелёная линия маршрута GTA 5
           m.strokeStyle = '#38e89b';
-          m.lineWidth = Math.max(3, 4.8 * z);
-          m.setLineDash([16 * z, 8 * z]);
-          m.lineDashOffset = -RT.T * 52;
+          m.lineWidth = Math.max(3.5, 5.5 * z);
+          m.setLineDash([18 * z, 8 * z]);
+          m.lineDashOffset = -RT.T * 58;
           m.beginPath();
           gpsPts.forEach((pt, idx) => { const [gx, gy] = P2(pt.x, pt.y); idx ? m.lineTo(gx, gy) : m.moveTo(gx, gy); });
           m.stroke();
@@ -2302,19 +2861,52 @@
         }
       }
 
-      drawCitySmoke(c, P2, z);
+      drawCitySmoke(c, P2, z, snow);
 
-      RT.N.forEach(n => { const [wx, wy] = np(n), [p, q2] = P2(wx, wy); if (p > -60 && p < w + 60 && q2 > -60 && q2 < h + 60) carTop(p, q2, n.v ? (n.d > 0 ? Math.PI / 2 : -Math.PI / 2) : (n.d > 0 ? 0 : Math.PI), 44 * z, 20 * z, COL[n.c], n.p, 0, { hl: 1, isDay, wSpin: RT.T * 3, rimIdx: n.c % PACK_COUNT }); });
-      if (RT.COP) { const [cp, cq] = P2(RT.COP.x, RT.COP.y); carTop(cp, cq, RT.COP.a, 46 * z, 21 * z, COL[0], CARS[Math.min(33, CARS.length - 1)].p, 0, { hl: 1, cop: 1, isDay, wSpin: RT.T * 5, rimIdx: 2 }); }
+      // NPC-пешеходы
+      for (const pd of RT.PEDS) {
+        const [px, py] = P2(pd.x, pd.y);
+        if (px < -30 || px > w + 30 || py < -30 || py > h + 30) continue;
+        const ang = Math.atan2(pd.vy, pd.vx);
+        const swing = pd.state === 'walk' ? Math.sin(pd.phase) * 3.2 * z : 0;
+        m.save();
+        m.translate(px, py);
+        m.rotate(ang);
+        if (pd.state === 'hit') m.globalAlpha = Math.max(0.2, pd.hitT / 2.2);
+        // Тень
+        m.fillStyle = 'rgba(0,0,0,.45)'; m.beginPath(); m.ellipse(1, 2, 5.5 * z, 4.5 * z, 0, 0, Math.PI * 2); m.fill();
+        // Ноги
+        m.fillStyle = '#1d222e';
+        m.fillRect(-2 * z + swing, -4.5 * z, 4 * z, 2.5 * z);
+        m.fillRect(-2 * z - swing, 2 * z, 4 * z, 2.5 * z);
+        // Плечи и куртка
+        m.fillStyle = pd.jacket;
+        rrect(m, -3.5 * z, -5.5 * z, 7 * z, 11 * z, 3 * z); m.fill();
+        // Голова
+        m.fillStyle = pd.hair;
+        m.beginPath(); m.arc(1 * z, 0, 3.6 * z, 0, Math.PI * 2); m.fill();
+        m.restore();
+      }
 
-      // Трассеры выстрелов полиции
+      // NPC-машины
+      RT.N.forEach(n => { const [wx, wy] = np(n), [p, q2] = P2(wx, wy); if (p > -60 && p < w + 60 && q2 > -60 && q2 < h + 60) carTop(p, q2, n.v ? (n.d > 0 ? Math.PI / 2 : -Math.PI / 2) : (n.d > 0 ? 0 : Math.PI), 44 * z, 20 * z, COL[n.c], n.p, 0, { hl: 1, br: n.sp < 12, isDay, wSpin: RT.T * (n.sp > 5 ? 3 : 0), rimIdx: n.c % PACK_COUNT }); });
+
+      // Все экипажи полиции (до 3 машин)
+      for (const cop of RT.COPS) {
+        const [cp, cq] = P2(cop.x, cop.y);
+        if (cp > -80 && cp < w + 80 && cq > -80 && cq < h + 80) {
+          carTop(cp, cq, cop.a, 46 * z, 21 * z, COL[0], CARS[Math.min(33, CARS.length - 1)].p, 0, { hl: 1, cop: 1, isDay, wSpin: RT.T * 6, rimIdx: 2 });
+        }
+      }
+
+      // Трассеры выстрелов
       for (const tr of tracers) {
         const [x1, y1] = P2(tr.x1, tr.y1), [x2, y2] = P2(tr.x2, tr.y2);
         m.strokeStyle = '#ffd452'; m.lineWidth = 2.2;
         m.beginPath(); m.moveTo(x1, y1); m.lineTo(x2, y2); m.stroke();
       }
 
-      // Плавная отрисовка друзей в комнате (до 4 игроков)
+      // Друзья в комнате
       for (const pr of peers) {
         const [px, py] = P2(pr.x, pr.y);
         if (px < -80 || px > w + 80 || py < -80 || py > h + 80) continue;
@@ -2335,6 +2927,7 @@
         peerLabels.push({ x: px, y: py, pr });
       }
 
+      // Машина игрока
       const [p0, q0] = P2(c.x, c.y), nit = (c.nit || RT.K.KeyN) && c.n2 > 0, hlc = ['#ffe9a8', '#9be2ff', '#ffe055', '#d93848'][q.ext.hl || 0];
       const topL = (isBike ? 3.2 : CARS[S.cur].len) * 9.8 * z;
       const topW = (isBike ? 11 : 21) * z;
@@ -2344,20 +2937,19 @@
       }
       carTop(p0, q0, c.a, topL, topW, COL[q.c % COL.length], CARS[S.cur].p, q.ext.sp, { hl: 1, hlc, br: c.brake || RT.K.Space, ni: nit, isDay, steer: c.steerAng, wSpin: c.wheelSpin, neoCol: myNeo, rimIdx: myRim, isBike });
 
+      // 2.5D здания
       buildingsToDraw.sort((a, b) => Math.hypot(b.x + b.w * 0.5 - w * 0.5, b.y + b.h * 0.5 - h * 0.5) - Math.hypot(a.x + a.w * 0.5 - w * 0.5, a.y + a.h * 0.5 - h * 0.5));
       for (const b of buildingsToDraw) {
         if (b.x > w + 90 || b.x + b.w < -90 || b.y > h + 90 || b.y + b.h < -90) continue;
-        drawCity25DBuilding(b.x, b.y, b.w, b.h, b.hk, b.style, b.sign, b.sc, w, h, b.seed);
+        drawCity25DBuilding(b.x, b.y, b.w, b.h, b.hk, b.style, b.sign, b.sc, w, h, b.seed, snow);
       }
 
       if (rm?.active && rm.mode === 'knockout') {
         const zc = cityZoneCenter(dk);
         const [zx, zy] = P2(zc.x, zc.y);
-        m.save();
-        m.strokeStyle = '#e05252'; m.lineWidth = 3; m.setLineDash([12, 8]);
+        m.save(); m.strokeStyle = '#e05252'; m.lineWidth = 3; m.setLineDash([12, 8]);
         m.beginPath(); m.arc(zx, zy, (rm.zoneR || 880) * z, 0, Math.PI * 2); m.stroke();
-        m.setLineDash([]);
-        m.restore();
+        m.setLineDash([]); m.restore();
       }
 
       for (const pl of peerLabels) {
@@ -2373,85 +2965,68 @@
         }
       }
 
-      // Маркеры друзей за пределами экрана с дистанцией в метрах
+      // Маркеры друзей за экраном
       for (const pr of peers) {
         const [px, py] = P2(pr.x, pr.y);
         if (px < 16 || px > w - 16 || py < 56 || py > h - 16) {
           const ang = Math.atan2(pr.y - c.y, pr.x - c.x);
-          const bx = Math.max(24, Math.min(w - 24, px));
-          const by = Math.max(66, Math.min(h - 24, py));
+          const bx = Math.max(24, Math.min(w - 24, px)), by = Math.max(66, Math.min(h - 24, py));
           const distM = Math.max(1, Math.round(Math.hypot(pr.x - c.x, pr.y - c.y) / 10));
-          m.save();
-          m.translate(bx, by);
-          m.rotate(ang);
-          m.fillStyle = '#52a5e0';
-          m.beginPath(); m.moveTo(10, 0); m.lineTo(-6, -7); m.lineTo(-6, 7); m.closePath(); m.fill();
+          m.save(); m.translate(bx, by); m.rotate(ang);
+          m.fillStyle = '#52a5e0'; m.beginPath(); m.moveTo(10, 0); m.lineTo(-6, -7); m.lineTo(-6, 7); m.closePath(); m.fill();
           m.restore();
-          m.fillStyle = 'rgba(10,12,18,.86)';
-          rrect(m, bx - 36, by + 10, 72, 13, 3); m.fill();
+          m.fillStyle = 'rgba(10,12,18,.86)'; rrect(m, bx - 36, by + 10, 72, 13, 3); m.fill();
           m.fillStyle = '#8ad2ff'; m.font = '700 8px "JetBrains Mono",monospace'; m.textAlign = 'center';
           m.fillText(`${String(pr.nick).slice(0, 7)} ${distM}м`, bx, by + 19);
         }
       }
-
-      // Мини-радар GTA в правом верхнем углу города
-      const rSize = 86, rX = w - rSize - 10, rY = 52;
-      m.save();
-      m.fillStyle = 'rgba(9, 12, 18, 0.86)';
-      rrect(m, rX, rY, rSize, rSize, 10); m.fill();
-      m.strokeStyle = '#364059'; m.lineWidth = 1.4; m.stroke();
-      m.beginPath(); rrect(m, rX + 2, rY + 2, rSize - 4, rSize - 4, 8); m.clip();
-      const rScale = 0.045, rCx = rX + rSize * 0.5, rCy = rY + rSize * 0.5;
-      if (gpsPts.length > 1) {
-        m.strokeStyle = '#38e89b'; m.lineWidth = 2;
-        m.beginPath();
-        gpsPts.forEach((pt, idx) => {
-          const rx = rCx + (pt.x - c.x) * rScale, ry = rCy + (pt.y - c.y) * rScale;
-          idx ? m.lineTo(rx, ry) : m.moveTo(rx, ry);
-        });
-        m.stroke();
-      }
-      if (RT.J && RT.J.tx < 1e7) {
-        m.fillStyle = '#38e89b'; m.beginPath();
-        m.arc(Math.max(rX + 6, Math.min(rX + rSize - 6, rCx + (RT.J.tx - c.x) * rScale)), Math.max(rY + 6, Math.min(rY + rSize - 6, rCy + (RT.J.ty - c.y) * rScale)), 3.2, 0, 7); m.fill();
-      }
-      for (const pr of peers) {
-        m.fillStyle = '#52a5e0'; m.beginPath();
-        m.arc(Math.max(rX + 5, Math.min(rX + rSize - 5, rCx + (pr.x - c.x) * rScale)), Math.max(rY + 5, Math.min(rY + rSize - 5, rCy + (pr.y - c.y) * rScale)), 2.8, 0, 7); m.fill();
-      }
-      if (RT.COP) {
-        m.fillStyle = '#e05252'; m.beginPath();
-        m.arc(Math.max(rX + 5, Math.min(rX + rSize - 5, rCx + (RT.COP.x - c.x) * rScale)), Math.max(rY + 5, Math.min(rY + rSize - 5, rCy + (RT.COP.y - c.y) * rScale)), 3, 0, 7); m.fill();
-      }
-      m.fillStyle = '#fff'; m.beginPath(); m.arc(rCx, rCy, 3.2, 0, 7); m.fill();
-      m.restore();
     }
 
     if (RT.cityScene !== 'grid') {
-      drawCitySmoke(c, P2, z);
+      drawCitySmoke(c, P2, z, snow);
       const [p0, q0] = P2(c.x, c.y), nit = (c.nit || RT.K.KeyN) && c.n2 > 0, hlc = ['#ffe9a8', '#9be2ff', '#ffe055', '#d93848'][q.ext.hl || 0];
       const topL = (isBike ? 3.2 : CARS[S.cur].len) * 9.8 * z;
       const topW = (isBike ? 11 : 21) * z;
       carTop(p0, q0, c.a, topL, topW, COL[q.c % COL.length], CARS[S.cur].p, q.ext.sp, { hl: 1, hlc, br: c.brake || RT.K.Space, ni: nit, isDay, steer: c.steerAng, wSpin: c.wheelSpin, neoCol: myNeo, rimIdx: myRim, isBike });
     }
 
-    // Фиксированный маркер цели (без ухода в бесконечную даль)
+    // Пульсирующий маркер цели + стрелка-указатель по краю экрана, если цель за кадром
     if (RT.J && RT.J.tx < 1e7) {
       const [p, q2] = P2(RT.J.tx, RT.J.ty), pu = 1 + Math.sin(RT.T * 6) * 0.22;
-      if (p > -80 && p < w + 80 && q2 > -80 && q2 < h + 80) {
-        m.strokeStyle = '#38e89b'; m.lineWidth = 2.5; m.beginPath(); m.arc(p, q2, 26 * z * pu, 0, 7); m.stroke();
-        m.fillStyle = 'rgba(56,232,155,.22)'; m.beginPath(); m.arc(p, q2, 26 * z, 0, 7); m.fill();
+      if (p > -40 && p < w + 40 && q2 > -40 && q2 < h + 40) {
+        m.strokeStyle = '#38e89b'; m.lineWidth = 3; m.beginPath(); m.arc(p, q2, 28 * z * pu, 0, Math.PI * 2); m.stroke();
+        m.fillStyle = 'rgba(56,232,155,.24)'; m.beginPath(); m.arc(p, q2, 28 * z, 0, Math.PI * 2); m.fill();
+      } else {
+        const ang = Math.atan2(RT.J.ty - c.y, RT.J.tx - c.x);
+        const bx = Math.max(26, Math.min(w - 26, w * 0.5 + Math.cos(ang) * (w * 0.42)));
+        const by = Math.max(76, Math.min(h - 36, h * 0.5 + Math.sin(ang) * (h * 0.36)));
+        const distM = Math.max(1, Math.round(Math.hypot(RT.J.tx - c.x, RT.J.ty - c.y) / 10));
+        m.save(); m.translate(bx, by); m.rotate(ang);
+        m.fillStyle = '#38e89b'; m.beginPath(); m.moveTo(12, 0); m.lineTo(-7, -8); m.lineTo(-7, 8); m.closePath(); m.fill();
+        m.restore();
+        m.fillStyle = 'rgba(9,12,18,.88)'; rrect(m, bx - 28, by + 11, 56, 14, 3); m.fill();
+        m.fillStyle = '#38e89b'; m.font = '700 8.5px "JetBrains Mono",monospace'; m.textAlign = 'center';
+        m.fillText(`${distM}м`, bx, by + 21);
       }
     }
 
-    if (D.wet && RT.cityScene === 'grid' && (lowQuality || !window.NDShaders?.isEnabled())) {
+    // Снег или дождь поверх города
+    if (snow) {
+      m.fillStyle = 'rgba(235,245,255,.78)';
+      for (const f of citySnowflakes) {
+        m.beginPath(); m.arc(f.x * w, f.y * h, f.r, 0, Math.PI * 2); m.fill();
+      }
+    } else if (D.wet && RT.cityScene === 'grid' && (lowQuality || !window.NDShaders?.isEnabled())) {
       m.strokeStyle = 'rgba(155,205,245,.34)'; m.lineWidth = 1;
       for (let k = 0; k < 30; k++) { const rx = (hs(k * 3) * w + RT.T * 70) % w, ry = (hs(k * 9) * h + RT.T * 420) % h; m.beginPath(); m.moveTo(rx, ry); m.lineTo(rx - 3, ry + 10); m.stroke(); }
     }
+
+    // Мини-радар всегда рисуется поверх всего в правом верхнем углу
+    drawCityMinimap(w, c, gpsPts, peers);
   }
 
   function startWash(own) {
-    if (!RT.C) return; RT.J = null; RT.COP = null;
+    if (!RT.C) return; RT.J = null; RT.COP = null; RT.COPS = [];
     const i = own ? S.cur : Math.floor(Math.random() * Math.min(40, CARS.length));
     RT.WS = { own, ci: i, col: own ? st(i).c : Math.floor(Math.random() * COL.length), spots: [] };
     for (let k = 0; k < 36; k++) RT.WS.spots.push({ x: 0.5 + (Math.random() - 0.5) * 0.45, y: 0.5 + (Math.random() - 0.5) * 0.45, a: 3 });
@@ -2477,7 +3052,16 @@
     if (RT.mode === 'wash') { m.fillStyle = '#e4e8ef'; m.fillText('ТРИ ГРЯЗЬ ПАЛЬЦЕМ · ' + (RT.WS ? Math.round(100 * (1 - RT.WS.spots.length / RT.WS.n)) : 100) + '%', 12, 62); return; }
     const c = RT.C, jy = RT.jy, J = RT.J, dk = curCityDk();
     const rm = window.NDOnline?.state?.room;
-    m.fillStyle = '#eef2f7'; m.fillText(DIST[dk].full, 12, 56);
+    m.fillStyle = '#eef2f7'; m.fillText(DIST[dk].full + (isCitySnow(dk) ? ' · СНЕГ' : ''), 72, 56);
+
+    // Звёзды розыска как в GTA
+    if (wantedStars > 0) {
+      const flash = (Math.floor(RT.T * 6) & 1);
+      m.fillStyle = flash ? '#ff4a5a' : '#e8ba4a';
+      m.font = '700 13px "JetBrains Mono",monospace';
+      m.fillText('★'.repeat(wantedStars) + '☆'.repeat(5 - wantedStars), 72, 72);
+    }
+
     if (S.set.ctl === 'joy' && jy.on) {
       const R2 = 48 * S.set.js; m.globalAlpha = S.set.al; m.strokeStyle = '#d99a38'; m.lineWidth = 2;
       m.beginPath(); m.arc(jy.x0, jy.y0, R2, 0, 7); m.stroke(); m.fillStyle = '#d99a38';
@@ -2489,8 +3073,9 @@
     m.fillStyle = tire < 30 ? '#e05252' : '#cfd6e0'; m.font = '700 9px "JetBrains Mono",monospace'; m.fillText(`ШИНЫ ${tire}%`, 14, yHud + 12);
     m.fillStyle = '#232838'; m.fillRect(14, yHud + 17, 92, 5); m.fillStyle = '#52a5e0'; m.fillRect(14, yHud + 17, 92 * c.n2, 5);
 
-    if (RT.COP && RT.COP.caught > 0.05) {
-      const pArrest = Math.min(1, RT.COP.caught / 1.65);
+    const maxArrest = RT.COPS.reduce((acc, cp) => Math.max(acc, cp.caught || 0), 0);
+    if (maxArrest > 0.05) {
+      const pArrest = Math.min(1, maxArrest / 1.65);
       m.fillStyle = 'rgba(158,38,52,.92)'; rrect(m, w * 0.5 - 78, 50, 156, 20, 5); m.fill();
       m.fillStyle = '#fff'; m.font = '700 9.5px "JetBrains Mono",monospace'; m.textAlign = 'center';
       m.fillText(`АРЕСТ ${Math.round(pArrest * 100)}% — ГАЗУЙ!`, w * 0.5, 63);
@@ -2499,21 +3084,24 @@
     if (rm && rm.kind === 'city') {
       const list = rm.members || [];
       const boxW = 144, boxH = 24 + list.length * 14;
-      m.fillStyle = 'rgba(10,12,18,.84)'; rrect(m, 70, 50, boxW, boxH, 7); m.fill();
+      m.fillStyle = 'rgba(10,12,18,.84)'; rrect(m, 72, 78, boxW, boxH, 7); m.fill();
       m.fillStyle = '#d99a38'; m.font = '700 8.5px "JetBrains Mono",monospace'; m.textAlign = 'left';
-      m.fillText(`${rm.code} · ${MODE_NAMES[rm.mode] || 'ГОРОД'}${rm.active ? ' ' + rm.timeLeft + 'с' : ''}`.slice(0, 21), 76, 63);
+      m.fillText(`${rm.code} · ${MODE_NAMES[rm.mode] || 'ГОРОД'}${rm.active ? ' ' + rm.timeLeft + 'с' : ''}`.slice(0, 21), 78, 91);
       list.forEach((mem, k) => {
         const isMe = mem.id === window.NDOnline.state.myId;
         const tag = rm.active && rm.mode === 'tag' && rm.itId === mem.id ? ' [ВОДА]' : (rm.active && rm.mode === 'knockout' ? ` ${mem.hp ?? 100}HP` : '');
         m.fillStyle = mem.alive === false ? '#6b7280' : (isMe ? '#6ee0a0' : '#dce2ed');
-        m.fillText(String(mem.nick || 'ИГРОК').slice(0, 10) + tag, 76, 78 + k * 14);
+        m.fillText(String(mem.nick || 'ИГРОК').slice(0, 10) + tag, 78, 106 + k * 14);
       });
     }
 
     if (J) {
       let t = (JN[J.k] || 'ЗАКАЗ') + ' · ' + Math.max(0, Math.ceil(J.t)) + 'c';
       if (J.k === 'checkpoints') t += ` · ТОЧКИ ${J.cpLeft}`;
-      m.fillStyle = J.k === 'chase' ? '#ff6b6b' : '#d99a38'; m.font = '700 11px "JetBrains Mono",monospace'; m.textAlign = 'left'; m.fillText(t, 12, 74);
+      else if (J.k === 'speedtrap') t += ` · ЦЕЛЬ ${J.targetSpeed} КМ/Ч`;
+      else if (J.k === 'delivery') t += ` · ГРУЗ ${Math.round(J.int)}%`;
+      m.fillStyle = J.k === 'chase' ? '#ff6b6b' : '#38e89b'; m.font = '700 10.5px "JetBrains Mono",monospace'; m.textAlign = 'left';
+      m.fillText(t, 72, wantedStars > 0 ? 86 : 72);
     }
     if (RT.toastT > 0) {
       m.textAlign = 'center'; m.font = '700 14px "JetBrains Mono",monospace';
