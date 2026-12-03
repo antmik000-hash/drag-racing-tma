@@ -1,12 +1,11 @@
 (() => {
   'use strict';
 
-  // Строгий экономический баланс: цена контейнера соответствует классу машин внутри
   const TIERS = [
     {
       id: 'econ',
       name: 'КОНТЕЙНЕР ЭКОНОМ',
-      origin: 'Внутренний порт · Сектор D',
+      origin: 'Внутренний порт · Причал D',
       col: '#7b879c',
       startBid: 12000,
       step: 2500,
@@ -15,7 +14,7 @@
       cashRange: [2500, 9500],
       partTiers: [0, 0, 1],
       caseId: 0,
-      caseChance: 0.25,
+      caseChance: 0.28,
       filter: c => !c.bike && c.pr >= 8000 && c.pr <= 48000,
       desc: 'Классика и городские авто до $48K, обычные детали, шанс на Уличный кейс.'
     },
@@ -31,7 +30,7 @@
       cashRange: [15000, 52000],
       partTiers: [0, 1, 1],
       caseId: 1,
-      caseChance: 0.35,
+      caseChance: 0.38,
       filter: c => !c.bike && c.pr >= 45000 && c.pr <= 260000,
       desc: 'Спорт-седаны и купе $45K–$260K, редкие детали и Турбо кейс.'
     },
@@ -63,7 +62,7 @@
       cashRange: [160000, 620000],
       partTiers: [1, 2, 2],
       caseId: 2,
-      caseChance: 0.50,
+      caseChance: 0.52,
       filter: c => !c.bike && c.pr >= 380000 && c.pr <= 16500000,
       desc: 'Европейские спорткары, маслкары и S-класс до $16.5M, эпические детали.'
     },
@@ -79,9 +78,9 @@
       cashRange: [3500000, 14000000],
       partTiers: [2, 2, 3],
       caseId: 4,
-      caseChance: 0.35,
+      caseChance: 0.38,
       filter: c => c.pr >= 12000000,
-      desc: 'Суперкары и гиперкары от $12M (шанс на $500M–$1.2B строго ~0.4%).'
+      desc: 'Суперкары и гиперкары от $12M (шанс на $500M–$1.2B строго ~0.5%).'
     }
   ];
 
@@ -93,8 +92,8 @@
     { name: 'Олег Таможня', col: '#3fb977' }
   ];
 
-  let auc = null;      // активный аукцион
-  let rev = null;      // активная анимация открытия
+  let auc = null;
+  let rev = null;
   let aucTimer = null;
   let revTimer = null;
 
@@ -108,24 +107,20 @@
     clearTimeout(revTimer); revTimer = null;
   }
 
-  // Генерация сбалансированного содержимого контейнера
   function rollContents(tier) {
     const { CARS = [], CC = [], UP = [], RAR = [], CASES = [] } = window.NDData || {};
     const cash = Math.round(tier.cashRange[0] + Math.random() * (tier.cashRange[1] - tier.cashRange[0]));
 
-    // 1–2 детали
     const parts = [];
-    const partCnt = Math.random() < 0.55 ? 2 : 1;
+    const partCnt = Math.random() < 0.58 ? 2 : 1;
     for (let k = 0; k < partCnt; k++) {
       const tr = tier.partTiers[Math.floor(Math.random() * tier.partTiers.length)];
       const u = Math.floor(Math.random() * UP.length);
       parts.push({ kind: 'part', id: Date.now() + Math.random() + k, u, tier: tr, name: UP[u][3][tr], sell: RAR[tr][3] });
     }
 
-    // Бонусный кейс
     const bonusCase = Math.random() < tier.caseChance ? CASES[tier.caseId] : null;
 
-    // Выбор машины с жёстким весовым балансом (дешёвые из пула выпадают чаще, топ — редко)
     let pool = [];
     CARS.forEach((c, idx) => { if (tier.filter(c, idx, CC)) pool.push(idx); });
     if (!pool.length) {
@@ -140,18 +135,17 @@
     pool.forEach((ci, rank) => {
       const c = CARS[ci];
       let w;
-      if (tier.id === 'elite' && c.pr >= 450000000) w = 1;       // Топ гиперкары $450M-$1.2B ~0.4%
-      else if (tier.id === 'elite' && c.pr >= 120000000) w = 4;  // Средние гиперкары
+      if (tier.id === 'elite' && c.pr >= 450000000) w = 1;
+      else if (tier.id === 'elite' && c.pr >= 120000000) w = 5;
       else {
         const pos = rank / Math.max(1, pool.length - 1);
-        w = Math.max(2, Math.round(32 * Math.pow(1 - pos, 1.7) + 2));
+        w = Math.max(2, Math.round(30 * Math.pow(1 - pos, 1.65) + 2));
       }
       for (let k = 0; k < w; k++) weighted.push(ci);
     });
     const carIdx = weighted[Math.floor(Math.random() * weighted.length)];
     const car = CARS[carIdx];
 
-    // Редкость авто для свечения
     let carRarity = 0;
     if (car.pr >= 120000000) carRarity = 3;
     else if (car.pr >= 10000000) carRarity = 2;
@@ -160,14 +154,13 @@
     return { cash, parts, bonusCase, carIdx, carRarity };
   }
 
-  // HTML для вкладки Порт / Контейнеры
   function renderTabHtml() {
     const ND = window.ND;
     const S = ND?.S || { cash: 0 };
     const fmt$ = ND?.fmt$ || (n => '$' + n);
 
-    return `<div class="card" style="border-color:var(--acc);background:linear-gradient(135deg,rgba(217,154,56,.14),#151924 72%)">
-      <div class="row"><div><h2>ПОРТОВЫЕ КОНТЕЙНЕРЫ</h2><div class="m">Живые торги против ботов-перекупов. Внутри: деньги, детали, кейсы и автомобиль!</div></div><span class="badge r3">PORT</span></div>
+    return `<div class="card" style="border-color:var(--acc);background:linear-gradient(135deg,rgba(217,154,56,.16),#151924 72%)">
+      <div class="row"><div><h2>ПОРТОВЫЕ КОНТЕЙНЕРЫ</h2><div class="m">Живые торги против перекупов. Внутри: деньги, детали, кейсы и автомобиль!</div></div><span class="badge r3">PORT</span></div>
     </div>` + TIERS.map(t => {
       const can = S.cash >= t.startBid;
       return `<div class="card" style="border-left:3px solid ${t.col}">
@@ -187,7 +180,6 @@
     }).join('');
   }
 
-  // ===== АУКЦИОН ПРОТИВ БОТОВ =====
   function startAuction(tierId) {
     const ND = window.ND; if (!ND) return;
     const tier = TIERS.find(t => t.id === tierId); if (!tier) return;
@@ -196,14 +188,12 @@
     clearTimers();
     const bots = [...BOTS].sort(() => Math.random() - 0.5).slice(0, 3).map(b => ({
       ...b,
-      // Лимит каждого бота: случайный, но в рамках экономики контейнера
       limit: Math.round(tier.startBid + (tier.maxBotBid - tier.startBid) * (0.28 + Math.random() * 0.72)),
       out: false
     }));
 
     auc = {
-      tier,
-      bots,
+      tier, bots,
       bid: tier.startBid,
       leader: 'СТАРТ',
       leaderIsMe: false,
@@ -219,7 +209,6 @@
       if (!auc || auc.done) return;
       auc.timer = +(auc.timer - 0.25).toFixed(2);
 
-      // Боты решают, перебивать ли ставку
       if (auc.timer < 5.4 && auc.timer > 0.6 && Math.random() < 0.24) {
         const nextBid = auc.bid + auc.tier.step;
         const activeBots = auc.bots.filter(b => !b.out && b.limit >= nextBid && b.name !== auc.leader);
@@ -287,8 +276,8 @@
       </div>
 
       <div class="cnt-box-preview" style="--cc:${t.col}">
-        <div class="cnt-door left"></div>
-        <div class="cnt-door right"></div>
+        <div class="cnt-door left"><div class="cnt-lock"></div></div>
+        <div class="cnt-door right"><div class="cnt-lock"></div></div>
         <div class="cnt-seal mono">${auc.lotNo}</div>
       </div>
 
@@ -311,14 +300,12 @@
     </div>`;
   }
 
-  // ===== АНИМАЦИЯ ВСКРЫТИЯ КОНТЕЙНЕРА (ОТ ДЕШЁВОГО → ТЕНЬ АВТО → АВТО СО СВЕЧЕНИЕМ) =====
   function startReveal(tier, paidBid, lotNo) {
     const ND = window.ND;
     const { CARS = [], RAR = [], UP = [] } = window.NDData || {};
     const loot = rollContents(tier);
     const car = CARS[loot.carIdx] || CARS[0];
 
-    // Начисляем награды сразу в сейв (безопасно при закрытии)
     ND.S.cash += loot.cash;
     loot.parts.forEach(p => ND.S.inv.push(p));
     if (loot.bonusCase) ND.S.cases[loot.bonusCase.id] = (ND.S.cases[loot.bonusCase.id] || 0) + 1;
@@ -335,12 +322,7 @@
     ND.S.xp += 65;
     ND.save();
 
-    // Шаги раскрытия:
-    // 0: створки открываются
-    // 1: деньги (самое дешёвое)
-    // 2: детали + кейс
-    // 3: ЧЁРНАЯ ТЕНЬ МАШИНЫ (интрига)
-    // 4: РАСКРЫТИЕ МАШИНЫ СО СВЕЧЕНИЕМ РЕДКОСТИ
+    // Шаги: 0=срыв пломб+искры, 1=створки+деньги, 2=детали+кейс, 3=ЧЁРНАЯ ТЕНЬ АВТО, 4=ВСПЫШКА И РАСКРЫТИЕ
     rev = { tier, paidBid, lotNo, loot, car, isDup, dupCash, step: 0, RAR, UP };
     renderRevealModal();
 
@@ -348,19 +330,19 @@
       if (!rev) return;
       rev.step++;
       if (rev.step === 1) window.NDAudio?.beep(520, 0.08, 'triangle', 0.06);
-      else if (rev.step === 2) window.NDAudio?.beep(640, 0.09, 'triangle', 0.06);
-      else if (rev.step === 3) window.NDAudio?.beep(320, 0.35, 'sawtooth', 0.07);
+      else if (rev.step === 2) window.NDAudio?.beep(660, 0.09, 'triangle', 0.06);
+      else if (rev.step === 3) window.NDAudio?.beep(290, 0.42, 'sawtooth', 0.07);
       else if (rev.step === 4) {
-        window.NDAudio?.beep(rev.loot.carRarity >= 2 ? 1040 : 880, 0.28, 'triangle', 0.1);
+        window.NDAudio?.beep(rev.loot.carRarity >= 2 ? 1040 : 880, 0.30, 'triangle', 0.11);
         try { window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('heavy'); } catch {}
       }
       renderRevealModal();
       if (rev.step < 4) {
-        const waitMs = rev.step === 3 ? 1350 : 950;
+        const waitMs = rev.step === 3 ? 1450 : 950;
         revTimer = setTimeout(advance, waitMs);
       }
     };
-    revTimer = setTimeout(advance, 850);
+    revTimer = setTimeout(advance, 900);
   }
 
   function renderRevealModal() {
@@ -372,19 +354,21 @@
     const totalVal = loot.cash + (isDup ? dupCash : car.pr) + loot.parts.reduce((a, p) => a + p.sell, 0);
     const profit = totalVal - rev.paidBid;
 
-    el.innerHTML = `<div class="card" style="border-color:${step >= 4 ? rCol : tier.col};box-shadow:${step >= 4 ? `0 0 36px ${rCol}55` : 'none'};transition:all .4s">
+    el.innerHTML = `<div class="card" style="border-color:${step >= 4 ? rCol : tier.col};box-shadow:${step >= 4 ? `0 0 42px ${rCol}66` : 'none'};transition:all .4s">
       <div class="row"><h2>ВСКРЫТИЕ ${rev.lotNo}</h2><span class="badge mono">${tier.name.replace('КОНТЕЙНЕР ', '')}</span></div>
 
-      <div class="cnt-stage ${step >= 1 ? 'opened' : ''} ${step === 4 ? 'revealed' : ''}" style="--rc:${rCol}">
-        <div class="cnt-door left"></div>
-        <div class="cnt-door right"></div>
+      <div class="cnt-stage ${step >= 1 ? 'opened' : ''} ${step === 4 ? 'revealed' : ''}" style="--rc:${rCol};--cc:${tier.col}">
+        <div class="cnt-door left"><div class="cnt-lock"></div></div>
+        <div class="cnt-door right"><div class="cnt-lock"></div></div>
+        <div class="cnt-beams"></div>
         <div class="cnt-glow"></div>
-        ${step === 0 ? '<div class="mono" style="color:var(--acc);z-index:4;font-size:11px">СРЫВАЕМ ПЛОМБЫ...</div>' : ''}
+        <div class="cnt-flash ${step === 4 ? 'go' : ''}"></div>
+        ${step === 0 ? '<div class="cnt-sparks"></div><div class="mono" style="color:var(--acc);z-index:5;font-size:11px;font-weight:700">СРЕЗАЕМ ПЛОМБЫ...</div>' : ''}
         ${step >= 3 ? `<div class="cnt-car-wrap ${step === 3 ? 'shadow' : 'show'}">
           <img src="${carSrc(loot.carIdx)}" alt="">
-          ${step === 3 ? '<div class="mono" style="font-size:10px;color:#aeb7cc;margin-top:4px;letter-spacing:1.2px">ОБНАРУЖЕН СИЛУЭТ АВТО...</div>'
-            : `<div class="badge" style="color:${rCol};border-color:${rCol};margin-top:4px">${rName} · ${car.cls} КЛАСС</div>
-               <b style="font-size:14px;color:#fff">${car.n}</b>
+          ${step === 3 ? '<div class="mono" style="font-size:10px;color:#cfd6e6;margin-top:4px;letter-spacing:1.4px">ВНУТРИ ОБНАРУЖЕН АВТОМОБИЛЬ...</div>'
+            : `<div class="badge" style="color:${rCol};border-color:${rCol};margin-top:4px;box-shadow:0 0 12px ${rCol}55">${rName} · ${car.cls} КЛАСС</div>
+               <b style="font-size:15px;color:#fff">${car.n}</b>
                <div class="mono" style="font-size:10px;color:#9aa4b8">${car.hp} л.с. · ${car.w} кг · Цена ${ND.fmt$(car.pr, car.pr >= 1e6)}</div>
                ${isDup ? `<div class="mono" style="font-size:10px;color:#6ee0a0">ДУБЛИКАТ · КОМПЕНСАЦИЯ +${ND.fmt$(dupCash, dupCash >= 1e6)}</div>` : '<div class="mono" style="font-size:10px;color:#6ee0a0">ДОСТАВЛЕНО В ТВОЙ ГАРАЖ!</div>'}`}
         </div>` : ''}
