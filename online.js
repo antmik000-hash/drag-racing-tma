@@ -19,6 +19,7 @@
     clanChat: [],
     friends: [],
     friendRequests: [],
+    leaderboard: { byWealth: [], byHp: [], total: 0 },
     incomingChallenge: null,
     incomingRoomInv: null,
     matchmaking: { active: false, status: '' },
@@ -182,7 +183,24 @@
         hooks.onPingUpdate?.(state.ping);
         return;
       }
-      if (msg.t === 'world') { state.players = msg.players || []; state.byLoc = msg.byLoc || {}; state.totalOnline = Math.max(1, msg.totalOnline || state.players.length || 1); state.serverClans = msg.clans || []; hooks.onUpdate?.(); return; }
+      if (msg.t === 'world') {
+        state.players = msg.players || [];
+        state.byLoc = msg.byLoc || {};
+        state.totalOnline = Math.max(1, msg.totalOnline || state.players.length || 1);
+        state.serverClans = msg.clans || [];
+        hooks.onUpdate?.();
+        return;
+      }
+      if (msg.t === 'lb_data') {
+        state.leaderboard = {
+          byWealth: msg.byWealth || [],
+          byHp: msg.byHp || [],
+          total: msg.total || 0
+        };
+        hooks.onLeaderboard?.(state.leaderboard);
+        hooks.onUpdate?.();
+        return;
+      }
       if (msg.t === 'cloud_data' && msg.save) { hooks.onCloudLoad?.(msg.save); return; }
       if (msg.t === 'fr_sync') { state.friends = msg.friends || []; state.friendRequests = msg.incoming || []; hooks.onFriendsUpdate?.(); hooks.onUpdate?.(); return; }
       if (msg.t === 'fr_req_in') { hooks.onToast?.('ЗАЯВКА В ДРУЗЬЯ ОТ ' + (msg.from?.nick || 'ИГРОКА'), 2.4); hooks.onFriendsUpdate?.(); return; }
@@ -221,11 +239,18 @@
   }
 
   function pushPresence(loc, status) {
-    const prof = hooks.getProfile ? hooks.getProfile() : {};
+    const prof = currentProfilePayload();
     send({ t: 'presence', ...prof, loc: loc ?? prof.loc ?? 0, status: status || prof.status || 'map' });
   }
 
-  function saveCloud(saveObj) { send({ t: 'cloud_save', save: saveObj }); }
+  function requestLeaderboard() {
+    send({ t: 'lb_req', profile: currentProfilePayload() });
+  }
+
+  function saveCloud(saveObj) {
+    send({ t: 'cloud_save', save: saveObj, meta: currentProfilePayload() });
+  }
+
   function addFriend(query) { send({ t: 'fr_add', query }); }
   function respondFriend(fromKey, ok) { send({ t: 'fr_rep', fromKey, ok }); }
   function removeFriend(key) { send({ t: 'fr_del', key }); }
@@ -233,14 +258,9 @@
   function challengePlayer(targetId, opts = {}) {
     if (!state.connected) { hooks.onToast?.('СЕРВЕР ПОДКЛЮЧАЕТСЯ... ПОДОЖДИ 3 СЕК', 2.0); return; }
     send({
-      t: 'chal',
-      to: targetId,
-      profile: currentProfilePayload(),
-      dk: opts.dk || 0,
-      dist: opts.dist || 402,
-      wet: opts.wet ? 1 : 0,
-      wagerType: opts.wagerType || 'cash',
-      wagerAmt: opts.wagerAmt || 0
+      t: 'chal', to: targetId, profile: currentProfilePayload(),
+      dk: opts.dk || 0, dist: opts.dist || 402, wet: opts.wet ? 1 : 0,
+      wagerType: opts.wagerType || 'cash', wagerAmt: opts.wagerAmt || 0
     });
   }
 
@@ -299,7 +319,7 @@
 
   window.NDOnline = {
     state, init, getServerUrl, setServerUrl, serverNow,
-    pushPresence, saveCloud,
+    pushPresence, requestLeaderboard, saveCloud,
     addFriend, respondFriend, removeFriend,
     challengePlayer, respondChallenge,
     joinMatchmaking, leaveMatchmaking,
