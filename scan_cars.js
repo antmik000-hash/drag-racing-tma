@@ -3,11 +3,11 @@ const path = require('path');
 
 const ROOT = __dirname;
 const CARS_DIR = path.join(ROOT, 'cars');
-const MOTO_DIR = path.join(CARS_DIR, 'moto');
 const OUT_FILE = path.join(ROOT, 'cars_list.js');
 const EXTS = new Set(['.webp', '.png', '.jpg', '.jpeg']);
+const MOTO_RE = /(moto|bike|ducat|hayabusa|monkey|dirt|cross|kawasaki|yamaha|1796232442812|1796232451195|1796232456017|1796232457280)/i;
 
-function listImages(dir, relPrefix, isMoto) {
+function listCarImages(dir, relPrefix) {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir)
     .filter(f => EXTS.has(path.extname(f).toLowerCase()))
@@ -15,31 +15,25 @@ function listImages(dir, relPrefix, isMoto) {
       const full = path.join(dir, f);
       if (!fs.statSync(full).isFile()) return null;
       const base = path.basename(f, path.extname(f));
+      if (MOTO_RE.test(base)) return null;
       const m = base.match(/^car_(\d+)$/i);
-      const isMotoName = isMoto || /(moto|bike|ducat|hayabusa|monkey|dirt|cross|kawasaki|yamaha)/i.test(base);
       return {
         src: `${relPrefix}/${f}`,
         file: f,
         base,
-        num: m ? parseInt(m[1], 10) : 999999,
-        bike: isMotoName
+        num: m ? parseInt(m[1], 10) : 999999
       };
     })
     .filter(Boolean);
 }
 
-const mainCars = listImages(CARS_DIR, 'cars', false);
-const motoCars = listImages(MOTO_DIR, 'cars/moto', true);
-
-// Сначала старые car_01..car_40 строго по порядку, затем все новые авто и в конце мотоциклы
-const all = [...mainCars, ...motoCars].sort((a, b) => {
+const all = listCarImages(CARS_DIR, 'cars').sort((a, b) => {
   if (a.num !== b.num) return a.num - b.num;
-  if (a.bike !== b.bike) return a.bike ? 1 : -1;
   return a.file.localeCompare(b.file, undefined, { numeric: true });
 });
 
-const payload = all.map(x => ({ src: x.src, bike: x.bike, file: x.base }));
-const content = `// Сгенерировано автоматически scan_cars.js (всего: ${payload.length})\nwindow.ND_CAR_FILES = ${JSON.stringify(payload, null, 2)};\n`;
+const payload = all.map(x => ({ src: x.src, bike: false, file: x.base }));
+const content = `// Сгенерировано автоматически scan_cars.js (авто: ${payload.length})\nwindow.ND_CAR_FILES = ${JSON.stringify(payload, null, 2)};\n`;
 
 fs.writeFileSync(OUT_FILE, content, 'utf8');
-console.log(`Готово! Найдено техники: ${payload.length} (мотоциклов: ${payload.filter(x => x.bike).length})`);
+console.log(`Готово! Найдено автомобилей: ${payload.length}`);
