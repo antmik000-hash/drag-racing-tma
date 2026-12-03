@@ -15,7 +15,7 @@
   let pois = [], selectedId = null, activeFilter = 'all';
   const pointers = new Map();
   let dragMoved = 0, prevPinchDist = 0, prevPinchMid = null;
-  const traffic = [], landmarks = [], dynTrees = [], fogWisps = [];
+  const traffic = [], landmarks = [], dynTrees = [], fogWisps = [], edgeClouds = [];
 
   function hs(n) { n = Math.sin(n * 127.1) * 43758.5453; return n - Math.floor(n); }
   function rrect(c, x, y, w, h, r) {
@@ -77,13 +77,34 @@
       });
     }
     fogWisps.length = 0;
-    for (let i = 0; i < 28; i++) {
+    for (let i = 0; i < 32; i++) {
       fogWisps.push({
-        ang: (i / 28) * Math.PI * 2,
-        radMul: 0.45 + hs(i * 3.7) * 0.65,
-        sz: 64 + hs(i * 7.1) * 58,
-        spd: (i % 2 === 0 ? 1 : -1) * (0.14 + hs(i * 5.3) * 0.16),
+        ang: (i / 32) * Math.PI * 2,
+        radMul: 0.40 + hs(i * 3.7) * 0.72,
+        sz: 68 + hs(i * 7.1) * 64,
+        spd: (i % 2 === 0 ? 1 : -1) * (0.12 + hs(i * 5.3) * 0.14),
         phase: hs(i * 11.3) * 6.28
+      });
+    }
+
+    // Облака мягкого тумана, охватывающие весь периметр глобальной карты
+    edgeClouds.length = 0;
+    const perimCnt = 44;
+    for (let i = 0; i < perimCnt; i++) {
+      const t = i / perimCnt;
+      let bx, by;
+      if (t < 0.25) { bx = (t / 0.25) * W; by = 24 + hs(i * 4.1) * 58; }
+      else if (t < 0.50) { bx = W - 26 - hs(i * 5.3) * 70; by = ((t - 0.25) / 0.25) * H; }
+      else if (t < 0.75) { bx = (1 - (t - 0.50) / 0.25) * W; by = H - 24 - hs(i * 6.7) * 68; }
+      else { bx = 24 + hs(i * 7.9) * 66; by = (1 - (t - 0.75) / 0.25) * H; }
+      edgeClouds.push({
+        bx, by,
+        r: 135 + hs(i * 9.1) * 115,
+        ampX: 16 + hs(i * 3.3) * 26,
+        ampY: 12 + hs(i * 8.2) * 22,
+        spd: 0.16 + hs(i * 2.7) * 0.18,
+        phase: hs(i * 13.7) * 6.28,
+        cool: i % 3 === 0
       });
     }
   }
@@ -202,7 +223,7 @@
       x.fillStyle = d.col + '1e'; x.beginPath(); x.arc(dx, dy, rad * 0.56, 0, Math.PI * 2); x.fill();
     });
 
-    // Аэропорт (ВПП и ангары)
+    // Аэропорт
     x.save(); x.translate(1465 * K, 275 * KY); x.rotate(-0.32);
     x.fillStyle = '#0c0f16'; x.fillRect(-124, -22, 248, 46);
     x.fillStyle = '#252c3b'; x.fillRect(-120, -20, 240, 40);
@@ -212,7 +233,7 @@
     x.fillStyle = '#3d475e'; rrect(x, -64, -48, 48, 22, 5); x.fill(); rrect(x, 8, -48, 54, 22, 5); x.fill();
     x.restore();
 
-    // Порт (пирсы и контейнеры)
+    // Порт
     for (let k = 0; k < 5; k++) {
       const px = (210 + k * 46) * K, py = (955 + (k % 2) * 14) * KY;
       x.fillStyle = '#0a0e18'; x.fillRect(px + 3, py + 4, 22, 56);
@@ -318,6 +339,75 @@
     return c;
   }
 
+  // ===== МЯГКИЙ АТМОСФЕРНЫЙ ТУМАН ПО ВСЕЙ ГРАНИЦЕ КАРТЫ (БЕЗ РЕЗКИХ ОБРЫВОВ) =====
+  function drawBorderFogWorld(c) {
+    const pad = 210;
+    const edgeCol = '#060a13';
+
+    // 4 плавных градиента вдоль краёв мира
+    const gTop = c.createLinearGradient(0, -40, 0, pad);
+    gTop.addColorStop(0, edgeCol);
+    gTop.addColorStop(0.45, 'rgba(6, 10, 19, 0.88)');
+    gTop.addColorStop(0.78, 'rgba(13, 21, 38, 0.36)');
+    gTop.addColorStop(1, 'rgba(13, 21, 38, 0)');
+    c.fillStyle = gTop;
+    c.fillRect(-260, -260, W + 520, pad + 260);
+
+    const gBot = c.createLinearGradient(0, H + 40, 0, H - pad);
+    gBot.addColorStop(0, edgeCol);
+    gBot.addColorStop(0.45, 'rgba(6, 10, 19, 0.88)');
+    gBot.addColorStop(0.78, 'rgba(13, 21, 38, 0.36)');
+    gBot.addColorStop(1, 'rgba(13, 21, 38, 0)');
+    c.fillStyle = gBot;
+    c.fillRect(-260, H - pad, W + 520, pad + 260);
+
+    const gLeft = c.createLinearGradient(-40, 0, pad, 0);
+    gLeft.addColorStop(0, edgeCol);
+    gLeft.addColorStop(0.45, 'rgba(6, 10, 19, 0.88)');
+    gLeft.addColorStop(0.78, 'rgba(13, 21, 38, 0.36)');
+    gLeft.addColorStop(1, 'rgba(13, 21, 38, 0)');
+    c.fillStyle = gLeft;
+    c.fillRect(-260, -260, pad + 260, H + 520);
+
+    const gRight = c.createLinearGradient(W + 40, 0, W - pad, 0);
+    gRight.addColorStop(0, edgeCol);
+    gRight.addColorStop(0.45, 'rgba(6, 10, 19, 0.88)');
+    gRight.addColorStop(0.78, 'rgba(13, 21, 38, 0.36)');
+    gRight.addColorStop(1, 'rgba(13, 21, 38, 0)');
+    c.fillStyle = gRight;
+    c.fillRect(W - pad, -260, pad + 260, H + 520);
+
+    // Плывущие клубы тумана по периметру
+    if (!lowQuality) {
+      for (const cl of edgeClouds) {
+        const cx = cl.bx + Math.sin(animT * cl.spd + cl.phase) * cl.ampX;
+        const cy = cl.by + Math.cos(animT * cl.spd * 0.85 + cl.phase) * cl.ampY;
+        const g = c.createRadialGradient(cx, cy, cl.r * 0.12, cx, cy, cl.r);
+        if (cl.cool) {
+          g.addColorStop(0, 'rgba(34, 52, 82, 0.36)');
+          g.addColorStop(0.55, 'rgba(14, 22, 38, 0.22)');
+          g.addColorStop(1, 'rgba(6, 10, 19, 0)');
+        } else {
+          g.addColorStop(0, 'rgba(18, 28, 48, 0.56)');
+          g.addColorStop(0.6, 'rgba(9, 14, 26, 0.28)');
+          g.addColorStop(1, 'rgba(6, 10, 19, 0)');
+        }
+        c.fillStyle = g;
+        c.beginPath(); c.arc(cx, cy, cl.r, 0, Math.PI * 2); c.fill();
+      }
+    }
+  }
+
+  function drawScreenAtmosphere(c, vw, vh) {
+    const rOut = Math.max(vw, vh) * 0.78;
+    const vg = c.createRadialGradient(vw * 0.5, vh * 0.5, rOut * 0.45, vw * 0.5, vh * 0.5, rOut);
+    vg.addColorStop(0, 'rgba(6, 10, 19, 0)');
+    vg.addColorStop(0.75, 'rgba(6, 10, 19, 0.24)');
+    vg.addColorStop(1, 'rgba(5, 8, 16, 0.76)');
+    c.fillStyle = vg;
+    c.fillRect(0, 0, vw, vh);
+  }
+
   // ===== КРАСИВЫЙ ТУМАН ВОЙНЫ НАД НЕОТКРЫТЫМИ ПО СЮЖЕТУ РАЙОНАМИ =====
   function drawFogOfWar(c, S, DIST, vw, vh) {
     if (!DIST || !DIST.length) return;
@@ -325,44 +415,41 @@
     DIST.forEach((d, k) => {
       if (isDistrictUnlocked(d, S)) return;
       const [sx, sy] = worldToScreen(d.mapX * W, d.mapY * H, vw, vh);
-      const baseR = (k === 7 ? 245 : 225) * cam.z;
-      if (sx + baseR < -80 || sx - baseR > vw + 80 || sy + baseR < -80 || sy - baseR > vh + 80) return;
+      const baseR = (k === 7 ? 255 : 235) * cam.z;
+      if (sx + baseR < -100 || sx - baseR > vw + 100 || sy + baseR < -100 || sy - baseR > vh + 100) return;
 
-      // Глубокая плотная дымка тумана войны
-      const g = c.createRadialGradient(sx, sy, baseR * 0.14, sx, sy, baseR);
+      const g = c.createRadialGradient(sx, sy, baseR * 0.12, sx, sy, baseR);
       g.addColorStop(0, 'rgba(8, 12, 22, 0.96)');
-      g.addColorStop(0.58, 'rgba(13, 19, 34, 0.90)');
-      g.addColorStop(0.84, 'rgba(20, 29, 48, 0.52)');
-      g.addColorStop(1, 'rgba(20, 29, 48, 0)');
+      g.addColorStop(0.55, 'rgba(13, 20, 36, 0.90)');
+      g.addColorStop(0.82, 'rgba(22, 34, 58, 0.52)');
+      g.addColorStop(1, 'rgba(22, 34, 58, 0)');
       c.fillStyle = g;
       c.beginPath(); c.arc(sx, sy, baseR, 0, Math.PI * 2); c.fill();
 
-      // Клубящиеся облака тумана по периметру
       if (!lowQuality) {
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < 14; i++) {
           const fw = fogWisps[(i + k * 5) % fogWisps.length];
           const a = fw.ang + animT * fw.spd;
-          const dist = baseR * (0.36 + 0.34 * Math.sin(animT * 0.4 + fw.phase));
+          const dist = baseR * (0.30 + 0.38 * Math.sin(animT * 0.36 + fw.phase));
           const wx = sx + Math.cos(a) * dist;
           const wy = sy + Math.sin(a) * dist * 0.85;
-          const wr = fw.sz * cam.z * (0.85 + 0.15 * Math.cos(animT * 0.7 + fw.phase));
-          const wg = c.createRadialGradient(wx, wy, wr * 0.1, wx, wy, wr);
-          wg.addColorStop(0, 'rgba(46, 62, 92, 0.30)');
-          wg.addColorStop(0.65, 'rgba(22, 31, 50, 0.16)');
-          wg.addColorStop(1, 'rgba(22, 31, 50, 0)');
+          const wr = fw.sz * cam.z * (0.85 + 0.18 * Math.cos(animT * 0.65 + fw.phase));
+          const wg = c.createRadialGradient(wx, wy, wr * 0.08, wx, wy, wr);
+          wg.addColorStop(0, 'rgba(62, 86, 126, 0.32)');
+          wg.addColorStop(0.60, 'rgba(24, 36, 58, 0.18)');
+          wg.addColorStop(1, 'rgba(24, 36, 58, 0)');
           c.fillStyle = wg;
           c.beginPath(); c.arc(wx, wy, wr, 0, Math.PI * 2); c.fill();
         }
       }
 
-      // Табличка с замком и номером миссии сюжета, которая рассеет туман
       const lbl = `ТУМАН · МИССИЯ ${d.unlockEp + 1}`;
       c.font = '700 9.5px "JetBrains Mono",monospace';
       const tw = c.measureText(lbl).width + 24;
       c.fillStyle = 'rgba(10, 14, 24, 0.92)';
       rrect(c, sx - tw * 0.5, sy - 12, tw, 24, 6); c.fill();
-      c.strokeStyle = '#475573'; c.lineWidth = 1.2; c.stroke();
-      c.fillStyle = '#aeb9cf'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.strokeStyle = '#52658a'; c.lineWidth = 1.2; c.stroke();
+      c.fillStyle = '#c4d0e6'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(lbl, sx, sy + 1);
     });
     c.restore();
@@ -370,13 +457,14 @@
 
   function refreshPOIs() {
     const S = hooks.getState?.();
-    const { DIST, BOSSES, ORDER_POOL, STORY_EPISODES } = window.NDData || {};
+    const { DIST, BOSSES, ORDER_POOL, STORY_EPISODES, CARS } = window.NDData || {};
     if (!S || !DIST || !BOSSES) return;
     const list = [], defeated = S.bossDef || {};
+    const carCount = (CARS || []).filter(c => !c.bike).length || 91;
 
-    list.push({ id: 'poi_garage', kind: 'garage', cat: 'place', x: 785 * K, y: 565 * KY, col: '#d99a38', title: 'Главный Гараж', sub: 'Тюнинг деталями, диски, КПП и наклейки', dk: 0 });
-    list.push({ id: 'poi_shop', kind: 'shop', cat: 'place', x: 985 * K, y: 565 * KY, col: '#52a5e0', title: 'Автосалон и Кейсы', sub: '55 авто и мото · Кейсы деталей', dk: 0 });
-    list.push({ id: 'poi_online', kind: 'online', cat: 'race', x: 1225 * K, y: 830 * KY, col: '#3fb977', title: 'Онлайн-лига', sub: 'Автоподбор соперников по уровню', dk: 3 });
+    list.push({ id: 'poi_garage', kind: 'garage', cat: 'place', x: 785 * K, y: 565 * KY, col: '#d99a38', title: 'Главный Гараж', sub: 'Тюнинг, диски, винилы, КПП и наклейки', dk: 0 });
+    list.push({ id: 'poi_shop', kind: 'shop', cat: 'place', x: 985 * K, y: 565 * KY, col: '#52a5e0', title: 'Автосалон и Порт', sub: `${carCount} авто · Контейнеры и кейсы`, dk: 0 });
+    list.push({ id: 'poi_online', kind: 'online', cat: 'race', x: 1225 * K, y: 830 * KY, col: '#3fb977', title: 'Онлайн-лига', sub: 'Автоподбор соперников и комнаты', dk: 3 });
 
     const curEpIdx = S.storyEp || 0;
     if (STORY_EPISODES && curEpIdx < STORY_EPISODES.length) {
@@ -441,8 +529,8 @@
           const lx = d.mapX * W, ly = d.mapY * H + 18, dx = list[i].x - lx, dy = list[i].y - ly, dist = Math.hypot(dx, dy) || 0.1;
           if (dist < 44) { const push = (44 - dist) * 0.55; list[i].x += (dx / dist) * push; list[i].y += (dy / dist) * push; }
         });
-        list[i].x = Math.max(64, Math.min(W - 64, list[i].x));
-        list[i].y = Math.max(58, Math.min(H - 58, list[i].y));
+        list[i].x = Math.max(96, Math.min(W - 96, list[i].x));
+        list[i].y = Math.max(82, Math.min(H - 82, list[i].y));
       }
     }
     pois = list;
@@ -482,18 +570,18 @@
   function getMinZoom() {
     if (!canvas) return 0.55;
     const vw = canvas.clientWidth || 360, vh = canvas.clientHeight || 640;
-    const z = Math.max(vw / W, vh / H) * 0.92;
-    return Number.isFinite(z) ? Math.max(0.45, Math.min(1.15, z)) : 0.68;
+    const z = Math.max(vw / W, vh / H) * 0.94;
+    return Number.isFinite(z) ? Math.max(0.48, Math.min(1.15, z)) : 0.70;
   }
 
   function sanitizeCamera() {
     const mz = getMinZoom();
-    if (!Number.isFinite(tgt.z) || tgt.z <= 0) tgt.z = Math.max(mz, 0.72);
+    if (!Number.isFinite(tgt.z) || tgt.z <= 0) tgt.z = Math.max(mz, 0.74);
     if (!Number.isFinite(tgt.x)) tgt.x = W * 0.49;
     if (!Number.isFinite(tgt.y)) tgt.y = H * 0.49;
     tgt.z = Math.max(mz, Math.min(2.6, tgt.z));
-    tgt.x = Math.max(85, Math.min(W - 85, tgt.x));
-    tgt.y = Math.max(65, Math.min(H - 65, tgt.y));
+    tgt.x = Math.max(145, Math.min(W - 145, tgt.x));
+    tgt.y = Math.max(115, Math.min(H - 115, tgt.y));
 
     if (!Number.isFinite(cam.z) || cam.z <= 0) cam.z = tgt.z;
     if (!Number.isFinite(cam.x)) cam.x = tgt.x;
@@ -573,13 +661,18 @@
           draw25DTree(ctx, dt2.x, dt2.y, dt2.r, dt2.type, dx, dy);
         }
       }
+
+      // Мягкий затуманенный периметр мира (полностью скрывает жёсткие границы карты)
+      drawBorderFogWorld(ctx);
       ctx.restore();
+
+      // Лёгкая атмосферная дымка по краям экрана
+      drawScreenAtmosphere(ctx, vw, vh);
 
       const S = hooks.getState?.() || { rep: 0, storyEp: 0 };
       const byLoc = hooks.getOnline?.()?.byLoc || {};
       const DIST = window.NDData?.DIST || [];
 
-      // Подписи открытых районов
       DIST.forEach((d, k) => {
         if (!isDistrictUnlocked(d, S)) return;
         const [sx, sy] = worldToScreen(d.mapX * W, d.mapY * H, vw, vh);
@@ -595,7 +688,6 @@
         ctx.restore();
       });
 
-      // Игроки в онлайне на карте
       const livePlayers = getOnlineMapPlayers();
       livePlayers.forEach(pl => {
         const [sx, sy] = worldToScreen(pl.wx, pl.wy, vw, vh);
@@ -624,10 +716,8 @@
         ctx.restore();
       });
 
-      // Туман войны над неоткрытыми по сюжету зонами
       drawFogOfWar(ctx, S, DIST, vw, vh);
 
-      // Значки точек (POI)
       const visiblePois = activeFilter === 'all' ? pois : pois.filter(p => p.cat === activeFilter);
       visiblePois.forEach(p => {
         const [sx, sy] = worldToScreen(p.x, p.y, vw, vh);
@@ -658,7 +748,6 @@
 
   function handleTap(clientX, clientY) {
     const rect = canvas.getBoundingClientRect(), sx = clientX - rect.left, sy = clientY - rect.top, vw = rect.width, vh = rect.height;
-    const S = hooks.getState?.() || { rep: 0, storyEp: 0 };
 
     const livePlayers = getOnlineMapPlayers();
     for (const pl of livePlayers) {
@@ -746,7 +835,7 @@
   function focusDistrict(dk, z = 1.2) { const d = window.NDData?.DIST?.[dk]; if (!d) return; tgt.x = d.mapX * W; tgt.y = d.mapY * H; tgt.z = z; sanitizeCamera(); forceDraw = true; }
   function focusPOI(id, z = 1.3) { const p = pois.find(x => x.id === id); if (!p) return; selectedId = p.id; tgt.x = p.x; tgt.y = p.y + 30 / z; tgt.z = z; sanitizeCamera(); forceDraw = true; }
   function zoomBy(factor) { tgt.z *= factor; sanitizeCamera(); forceDraw = true; }
-  function resetView() { tgt.x = W * 0.49; tgt.y = H * 0.49; tgt.z = Math.max(getMinZoom(), 0.72); vel.x = vel.y = 0; sanitizeCamera(); forceDraw = true; }
+  function resetView() { tgt.x = W * 0.49; tgt.y = H * 0.49; tgt.z = Math.max(getMinZoom(), 0.74); vel.x = vel.y = 0; sanitizeCamera(); forceDraw = true; }
   function setFilter(f) { activeFilter = f || 'all'; forceDraw = true; }
   function setLowQuality(v) { lowQuality = !!v; forceDraw = true; }
   function setActive(v) {
