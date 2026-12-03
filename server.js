@@ -7,19 +7,26 @@ const PORT = process.env.PORT || 3000;
 
 const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-  res.end(JSON.stringify({ ok: true, service: 'night-drag-ws', online: clients.size, rooms: coopRooms.size }));
+  res.end(JSON.stringify({
+    ok: true,
+    service: 'drag-racing-street-ws',
+    online: clients.size,
+    rooms: coopRooms.size,
+    rankedPlayers: leaderboardDB.size
+  }));
 });
 
 const wss = new WebSocketServer({ server, maxPayload: 512 * 1024 });
 
-const clients = new Map();     // connId -> client
-const byUserKey = new Map();   // userKey -> connId
-const cloudSaves = new Map();  // userKey -> saveObj
-const clans = new Map();       // tag -> clanObj
-const friendsDB = new Map();   // userKey -> { friends: Set, incoming: Map, meta: {} }
-const challenges = new Map();  // chalId -> chalObj
-const raceRooms = new Map();   // raceId -> raceObj
-const coopRooms = new Map();   // code -> roomObj
+const clients = new Map();        // connId -> client
+const byUserKey = new Map();      // userKey -> connId
+const cloudSaves = new Map();     // userKey -> saveObj
+const leaderboardDB = new Map();  // userKey -> rankRecord
+const clans = new Map();          // tag -> clanObj
+const friendsDB = new Map();      // userKey -> { friends: Set, incoming: Map, meta: {} }
+const challenges = new Map();     // chalId -> chalObj
+const raceRooms = new Map();      // raceId -> raceObj
+const coopRooms = new Map();      // code -> roomObj
 const mmQueue = [];
 
 let nextId = 1;
@@ -40,6 +47,43 @@ function ensureFriendRec(key) {
   return friendsDB.get(key);
 }
 
+function updateLeaderboardEntry(c) {
+  if (!c || !c.ukey || c.ukey.startsWith('tmp_')) return;
+  const prev = leaderboardDB.get(c.ukey) || {};
+  leaderboardDB.set(c.ukey, {
+    ukey: c.ukey,
+    id: c.id,
+    nick: c.nick || prev.nick || 'RACER',
+    lvl: Math.max(1, Number(c.lvl) || prev.lvl || 1),
+    elo: Math.max(800, Number(c.elo) || prev.elo || 1000),
+    clan: c.clan != null ? c.clan : (prev.clan || ''),
+    clanCol: c.clanCol || prev.clanCol || '#465066',
+    netWorth: Math.max(0, Math.round(Number(c.netWorth) || 0)),
+    maxHp: Math.max(0, Math.round(Number(c.maxHp) || Number(c.hp) || 0)),
+    bestCar: c.bestCar != null ? Math.max(0, Number(c.bestCar) || 0) : Math.max(0, Number(c.car) || 0),
+    bestCarHp: Math.max(0, Math.round(Number(c.bestCarHp) || Number(c.maxHp) || Number(c.hp) || 0)),
+    bestCarCol: Number(c.bestCarCol ?? c.col ?? 0) || 0,
+    carsCount: Math.max(1, Number(c.carsCount) || 1),
+    updatedAt: Date.now()
+  });
+}
+
+function buildLeaderboardPayload() {
+  const all = [];
+  for (const rec of leaderboardDB.values()) {
+    const connId = byUserKey.get(rec.ukey);
+    const online = !!(connId && clients.has(connId));
+    all.push({ ...rec, id: online ? connId : '', online });
+  }
+  const byWealth = [...all]
+    .sort((a, b) => (b.netWorth - a.netWorth) || (b.maxHp - a.maxHp))
+    .slice(0, 50);
+  const byHp = [...all]
+    .sort((a, b) => (b.maxHp - a.maxHp) || (b.netWorth - a.netWorth))
+    .slice(0, 50);
+  return { t: 'lb_data', byWealth, byHp, total: all.length };
+}
+
 function applyProfileFields(c, msg) {
   if (msg.tgId) c.tgId = String(msg.tgId);
   if (msg.nick) c.nick = String(msg.nick).slice(0, 22);
@@ -55,6 +99,12 @@ function applyProfileFields(c, msg) {
   if (msg.clanCol) c.clanCol = msg.clanCol;
   if (msg.loc != null) c.loc = Number(msg.loc) || 0;
   if (msg.status) c.status = msg.status;
+  if (msg.netWorth != null) c.netWorth = Math.max(0, Math.round(Number(msg.netWorth) || 0));
+  if (msg.maxHp != null) c.maxHp = Math.max(0, Math.round(Number(msg.maxHp) || 0));
+  if (msg.bestCar != null) c.bestCar = Math.max(0, Number(msg.bestCar) || 0);
+  if (msg.bestCarHp != null) c.bestCarHp = Math.max(0, Math.round(Number(msg.bestCarHp) || 0));
+  if (msg.bestCarCol != null) c.bestCarCol = Number(msg.bestCarCol) || 0;
+  if (msg.carsCount != null) c.carsCount = Math.max(1, Number(msg.carsCount) || 1);
   if (Number.isFinite(msg.mx)) c.mx = msg.mx;
   if (Number.isFinite(msg.my)) c.my = msg.my;
 
@@ -64,6 +114,7 @@ function applyProfileFields(c, msg) {
     c.ukey = newKey;
     byUserKey.set(c.ukey, c.id);
   }
+  updateLeaderboardEntry(c);
 }
 
 function publicProfile(c) {
@@ -83,6 +134,12 @@ function publicProfile(c) {
     clanCol: c.clanCol || '#465066',
     loc: c.loc || 0,
     status: c.status || 'map',
+    netWorth: c.netWorth || 0,
+    maxHp: c.maxHp || c.hp || 100,
+    bestCar: c.bestCar != null ? c.bestCar : (c.car || 0),
+    bestCarHp: c.bestCarHp || c.maxHp || c.hp || 100,
+    bestCarCol: c.bestCarCol ?? c.col ?? 0,
+    carsCount: c.carsCount || 1,
     mx: c.mx,
     my: c.my,
     roomCode: c.roomCode || ''
@@ -119,8 +176,13 @@ function pushFriends(c) {
     if (fc) {
       friends.push({ ...publicProfile(fc), online: true });
     } else {
-      const saved = rec.meta?.[fKey] || {};
-      friends.push({ ukey: fKey, id: '', nick: saved.nick || fKey.replace(/^(tg_|nk_)/, ''), lvl: saved.lvl || 1, elo: saved.elo || 1000, online: false, status: 'offline', roomCode: '' });
+      const saved = rec.meta?.[fKey] || leaderboardDB.get(fKey) || {};
+      friends.push({
+        ukey: fKey, id: '', nick: saved.nick || fKey.replace(/^(tg_|nk_)/, ''),
+        lvl: saved.lvl || 1, elo: saved.elo || 1000,
+        bestCar: saved.bestCar ?? 25, bestCarHp: saved.bestCarHp || 100,
+        online: false, status: 'offline', roomCode: ''
+      });
     }
   }
   const incoming = [...rec.incoming.values()];
@@ -152,16 +214,10 @@ function roomSummary(rm) {
     if (c) members.push({ ...publicProfile(c), score: rm.scores[cid] || 0, hp: rm.hp[cid] ?? 100, alive: rm.alive[cid] !== false });
   }
   return {
-    code: rm.code,
-    kind: rm.kind,
-    mode: rm.mode,
-    dk: rm.dk,
-    host: rm.host,
+    code: rm.code, kind: rm.kind, mode: rm.mode, dk: rm.dk, host: rm.host,
     active: rm.active,
     timeLeft: rm.active ? Math.max(0, Math.round((rm.endAt - Date.now()) / 1000)) : 0,
-    itId: rm.itId || '',
-    zoneR: rm.zoneR || 900,
-    members
+    itId: rm.itId || '', zoneR: rm.zoneR || 900, members
   };
 }
 
@@ -196,27 +252,15 @@ function leaveCoopRoom(c) {
 function startCoopRound(rm) {
   const ids = [...rm.members];
   rm.active = true;
-  rm.scores = {};
-  rm.hp = {};
-  rm.alive = {};
+  rm.scores = {}; rm.hp = {}; rm.alive = {};
   ids.forEach(id => { rm.scores[id] = 0; rm.hp[id] = 100; rm.alive[id] = true; });
   rm.tagLockUntil = 0;
 
-  if (rm.kind === 'drift') {
-    rm.mode = 'tandem';
-    rm.endAt = Date.now() + 90000;
-  } else if (rm.mode === 'tag') {
-    rm.itId = ids[Math.floor(Math.random() * ids.length)];
-    rm.endAt = Date.now() + 75000;
-  } else if (rm.mode === 'knockout') {
-    rm.zoneR = 880;
-    rm.endAt = Date.now() + 90000;
-  } else if (rm.mode === 'cops') {
-    rm.endAt = Date.now() + 65000;
-  } else {
-    rm.active = false;
-    rm.endAt = 0;
-  }
+  if (rm.kind === 'drift') { rm.mode = 'tandem'; rm.endAt = Date.now() + 90000; }
+  else if (rm.mode === 'tag') { rm.itId = ids[Math.floor(Math.random() * ids.length)]; rm.endAt = Date.now() + 75000; }
+  else if (rm.mode === 'knockout') { rm.zoneR = 880; rm.endAt = Date.now() + 90000; }
+  else if (rm.mode === 'cops') { rm.endAt = Date.now() + 65000; }
+  else { rm.active = false; rm.endAt = 0; }
   broadcastRoom(rm, { t: 'room_start', room: roomSummary(rm), srvTs: Date.now() });
 }
 
@@ -226,9 +270,7 @@ setInterval(() => {
     if (!rm.active) continue;
     if (rm.mode === 'knockout') rm.zoneR = Math.max(160, (rm.zoneR || 880) - 4.2);
     if (rm.mode === 'tag' && rm.itId) {
-      for (const cid of rm.members) {
-        if (cid !== rm.itId) rm.scores[cid] = (rm.scores[cid] || 0) + 5;
-      }
+      for (const cid of rm.members) if (cid !== rm.itId) rm.scores[cid] = (rm.scores[cid] || 0) + 5;
     }
     const aliveIds = [...rm.members].filter(id => rm.alive[id] !== false);
     const finished = (rm.endAt && now >= rm.endAt) || (rm.mode === 'knockout' && rm.members.size > 1 && aliveIds.length <= 1) || (rm.mode === 'cops' && aliveIds.length === 0);
@@ -240,9 +282,7 @@ setInterval(() => {
       else if (rm.mode === 'cops') winnerId = aliveIds.length > 0 ? 'SQUAD' : '';
       else {
         let best = -1;
-        for (const cid of rm.members) {
-          if ((rm.scores[cid] || 0) > best) { best = rm.scores[cid] || 0; winnerId = cid; }
-        }
+        for (const cid of rm.members) if ((rm.scores[cid] || 0) > best) { best = rm.scores[cid] || 0; winnerId = cid; }
       }
       const winnerNick = winnerId === 'SQUAD' ? 'КОМАНДА ВЫРВАЛАСЬ!' : (clients.get(winnerId)?.nick || 'НИЧЬЯ');
       broadcastRoom(rm, { t: 'room_end', winnerId, winnerNick, room: roomSummary(rm) });
@@ -260,25 +300,15 @@ function startRaceRoom(a, b, opts) {
   const actualCarB = Math.max(0, Number(b.car) || 0);
 
   const race = {
-    id: roomId,
-    a: a.id,
-    b: b.id,
-    dk: opts.dk || 0,
-    dist: opts.dist || 402,
-    wet: opts.wet ? 1 : 0,
-    wagerType: opts.wagerType || 'cash',
-    wagerAmt: Math.max(0, Number(opts.wagerAmt) || 0),
-    carA: actualCarA,
-    carB: actualCarB,
-    fin: {},
-    resolved: false,
-    startAt
+    id: roomId, a: a.id, b: b.id,
+    dk: opts.dk || 0, dist: opts.dist || 402, wet: opts.wet ? 1 : 0,
+    wagerType: opts.wagerType || 'cash', wagerAmt: Math.max(0, Number(opts.wagerAmt) || 0),
+    carA: actualCarA, carB: actualCarB,
+    fin: {}, resolved: false, startAt
   };
   raceRooms.set(roomId, race);
-  a.raceId = roomId;
-  b.raceId = roomId;
-  a.status = 'race';
-  b.status = 'race';
+  a.raceId = roomId; b.raceId = roomId;
+  a.status = 'race'; b.status = 'race';
 
   const profA = publicProfile(a);
   const profB = publicProfile(b);
@@ -287,15 +317,13 @@ function startRaceRoom(a, b, opts) {
     t: 'race_start', roomId, startAt, srvTs: Date.now(),
     dk: race.dk, dist: race.dist, wet: race.wet,
     wagerType: race.wagerType, wagerAmt: race.wagerAmt,
-    myCar: actualCarA,
-    opp: { ...profB, car: actualCarB }
+    myCar: actualCarA, opp: { ...profB, car: actualCarB }
   });
   send(b.ws, {
     t: 'race_start', roomId, startAt, srvTs: Date.now(),
     dk: race.dk, dist: race.dist, wet: race.wet,
     wagerType: race.wagerType, wagerAmt: race.wagerAmt,
-    myCar: actualCarB,
-    opp: { ...profA, car: actualCarA }
+    myCar: actualCarB, opp: { ...profA, car: actualCarA }
   });
   broadcastPresence();
 }
@@ -344,7 +372,12 @@ function removeFromMM(id) {
 
 wss.on('connection', ws => {
   const id = 'p_' + (nextId++);
-  const c = { ws, id, ukey: 'tmp_' + id, nick: 'RACER_' + nextId, lvl: 1, elo: 1000, car: 25, hp: 110, w: 950, col: 0, loc: 0, status: 'map', roomCode: '', raceId: null };
+  const c = {
+    ws, id, ukey: 'tmp_' + id, nick: 'RACER_' + nextId, lvl: 1, elo: 1000,
+    car: 25, hp: 110, w: 950, col: 0, loc: 0, status: 'map',
+    netWorth: 0, maxHp: 110, bestCar: 25, bestCarHp: 110, bestCarCol: 0, carsCount: 1,
+    roomCode: '', raceId: null
+  };
   clients.set(id, c);
 
   send(ws, { t: 'hello', id, srvTs: Date.now() });
@@ -354,16 +387,14 @@ wss.on('connection', ws => {
     try { msg = JSON.parse(raw); } catch { return; }
     if (!msg || !msg.t) return;
 
-    if (msg.t === 'ping') {
-      send(ws, { t: 'pong', ts: msg.ts, srv: Date.now() });
-      return;
-    }
+    if (msg.t === 'ping') { send(ws, { t: 'pong', ts: msg.ts, srv: Date.now() }); return; }
 
     if (msg.t === 'auth' || msg.t === 'presence') {
       applyProfileFields(c, msg);
       if (msg.t === 'auth') {
         const saved = cloudSaves.get(c.ukey);
         if (saved) send(ws, { t: 'cloud_data', save: saved });
+        send(ws, buildLeaderboardPayload());
         pushFriends(c);
         notifyFriendsOf(c);
       }
@@ -371,8 +402,15 @@ wss.on('connection', ws => {
       return;
     }
 
+    if (msg.t === 'lb_req') {
+      if (msg.profile) applyProfileFields(c, msg.profile);
+      send(ws, buildLeaderboardPayload());
+      return;
+    }
+
     if (msg.t === 'cloud_save' && msg.save && typeof msg.save === 'object') {
       cloudSaves.set(c.ukey, msg.save);
+      if (msg.meta) applyProfileFields(c, msg.meta);
       return;
     }
 
@@ -462,17 +500,14 @@ wss.on('connection', ws => {
     }
 
     if (msg.t === 'rstate' && c.raceId) {
-      const race = raceRooms.get(c.raceId);
-      if (!race) return;
-      const oppId = race.a === c.id ? race.b : race.a;
-      const opp = clients.get(oppId);
+      const race = raceRooms.get(c.raceId); if (!race) return;
+      const opp = clients.get(race.a === c.id ? race.b : race.a);
       if (opp) send(opp.ws, { t: 'rstate', s: msg.s, srvTs: Date.now() });
       return;
     }
 
     if (msg.t === 'rfin' && c.raceId) {
-      const race = raceRooms.get(c.raceId);
-      if (!race || race.resolved) return;
+      const race = raceRooms.get(c.raceId); if (!race || race.resolved) return;
       race.fin[c.id] = Number(msg.time) || 99;
       if (race.fin[race.a] != null && race.fin[race.b] != null) finalizeRace(race);
       else if (!race.timer) race.timer = setTimeout(() => finalizeRace(race), 8000);
@@ -581,15 +616,20 @@ wss.on('connection', ws => {
           const cl = { tag, name: String(msg.name).slice(0, 18), col: msg.col || '#9e2634', lvl: 1, bank: 0, rep: 0, leader: c.id, members: new Map(), chat: [] };
           cl.members.set(c.id, { id: c.id, nick: c.nick, lvl: c.lvl, on: true });
           clans.set(tag, cl); c.clan = tag; c.clanCol = cl.col;
+          updateLeaderboardEntry(c);
           send(ws, { t: 'clan_joined', clan: { tag: cl.tag, name: cl.name, col: cl.col, lvl: cl.lvl, bank: cl.bank, rep: cl.rep, leader: cl.leader, members: [...cl.members.values()] } });
           broadcastPresence();
         }
       } else if (a === 'join' && msg.tag && clans.has(msg.tag)) {
         const cl = clans.get(msg.tag); cl.members.set(c.id, { id: c.id, nick: c.nick, lvl: c.lvl, on: true }); c.clan = cl.tag; c.clanCol = cl.col;
+        updateLeaderboardEntry(c);
         send(ws, { t: 'clan_joined', clan: { tag: cl.tag, name: cl.name, col: cl.col, lvl: cl.lvl, bank: cl.bank, rep: cl.rep, leader: cl.leader, members: [...cl.members.values()] } });
         broadcastPresence();
-      } else if (a === 'leave' && c.clan && clans.has(c.clan)) { clans.get(c.clan).members.delete(c.id); c.clan = ''; broadcastPresence(); }
-      else if (a === 'donate' && c.clan && clans.has(c.clan)) { const cl = clans.get(c.clan); cl.bank += Math.max(0, Number(msg.amt) || 0); cl.rep += 8; broadcastPresence(); }
+      } else if (a === 'leave' && c.clan && clans.has(c.clan)) {
+        clans.get(c.clan).members.delete(c.id); c.clan = ''; updateLeaderboardEntry(c); broadcastPresence();
+      } else if (a === 'donate' && c.clan && clans.has(c.clan)) {
+        const cl = clans.get(c.clan); cl.bank += Math.max(0, Number(msg.amt) || 0); cl.rep += 8; broadcastPresence();
+      }
       return;
     }
 
@@ -602,7 +642,10 @@ wss.on('connection', ws => {
 
     if (msg.t === 'admin_gift' && msg.gift) {
       const to = String(msg.to || '').toLowerCase().replace(/^@/, '');
-      for (const other of clients.values()) { const on = String(other.nick || '').toLowerCase().replace(/^@/, ''); if (!to || on === to) send(other.ws, { t: 'gift', gift: msg.gift }); }
+      for (const other of clients.values()) {
+        const on = String(other.nick || '').toLowerCase().replace(/^@/, '');
+        if (!to || on === to) send(other.ws, { t: 'gift', gift: msg.gift });
+      }
     }
   });
 
@@ -617,4 +660,4 @@ wss.on('connection', ws => {
   });
 });
 
-server.listen(PORT, () => console.log('Night Drag WS Server listening on :' + PORT));
+server.listen(PORT, () => console.log('Drag Racing Street WS Server listening on :' + PORT));
