@@ -36,6 +36,7 @@
 
   const carSrc = i => (CARS[i]?.src) || ('cars/car_' + String(i + 1).padStart(2, '0') + '.webp');
   const clampCar = i => Math.max(0, Math.min(Math.max(0, CARS.length - 1), i || 0));
+  const partBuyPrice = (u, tier) => Math.round((RAR[tier]?.[4] || 2500) * (UP[u]?.[1] || 1));
 
   function safeBossPortrait(b) {
     try {
@@ -98,6 +99,7 @@
     ['Выиграй 3 онлайн-заезда', 'ow', 3, 22000]
   ];
 
+  // ===== СОХРАНЕНИЕ =====
   const KEY = 'night_drag_v5';
   let S;
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch {}
@@ -127,7 +129,6 @@
   if (!Array.isArray(S.giftLog)) S.giftLog = [];
   if (!CARS[S.cur]) S.cur = clampCar(25);
 
-  // Список только своих машин для Гаража
   const ownedCars = () => Object.keys(S.o).map(Number).filter(k => S.o[k] && CARS[k]);
   function syncGarageCar() {
     const mine = ownedCars();
@@ -203,7 +204,7 @@
   }
 
   const RT = {
-    mode: 'map', sheet: 'map', garOpen: false, garTab: 0, tunSub: 0, styleSub: 0, shopSub: 0, clanSub: 0,
+    mode: 'map', sheet: 'map', garOpen: false, garTab: 0, wsTab: 0, partCat: 0, tunSub: 0, styleSub: 0, shopSub: 0, clanSub: 0,
     bossTab: 1, bossFilter: 'all', stkCat: 'logo', stkSel: -1, clanSearch: '', garYaw: 0,
     R: null, T: 0, res: null, toast: '', toastT: 0, storyDlg: null,
     dy: { run: false, p: 1, rpm: 1100, spin: 0, pitch: 0, flame: 0, boost: 0 },
@@ -395,16 +396,19 @@
     }
   }
 
+  // ===== НАВИГАЦИЯ (ГАРАЖ И АВТОМАСТЕРСКАЯ РАЗДЕЛЕНЫ) =====
   const SHEET_TITLES = {
-    bosses: 'ЧЁРНЫЙ СПИСОК И СЮЖЕТ', garage: 'ГАРАЖ', orders: 'ЗАКАЗЫ И КОНТРАКТЫ',
-    shop: 'АВТОСАЛОН', clan: 'КЛАНЫ ИГРОКОВ', online: 'ОНЛАЙН-ЛИГА',
-    profile: 'ПРОФИЛЬ ПИЛОТА', settings: 'НАСТРОЙКИ И ГРАФИКА'
+    bosses: 'ЧЁРНЫЙ СПИСОК И СЮЖЕТ', garage: 'МОЙ ГАРАЖ', workshop: 'АВТОМАСТЕРСКАЯ',
+    orders: 'ЗАКАЗЫ И КОНТРАКТЫ', shop: 'АВТОСАЛОН', clan: 'КЛАНЫ ИГРОКОВ',
+    online: 'ОНЛАЙН-ЛИГА', profile: 'ПРОФИЛЬ ПИЛОТА', settings: 'НАСТРОЙКИ И ГРАФИКА'
   };
 
   function openSheet(name) {
     if (RT.mode === 'city') window.NDR?.exitCity();
-    if (name === 'garage') syncGarageCar();
-    RT.mode = 'map'; RT.sheet = name || 'map'; RT.garOpen = (RT.sheet === 'garage');
+    if (name === 'garage' || name === 'workshop') syncGarageCar();
+    RT.mode = 'map'; RT.sheet = name || 'map';
+    RT.garOpen = (RT.sheet === 'garage' || RT.sheet === 'workshop');
+    RT.garTab = (RT.sheet === 'workshop' && RT.wsTab === 4) ? 4 : 0;
     document.body.classList.add('mapmode'); document.body.classList.remove('inrace', 'city', 'poi-open');
     document.body.classList.toggle('sheet-open', RT.sheet !== 'map');
     document.body.classList.toggle('gar-open', RT.garOpen);
@@ -497,10 +501,10 @@
       const endObj = isFinale ? (S.align >= 0 ? STORY_ENDINGS.honor : STORY_ENDINGS.syndicate) : null;
       const sp = getSpeaker(endObj ? endObj.speaker : (win ? ep.speaker : 99));
       const tag = endObj ? (S.align >= 0 ? 'ЧЕСТЬ' : 'СИНДИКАТ') : (win ? 'ПРОЙДЕНО' : 'РЕВАНШ');
-      const txt = endObj ? endObj.text : (win ? ep.winMsg : (ep.id === 0 ? 'Машина и стартовые деньги твои! Зайди в Гараж, поставь деталь из кейса и возьми реванш.' : 'Соперник вырвал победу! Добывай детали в гонках и кейсах, настрой КПП и вернись за реваншем.'));
+      const txt = endObj ? endObj.text : (win ? ep.winMsg : (ep.id === 0 ? 'Машина и стартовые деньги твои! Зайди в Автомастерскую, купи детали и возьми реванш.' : 'Соперник вырвал победу! Заезжай в Автомастерскую за деталями, настрой КПП и вернись.'));
       el.innerHTML = `<div class="card" style="border-color:${win ? '#3fb977' : '#c94552'}">
         ${endObj ? `<h2 style="text-align:center;color:var(--acc)">${endObj.title}</h2>` : ''}
-        ${rpgDialogHTML(sp, tag, txt, win ? `+${fmt$(stg.paid || ep.pay)} · +★${ep.rep} реп` : 'Гараж открыт для настройки', false)}
+        ${rpgDialogHTML(sp, tag, txt, win ? `+${fmt$(stg.paid || ep.pay)} · +★${ep.rep} реп` : 'Автомастерская открыта для доработки', false)}
         <button class="b ${win ? 'go' : 'on'}" data-sdlg="done">${ep.id === 0 ? 'ОТКРЫТЬ 2.5D КАРТУ' : 'ПРОДОЛЖИТЬ ▸'}</button>
       </div>`;
     }
@@ -516,7 +520,7 @@
     if (!p) { el.classList.add('hidden'); document.body.classList.remove('poi-open'); return; }
     document.body.classList.add('poi-open'); el.classList.remove('hidden');
     let btnHtml = '';
-    if (p.kind === 'garage') btnHtml = '<button class="b on" data-poi="garage">ВОЙТИ В ГАРАЖ</button>';
+    if (p.kind === 'garage') btnHtml = '<div class="grid2"><button class="b on" data-poi="garage">МОЙ ГАРАЖ</button><button class="b crim" data-poi="workshop">МАСТЕРСКАЯ</button></div>';
     else if (p.kind === 'shop') btnHtml = '<button class="b blu" data-poi="shop">ОТКРЫТЬ САЛОН</button>';
     else if (p.kind === 'online') btnHtml = '<button class="b go" data-poi="online">ОНЛАЙН-ЛИГА</button>';
     else if (p.kind === 'story' && p.storyEp) btnHtml = `<button class="b on" data-poi="story" data-ep="${p.storyEp.id}" ${p.locked ? 'disabled' : ''}>${p.locked ? 'НУЖНО ★' + p.reqRep : 'НАЧАТЬ СЮЖЕТ ▸'}</button>`;
@@ -556,13 +560,13 @@
     </div>`;
   }
 
-  // ===== АДМИН-ПАНЕЛЬ v3 =====
-  const ADMIN_CODE = 'ADMIN777';
+  // ===== АДМИН-ПАНЕЛЬ (КОД: 24toxa24) =====
+  const ADMIN_CODE = '24TOXA24';
   let admTab = 0, lastGiftCode = '';
   function openAdminPanel() {
     const ost = window.NDOnline.state, el = $('#dlg'); el.classList.remove('hidden');
     el.innerHTML = `<div class="card" style="border-color:var(--acc)">
-      <div class="row"><h2>АДМИН-ПАНЕЛЬ v3</h2><span class="badge r3">ROOT</span></div>
+      <div class="row"><h2>АДМИН-ПАНЕЛЬ</h2><span class="badge r3">24TOXA24</span></div>
       <div class="pills"><button class="b ${admTab === 0 ? 'on' : ''}" data-adm="t0">СЕБЕ</button><button class="b ${admTab === 1 ? 'on' : ''}" data-adm="t1">ВЫДАТЬ ИГРОКУ</button></div>
       ${admTab === 0
         ? `<div class="m mono">Баланс: <b style="color:#6ee0a0">${fmt$(S.cash)}</b> · LV${lvl()} · ★${S.rep}</div>
@@ -602,8 +606,14 @@
     say((fromNet ? 'ПОДАРОК ОТ АДМИНА: ' : 'ПОЛУЧЕНО: ') + desc, 2.5); ui(); return true;
   }
 
-  // ===== КРАСИВОЕ ВСКРЫТИЕ КЕЙСА БЕЗ БЕГУЩЕЙ ЛЕНТЫ =====
-  function rollPart(tier) { const u = Math.floor(Math.random() * UP.length); return { kind: 'part', id: Date.now() + Math.random(), u, tier, name: UP[u][3][tier], sell: RAR[tier][3] }; }
+  // ===== КЕЙСЫ: УЛУЧШЕННАЯ РУЛЕТКА СО СВЕЧЕНИЕМ И БЛИКОМ =====
+  function makePartItem(u, tier) {
+    return { kind: 'part', id: Date.now() + Math.random(), u, tier, name: UP[u][3][tier], sell: RAR[tier][3] };
+  }
+  function rollPart(tier) {
+    const u = Math.floor(Math.random() * UP.length);
+    return makePartItem(u, tier);
+  }
   function rollCarByTier(tier, hyper) {
     const ranges = hyper ? [[0, 450000], [450001, 12000000], [12000001, 95000000], [95000001, 1500000000]] : [[0, 65000], [65001, 450000], [450001, 12000000], [12000001, 1500000000]];
     const [loP, hiP] = ranges[tier];
@@ -630,65 +640,55 @@
     else { if (S.cash < cs.pr) return; S.cash -= cs.pr; }
     S.co = (S.co || 0) + 1;
 
-    const winItem = rollCaseItem(cid); let dupPay = 0, isNewCar = false;
+    const winIdx = 30, winItem = rollCaseItem(cid); let dupPay = 0, isNewCar = false;
     if (winItem.kind === 'car') {
       if (S.o[winItem.ci]) { dupPay = Math.round(winItem.pr * 0.50); S.cash += dupPay; S.rep += 25; }
       else { S.o[winItem.ci] = 1; S.b++; isNewCar = true; }
     } else S.inv.push(winItem);
     save(); openingCase = true; window.NDAudio?.init();
 
+    const items = []; for (let k = 0; k < 38; k++) items.push(k === winIdx ? winItem : rollCaseItem(cid));
     const el = $('#dlg'); el.classList.remove('hidden');
-    el.innerHTML = `<div class="card" style="border-color:var(--acc)">
+    el.innerHTML = `<div class="card" id="rl-card" style="border-color:var(--acc);transition:border-color .35s,box-shadow .35s">
       <div class="row"><h2>${cs.n}</h2><span class="badge">${cs.type === 'car' ? 'ТЕХНИКА' : 'ДЕТАЛИ'}</span></div>
-      <div class="crate-vault shaking" id="crVault">
-        <div class="crate-box-ico">CASE</div>
-        <div class="m mono" id="crStatus">Вскрываем контейнер...</div>
+      <div class="rl-wrap" id="rl-wrap">
+        <div class="rl-ptr"></div>
+        <div class="rl-track" id="rlt">${items.map((it, k) => {
+          const col = RAR[it.tier][1];
+          const ico = it.kind === 'car' ? `<img src="${carSrc(it.ci)}">` : PART_SVG[it.u];
+          return `<div class="rl-item" id="rli-${k}" style="color:${col}"><div class="rl-rar">${RAR[it.tier][0]}</div><div class="rl-icon">${ico}</div><div class="rl-name">${it.name}</div></div>`;
+        }).join('')}</div>
       </div>
+      <div id="rl-res" class="m mono" style="text-align:center">Открываем кейс...</div>
       <div class="grid2 hidden" id="rl-btns"></div>
     </div>`;
 
-    const t0 = performance.now(); let lastTick = 0;
+    const tr = $('#rlt'), stepW = 116, wrapW = tr.parentElement.clientWidth || 340;
+    const targetX = 8 + winIdx * stepW + 54 - wrapW / 2 + (Math.random() - 0.5) * 44, t0 = performance.now();
+    let lastTk = -1;
     const anim = now => {
-      const elapsed = now - t0;
-      if (elapsed - lastTick > 140) {
-        lastTick = elapsed;
-        window.NDAudio?.beep(420 + Math.min(24, Math.floor(elapsed / 60)) * 12, 0.03, 'triangle', 0.035);
-        buzz();
-      }
-      if (elapsed < 1250) {
-        requestAnimationFrame(anim);
-      } else {
+      const p = Math.min(1, (now - t0) / 3600), ease = 1 - Math.pow(1 - p, 4.2), cx = targetX * ease;
+      tr.style.transform = `translateX(${-cx}px)`;
+      const tk = Math.floor((cx + wrapW / 2) / stepW);
+      if (tk > lastTk) { lastTk = tk; window.NDAudio?.beep(440 + Math.min(36, tk) * 11, 0.025, 'triangle', 0.035); buzz(); }
+      if (p < 1) requestAnimationFrame(anim);
+      else {
         openingCase = false;
-        window.NDAudio?.beep(880, 0.22, 'triangle', 0.08);
+        window.NDAudio?.beep(winItem.tier >= 2 ? 980 : 840, 0.24, 'triangle', 0.09);
         buzz('heavy');
-
-        const vault = $('#crVault');
         const col = RAR[winItem.tier][1];
-        if (vault) {
-          vault.classList.remove('shaking');
-          vault.classList.add('open');
-          vault.style.borderColor = col;
-          if (winItem.kind === 'car') {
-            const cObj = CARS[winItem.ci] || CARS[0];
-            vault.innerHTML = `<div class="crate-reveal" style="color:${col}">
-              <span class="badge r${winItem.tier}">${RAR[winItem.tier][0]}</span>
-              <img src="${carSrc(winItem.ci)}" alt="">
-              <b style="font-size:13px;color:#fff">${cObj.n}</b>
-              <span class="mono" style="font-size:10px;color:#aeb7cc">${cObj.hp} л.с. · ${cObj.w} кг · ${cObj.bike ? 'MOTO' : cObj.drive.toUpperCase()}</span>
-              <span class="mono" style="font-size:10px;color:${isNewCar ? '#6ee0a0' : 'var(--acc)'}">${isNewCar ? 'НОВАЯ ЕДИНИЦА В ГАРАЖЕ' : 'ДУБЛИКАТ · КОМПЕНСАЦИЯ +' + fmt$(dupPay)}</span>
-            </div>`;
-            $('#rl-btns').innerHTML = isNewCar
-              ? '<button class="b" id="rl-ok">ЗАКРЫТЬ</button><button class="b go" id="rl-equip">ОТКРЫТЬ В ГАРАЖЕ</button>'
-              : '<button class="b go" style="grid-column:span 2" id="rl-ok">ЗАБРАТЬ</button>';
-          } else {
-            vault.innerHTML = `<div class="crate-reveal" style="color:${col}">
-              <span class="badge r${winItem.tier}">${RAR[winItem.tier][0]}</span>
-              ${PART_SVG[winItem.u]}
-              <b style="font-size:13px;color:#fff">${winItem.name}</b>
-              <span class="mono" style="font-size:10px;color:#aeb7cc">Узел: ${UP[winItem.u][0]} · +${RAR[winItem.tier][2]} ур.</span>
-            </div>`;
-            $('#rl-btns').innerHTML = `<button class="b" id="rl-sell">ПРОДАТЬ ${fmt$(winItem.sell)}</button><button class="b go" id="rl-ok">НА СКЛАД</button>`;
-          }
+        $('#rli-' + winIdx)?.classList.add('win');
+        const rCard = $('#rl-card');
+        if (rCard) { rCard.style.borderColor = col; rCard.style.boxShadow = `0 0 32px ${col}55, 0 12px 32px rgba(0,0,0,.75)`; }
+        const rWrap = $('#rl-wrap');
+        if (rWrap) rWrap.style.borderColor = col;
+
+        if (winItem.kind === 'car') {
+          $('#rl-res').innerHTML = isNewCar ? `НОВАЯ ТЕХНИКА: <b style="color:${col}">${winItem.name}</b>` : `ДУБЛИКАТ: <b style="color:${col}">${winItem.name}</b> (+${fmt$(dupPay)})`;
+          $('#rl-btns').innerHTML = isNewCar ? '<button class="b" id="rl-ok">ЗАКРЫТЬ</button><button class="b go" id="rl-equip">В ГАРАЖ</button>' : '<button class="b go" style="grid-column:span 2" id="rl-ok">ЗАБРАТЬ</button>';
+        } else {
+          $('#rl-res').innerHTML = `ВЫПАЛА ДЕТАЛЬ: <b style="color:${col}">${winItem.name}</b> (${UP[winItem.u][0]})`;
+          $('#rl-btns').innerHTML = `<button class="b" id="rl-sell">ПРОДАТЬ ${fmt$(winItem.sell)}</button><button class="b go" id="rl-ok">НА СКЛАД</button>`;
         }
         $('#rl-btns').classList.remove('hidden');
         $('#rl-ok')?.addEventListener('click', () => { el.classList.add('hidden'); ui(); });
@@ -699,6 +699,7 @@
     requestAnimationFrame(anim);
   }
 
+  // ===== ЗАПУСК И ФИНИШ ЗАЕЗДА =====
   function startRace(bossObj, rv) {
     if (!S.o[S.cur] && !(rv && rv.intro)) return;
     const s = stats(S.cur), q = st(S.cur), mx = CARS[S.cur].rpmMax || 7800;
@@ -889,10 +890,12 @@
     window.NDR?.draw();
   }
 
+  // ===== ИНТЕРФЕЙС =====
   function ui() {
     syncGarageCar();
     S.cars = Object.keys(S.o).length; S.lvl = lvl();
-    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.sh === RT.sheet));
+    const navKey = RT.sheet === 'workshop' ? 'garage' : RT.sheet;
+    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.sh === navKey));
 
     const qSt = $('#qStory');
     if (qSt) { const epN = S.storyEp || 0; qSt.textContent = epN < STORY_EPISODES.length ? `СЮЖЕТ ${epN + 1}/${STORY_EPISODES.length} ▸` : 'БОССЫ ▸'; }
@@ -982,85 +985,139 @@
       }
     }
 
-    // ГАРАЖ: только твоя техника (никакого прокрута по чужим/некупленным машинам из салона!)
+    // ===== ПОЛНОЦЕННЫЙ ГАРАЖ (ТОЛЬКО СВОЯ ТЕХНИКА + ВЫХОД В АВТОМАСТЕРСКУЮ) =====
     if (RT.sheet === 'garage') {
       if (!mine.length) {
-        h += `<div class="card"><h2>ГАРАЖ ПУСТ</h2><div class="m">Загляни в Автосалон или пройди первую миссию сюжета, чтобы получить машину.</div><button class="b go" data-a="goshop">ОТКРЫТЬ АВТОСАЛОН</button></div>`;
+        h += '<div class="card"><h2>ГАРАЖ ПУСТ</h2><div class="m">Загляни в Автосалон или начни сюжет, чтобы получить первую машину.</div><button class="b go" data-a="goshop">ОТКРЫТЬ АВТОСАЛОН</button></div>';
       } else {
-        const gt = RT.garTab;
-        h += `<div class="tabs">${[['ОБЗОР', 0], ['ДЕТАЛИ', 1], ['НАКЛЕЙКИ', 2], ['ВИД', 3], ['ДИНО', 4]].map(([lb, v]) => `<button class="b ${gt === v ? 'on' : ''}" data-a="gtab" data-v="${v}">${lb}</button>`).join('')}</div>`;
-        if (mine.length > 1) {
-          h += `<div class="owned-strip">${mine.map(idx => `<button class="own-chip ${idx === i ? 'on' : ''}" data-a="pickown" data-v="${idx}">${CARS[idx].n}</button>`).join('')}</div>`;
-        }
-        if (gt === 0) {
-          const canSell = mine.length > 1 && c.pr > 0;
-          h += `<div class="card"><div class="row"><div><h2>${c.n}</h2><div class="m mono"><span class="badge">${c.cls}</span> ${s.hp} л.с. · ${s.w} кг · <b>${c.bike ? 'MOTO' : c.drive.toUpperCase()}</b> · ${c.g} MT</div></div><span class="badge mono">PI ${s.pi}</span></div>
+        const canSell = mine.length > 1 && c.pr > 0;
+        const upgTotal = q.u.reduce((a, b) => a + (b || 0), 0);
+        h += `<div class="gar-hero">
+          <div class="row">
+            <div><h2>${c.n}</h2><div class="m mono">Класс <b style="color:#fff">${c.cls}</b> · Улучшения ${upgTotal}/40 · PI <b style="color:var(--acc)">${s.pi}</b></div></div>
+            ${c.bike ? '<span class="badge">MOTO</span>' : plateHtml(q.plate)}
+          </div>
+          <div class="gar-specs">
+            <div class="gar-spec"><span>МОЩНОСТЬ</span><b>${s.hp} л.с.</b></div>
+            <div class="gar-spec"><span>МАССА</span><b>${s.w} кг</b></div>
+            <div class="gar-spec"><span>ПРИВОД</span><b>${c.bike ? 'MOTO' : c.drive.toUpperCase()}</b></div>
+            <div class="gar-spec"><span>КПП</span><b>${c.g} MT</b></div>
+          </div>
           <div class="stat-bars">
             <div><div class="sb-lbl"><span>Скорость</span><b>${s.spdBar}</b></div><div class="tbar"><div style="width:${s.spdBar}%;background:var(--acc)"></div></div></div>
             <div><div class="sb-lbl"><span>Ускорение</span><b>${s.accBar}</b></div><div class="tbar"><div style="width:${s.accBar}%;background:var(--crim2)"></div></div></div>
             <div><div class="sb-lbl"><span>Управление</span><b>${s.hndBar}</b></div><div class="tbar"><div style="width:${s.hndBar}%;background:#3fb977"></div></div></div>
           </div>
-          <div class="m">${c.desc}</div>
-          ${!c.bike ? `<div class="row"><span class="m mono">НОМЕР</span>${plateHtml(q.plate)}</div>` : '<div class="row"><span class="badge">МОТОЦИКЛ</span></div>'}
-          <div class="row"><span class="m mono">ШИНЫ ${Math.round(q.tire)}%</span><div class="tbar"><div style="width:${q.tire}%;background:${tCol}"></div></div><button class="b ${q.tire < 45 ? 'on' : ''}" style="padding:5px 8px;font-size:10px" data-a="fixtire" ${q.tire >= 99 || S.cash < tFee ? 'disabled' : ''}>${q.tire >= 99 ? '100%' : 'СМЕНА ' + fmt$(tFee)}</button></div>
-          <div class="grid2"><button class="b crim" data-a="race">БЫСТРЫЙ ДРАГ</button><button class="b on" data-a="gocity">В ГОРОД ▸</button></div>
-          ${canSell ? `<button class="b" data-a="sell">ПРОДАТЬ · ${fmt$(c.pr * 0.50, true)}</button>` : ''}</div>`;
-        }
-        if (gt === 1) {
-          h += `<div class="pills">${[['УЗЛЫ (ДЕТАЛИ)', 0], ['КПП (' + c.g + ' MT)', 1], ['ПОДВЕСКА / СЕТЫ', 2]].map(([lb, v]) => `<button class="b ${RT.tunSub === v ? 'on' : ''}" data-a="tsub" data-v="${v}">${lb}</button>`).join('')}</div>`;
-          if (RT.tunSub === 0) {
-            h += `<div class="card"><div class="row"><b>Резина и сцепление</b><span class="mono" style="color:${tCol}">${Math.round(q.tire)}%</span></div><div class="row"><div class="tbar"><div style="width:${q.tire}%;background:${tCol}"></div></div><button class="b ${q.tire < 50 ? 'go' : ''}" style="padding:6px 10px" data-a="fixtire" ${q.tire >= 99 || S.cash < tFee ? 'disabled' : ''}>${q.tire >= 99 ? '100%' : 'СМЕНИТЬ · ' + fmt$(tFee)}</button></div></div>
-            <div class="card" style="border-color:var(--acc)"><div class="row"><h2>УЛУЧШЕНИЕ ТОЛЬКО ДЕТАЛЯМИ</h2><span class="badge mono">СКЛАД: ${S.inv.length}</span></div><div class="m">Узлы нельзя купить за деньги — добывай детали в <b>гонках</b>, <b>кейсах</b> или крафти 3→1 на Складе!</div></div>` +
-            UP.map((u, k) => {
-              const l = q.u[k] || 0, mx = 5;
-              const matching = S.inv.filter(p => p.u === k).sort((a, b) => b.tier - a.tier);
-              const bestPart = matching[0];
-              return `<div class="card"><div class="row"><div><b>${u[0]}</b> <span class="m">${u[2]}</span></div><span class="pips">${'■'.repeat(l) + '□'.repeat(mx - l)}</span></div>
-              ${l >= mx ? '<div class="badge" style="text-align:center">МАКСИМАЛЬНЫЙ УРОВЕНЬ</div>'
-                : (bestPart
-                  ? `<button class="b go" data-a="usep" data-v="${bestPart.id}">УСТАНОВИТЬ: ${bestPart.name} (+${RAR[bestPart.tier][2]} ур.) · в наличии ${matching.length}</button>`
-                  : '<div class="m mono" style="color:#8b95a8">Нет детали на складе · выбивай в гонках и кейсах</div>')}</div>`;
-            }).join('');
-          } else if (RT.tunSub === 1) {
-            h += `<div class="card"><div class="row"><h2>КПП · ${c.g} передач</h2><button class="b" style="padding:5px 8px;font-size:10px" data-a="kppreset">СБРОС</button></div>
-            <div class="row"><span class="m">Главная пара</span><b class="mono">${q.fd.toFixed(2)}</b></div>
-            <input type="range" id="fd" min="2.8" max="4.8" step="0.05" value="${q.fd}" style="width:100%;accent-color:#d99a38">
-            ${q.gr.map((gv, gi) => `<div class="row"><span class="m mono">${gi + 1}-я передача</span><input type="range" data-gi="${gi}" min="0.55" max="4.3" step="0.04" value="${gv}" style="flex:1;accent-color:#d99a38"><b class="mono" style="width:38px;text-align:right">${gv.toFixed(2)}</b></div>`).join('')}</div>`;
-          } else {
-            h += `<div class="card"><h2>НАСТРОЙКА ПОДВЕСКИ</h2>
-            <div class="row"><span class="m">Высота клиренса</span><b class="mono" id="rideh-v">${q.rideH > 0 ? '-' : (q.rideH < 0 ? '+' : '')}${Math.abs(q.rideH) * 5} мм</b></div>
-            <input type="range" id="rideh" min="-3" max="5" step="1" value="${q.rideH}" style="width:100%;accent-color:#d99a38">
-            <div class="row"><span class="m">Жёсткость амортизаторов</span><b class="mono" id="stiff-v">${q.suspStiff}/10</b></div>
-            <input type="range" id="stiff" min="1" max="10" step="1" value="${q.suspStiff}" style="width:100%;accent-color:#d99a38"></div>
-            <div class="card"><h2>КОНФИГУРАЦИИ (3 СЛОТА)</h2>${[0, 1, 2].map(sl => { const pv = q.presets[sl]; return `<div class="row"><span class="m">Сет #${sl + 1}: ${pv ? `FD ${pv.fd.toFixed(2)} · Жёстк. ${pv.suspStiff}` : 'пусто'}</span><div class="row"><button class="b" style="padding:5px 8px;font-size:10px" data-a="psave" data-v="${sl}">СОХР</button><button class="b ${pv ? 'on' : ''}" style="padding:5px 8px;font-size:10px" data-a="pload" data-v="${sl}" ${pv ? '' : 'disabled'}>ЗАГР</button></div></div>`; }).join('')}</div>`;
-          }
-        }
-        if (gt === 2) {
-          const stkApi = window.NDStickers;
-          if (!stkApi) {
-            h += '<div class="card"><div class="m">Модуль наклеек не загрузился (проверь stickers.js).</div></div>';
-          } else {
-            const layers = q.stickers, selIdx = RT.stkSel >= layers.length ? layers.length - 1 : RT.stkSel; RT.stkSel = selIdx;
-            const sel = selIdx >= 0 ? layers[selIdx] : null;
-            h += `<div class="card"><div class="row"><h2>СЛОИ НА КУЗОВЕ (${layers.length}/10)</h2>${layers.length ? '<button class="b crim" style="padding:4px 8px;font-size:9px" data-a="stkclear">ОЧИСТИТЬ</button>' : ''}</div>
-            ${c.bike ? '<div class="m" style="color:var(--acc)">На мотоциклах наклейки недоступны — выбери автомобиль.</div>' : ''}
-            <div style="display:flex;gap:4px;overflow-x:auto;padding-bottom:2px">${layers.length ? layers.map((ly, idx) => { const it = stkApi.BY_ID[ly.id]; return `<button class="layer-chip ${idx === selIdx ? 'on' : ''}" data-a="stksel" data-v="${idx}">#${idx + 1} ${it?.name || ly.id}</button>`; }).join('') : '<span class="m">Выбери наклейку из каталога ниже.</span>'}</div>
-            ${sel ? `<div style="border-top:1px solid var(--line);padding-top:7px;display:flex;flex-direction:column;gap:5px">
-              <div class="row"><span class="m mono">X</span><input type="range" data-sk="x" min="0.06" max="0.94" step="0.01" value="${sel.x}" style="flex:1;accent-color:#d99a38"><span class="m mono">Y</span><input type="range" data-sk="y" min="0.20" max="0.86" step="0.01" value="${sel.y}" style="flex:1;accent-color:#d99a38"></div>
-              <div class="row"><span class="m mono">РАЗМ</span><input type="range" data-sk="sc" min="0.3" max="2.4" step="0.05" value="${sel.sc}" style="flex:1;accent-color:#d99a38"><span class="m mono">УГОЛ</span><input type="range" data-sk="rot" min="-180" max="180" step="3" value="${sel.rot || 0}" style="flex:1;accent-color:#d99a38"></div>
-              <div class="row"><span class="m mono">ПРОЗР</span><input type="range" data-sk="op" min="0.2" max="1" step="0.05" value="${sel.op ?? 0.95}" style="flex:1;accent-color:#d99a38"></div>
-              <div class="row" style="justify-content:flex-start;flex-wrap:wrap">${LC.map(cc => `<button class="sw ${sel.col === cc ? 'on' : ''}" style="background:${cc};width:24px;height:24px" data-a="stkcol" data-v="${cc}"></button>`).join('')}</div>
-              <div class="grid4"><button class="b ${sel.fx ? 'on' : ''}" style="padding:6px 3px;font-size:9px" data-a="stkfx">ОТР. X</button><button class="b ${sel.fy ? 'on' : ''}" style="padding:6px 3px;font-size:9px" data-a="stkfy">ОТР. Y</button><button class="b" style="padding:6px 3px;font-size:9px" data-a="stkdup">КОПИЯ</button><button class="b crim" style="padding:6px 3px;font-size:9px" data-a="stkdel">УДАЛИТЬ</button></div>
-            </div>` : ''}</div>
-            <div class="card"><h2>КАТАЛОГ НАКЛЕЕК</h2>
-            <div class="pills" style="flex-wrap:wrap">${stkApi.CATS.map(([cid, cn]) => `<button class="b ${RT.stkCat === cid ? 'on' : ''}" style="flex:0 1 auto;padding:5px 7px" data-a="stkcat" data-v="${cid}">${cn}</button>`).join('')}</div>
-            <div class="grid3">${stkApi.ITEMS.filter(it => it.cat === RT.stkCat).map(it => { const has = !!S.ownStickers[it.id]; return `<div class="stk-tile" data-a="stkadd" data-v="${it.id}"><img src="${stkApi.previewDataUrl(it.id)}"><div style="font-size:9.5px;font-weight:700;color:#fff">${it.name}</div><div class="mono" style="font-size:8.5px;color:${has ? '#6ee0a0' : 'var(--acc)'}">${has ? 'ДОБАВИТЬ' : fmt$(it.pr)}</div></div>`; }).join('')}</div></div>
-            <div class="card"><h2>ЛИВРЕИ (3 СЛОТА)</h2>${[0, 1, 2].map(sl => { const sp = S.stickerPresets[sl]; return `<div class="row"><span class="m">Слот #${sl + 1}: ${sp ? sp.length + ' слоёв' : 'пусто'}</span><div class="row"><button class="b" style="padding:5px 8px;font-size:10px" data-a="stksave" data-v="${sl}">СОХР</button><button class="b ${sp ? 'on' : ''}" style="padding:5px 8px;font-size:10px" data-a="stkload" data-v="${sl}" ${sp ? '' : 'disabled'}>ЗАГР</button></div></div>`; }).join('')}</div>`;
-          }
-        }
-        if (gt === 3) {
+          <div class="row">
+            <span class="m mono">РЕЗИНА ${Math.round(q.tire)}%</span>
+            <div class="tbar"><div style="width:${q.tire}%;background:${tCol}"></div></div>
+            <button class="b ${q.tire < 50 ? 'on' : ''}" style="padding:5px 8px;font-size:10px" data-a="fixtire" ${q.tire >= 99 || S.cash < tFee ? 'disabled' : ''}>${q.tire >= 99 ? '100%' : 'СМЕНА ' + fmt$(tFee)}</button>
+          </div>
+        </div>
+
+        <div class="gar-actions">
+          <button class="gar-tile ws" data-a="openws" data-v="0">
+            <b>АВТОМАСТЕРСКАЯ ▸</b>
+            <span>Магазин деталей, установка (${S.inv.length} на складе), КПП, стайлинг и диностенд</span>
+          </button>
+          <button class="gar-tile" data-a="race">
+            <b>БЫСТРЫЙ ДРАГ</b>
+            <span>Сразу на стартовую линию</span>
+          </button>
+          <button class="gar-tile" data-a="gocity">
+            <b>ВЫЕХАТЬ В ГОРОД</b>
+            <span>Свободная езда и заказы</span>
+          </button>
+          <button class="gar-tile" data-a="openws" data-v="1">
+            <b>МАГАЗИН ДЕТАЛЕЙ</b>
+            <span>Покупка конкретных запчастей</span>
+          </button>
+          <button class="gar-tile" data-a="openws" data-v="3">
+            <b>СТАЙЛИНГ И ДИСКИ</b>
+            <span>Покраска, диски, наклейки, номера</span>
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="row"><h2>МОЙ АВТОПАРК (${mine.length})</h2><button class="b blu" style="padding:4px 8px;font-size:9.5px" data-a="goshop">АВТОСАЛОН +</button></div>
+          <div class="gar-dock">${mine.map(idx => {
+            const mc = CARS[idx], ms = stats(idx);
+            return `<div class="gar-car-slot ${idx === i ? 'on' : ''}" data-a="pickown" data-v="${idx}">
+              <img src="${carSrc(idx)}" alt="">
+              <div class="gn">${mc.n}</div>
+              <div class="gp">${ms.hp} л.с. · PI ${ms.pi}</div>
+            </div>`;
+          }).join('')}</div>
+          ${canSell ? `<button class="b" data-a="sell">ПРОДАТЬ ТЕКУЩУЮ · ${fmt$(c.pr * 0.50, true)}</button>` : ''}
+        </div>`;
+      }
+    }
+
+    // ===== ОТДЕЛЬНАЯ АВТОМАСТЕРСКАЯ =====
+    if (RT.sheet === 'workshop') {
+      if (!mine.length) {
+        h += '<div class="card"><h2>НЕТ МАШИНЫ</h2><button class="b go" data-a="goshop">В АВТОСАЛОН</button></div>';
+      } else {
+        const wt = RT.wsTab;
+        h += `<div class="row">
+          <button class="b" style="padding:5px 9px;font-size:10px" data-a="gogar">◀ В ГАРАЖ</button>
+          <div class="mono" style="font-size:10.5px;color:#fff"><b>${c.n}</b> · <span style="color:var(--acc)">PI ${s.pi}</span></div>
+        </div>
+        <div class="tabs">${[['УСТАНОВКА', 0], ['МАГАЗИН', 1], ['КПП/ПОДВ', 2], ['СТАЙЛИНГ', 3], ['ДИНО', 4]].map(([lb, v]) => `<button class="b ${wt === v ? 'on' : ''}" data-a="wstab" data-v="${v}">${lb}</button>`).join('')}</div>`;
+
+        if (wt === 0) {
+          h += `<div class="card"><div class="row"><div><b>Установка деталей со склада</b><div class="m">Деталей на складе: <b style="color:var(--acc)">${S.inv.length}</b></div></div><button class="b on" style="padding:6px 9px;font-size:10px" data-a="wstab" data-v="1">КУПИТЬ ДЕТАЛИ ▸</button></div></div>` +
+          UP.map((u, k) => {
+            const l = q.u[k] || 0, mx = 5;
+            const matching = S.inv.filter(p => p.u === k).sort((a, b) => b.tier - a.tier);
+            const bestPart = matching[0];
+            return `<div class="card"><div class="row"><div><b>${u[0]}</b> <span class="m">${u[2]}</span></div><span class="pips">${'■'.repeat(l) + '□'.repeat(mx - l)}</span></div>
+            ${l >= mx ? '<div class="badge" style="text-align:center">МАКСИМАЛЬНЫЙ УРОВЕНЬ (5/5)</div>'
+              : (bestPart
+                ? `<div class="row"><button class="b go" style="flex:1" data-a="usep" data-v="${bestPart.id}">УСТАНОВИТЬ: ${bestPart.name} (+${RAR[bestPart.tier][2]} ур.)</button><span class="badge mono">×${matching.length}</span></div>`
+                : `<div class="row"><span class="m mono">Нет детали на складе</span><button class="b" style="padding:5px 8px;font-size:9.5px" data-a="buycat" data-v="${k}">В МАГАЗИН ▸</button></div>`)}</div>`;
+          }).join('');
+        } else if (wt === 1) {
+          // МАГАЗИН КОНКРЕТНЫХ ДЕТАЛЕЙ
+          const cat = RT.partCat || 0;
+          const curNodeLv = q.u[cat] || 0;
+          h += `<div class="card">
+            <div class="row"><h2>МАГАЗИН ЗАПЧАСТЕЙ</h2><span class="badge mono">СКЛАД: ${S.inv.length}</span></div>
+            <div class="m">Выбери узел и купи нужную деталь. Купленная деталь попадает на склад (можно сразу установить на авто).</div>
+            <div class="pills" style="flex-wrap:wrap">${UP.map((u, k) => `<button class="b ${cat === k ? 'on' : ''}" style="flex:0 1 auto;padding:5px 7px" data-a="pcat" data-v="${k}">${u[0]}</button>`).join('')}</div>
+          </div>
+          <div class="card">
+            <div class="row"><h2>${UP[cat][0]} · ${UP[cat][2]}</h2><span class="pips">${'■'.repeat(curNodeLv) + '□'.repeat(5 - curNodeLv)}</span></div>
+            ${[0, 1, 2, 3].map(tr => {
+              const pName = UP[cat][3][tr], rCol = RAR[tr][1], boost = RAR[tr][2], pr = partBuyPrice(cat, tr);
+              const inBag = S.inv.filter(p => p.u === cat && p.tier === tr);
+              return `<div class="part-card" style="color:${rCol}">
+                <div class="part-ico">${PART_SVG[cat]}</div>
+                <div style="flex:1;min-width:0">
+                  <div class="row"><b style="color:#fff;font-size:11.5px">${pName}</b><span class="badge r${tr}">${RAR[tr][0]}</span></div>
+                  <div class="m mono">+${boost} ур. узла · на складе: <b style="color:#fff">${inBag.length}</b></div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:4px">
+                  <button class="b go" style="padding:5px 9px;font-size:10px" data-a="buypart" data-u="${cat}" data-t="${tr}" ${S.cash < pr ? 'disabled' : ''}>${fmt$(pr, pr >= 100000)}</button>
+                  ${inBag.length && curNodeLv < 5 ? `<button class="b on" style="padding:4px 8px;font-size:9px" data-a="usep" data-v="${inBag[0].id}">ПОСТАВИТЬ</button>` : ''}
+                </div>
+              </div>`;
+            }).join('')}
+          </div>`;
+        } else if (wt === 2) {
+          h += `<div class="card"><div class="row"><h2>КПП · ${c.g} передач</h2><button class="b" style="padding:5px 8px;font-size:10px" data-a="kppreset">СБРОС</button></div>
+          <div class="row"><span class="m">Главная пара</span><b class="mono">${q.fd.toFixed(2)}</b></div>
+          <input type="range" id="fd" min="2.8" max="4.8" step="0.05" value="${q.fd}" style="width:100%;accent-color:#d99a38">
+          ${q.gr.map((gv, gi) => `<div class="row"><span class="m mono">${gi + 1}-я передача</span><input type="range" data-gi="${gi}" min="0.55" max="4.3" step="0.04" value="${gv}" style="flex:1;accent-color:#d99a38"><b class="mono" style="width:38px;text-align:right">${gv.toFixed(2)}</b></div>`).join('')}</div>
+          <div class="card"><h2>НАСТРОЙКА ПОДВЕСКИ</h2>
+          <div class="row"><span class="m">Высота клиренса</span><b class="mono" id="rideh-v">${q.rideH > 0 ? '-' : (q.rideH < 0 ? '+' : '')}${Math.abs(q.rideH) * 5} мм</b></div>
+          <input type="range" id="rideh" min="-3" max="5" step="1" value="${q.rideH}" style="width:100%;accent-color:#d99a38">
+          <div class="row"><span class="m">Жёсткость амортизаторов</span><b class="mono" id="stiff-v">${q.suspStiff}/10</b></div>
+          <input type="range" id="stiff" min="1" max="10" step="1" value="${q.suspStiff}" style="width:100%;accent-color:#d99a38"></div>
+          <div class="card"><h2>КОНФИГУРАЦИИ (3 СЛОТА)</h2>${[0, 1, 2].map(sl => { const pv = q.presets[sl]; return `<div class="row"><span class="m">Сет #${sl + 1}: ${pv ? `FD ${pv.fd.toFixed(2)} · Жёстк. ${pv.suspStiff}` : 'пусто'}</span><div class="row"><button class="b" style="padding:5px 8px;font-size:10px" data-a="psave" data-v="${sl}">СОХР</button><button class="b ${pv ? 'on' : ''}" style="padding:5px 8px;font-size:10px" data-a="pload" data-v="${sl}" ${pv ? '' : 'disabled'}>ЗАГР</button></div></div>`; }).join('')}</div>`;
+        } else if (wt === 3) {
           const ss = RT.styleSub;
-          h += `<div class="pills">${[['ПОКРАСКА, ДИСКИ И ОБВЕС', 0], ['ГОСНОМЕРА', 1]].map(([lb, v]) => `<button class="b ${ss === v ? 'on' : ''}" data-a="ssub" data-v="${v}">${lb}</button>`).join('')}</div>`;
+          h += `<div class="pills">${[['КУЗОВ И ДИСКИ', 0], ['НАКЛЕЙКИ', 1], ['ГОСНОМЕРА', 2]].map(([lb, v]) => `<button class="b ${ss === v ? 'on' : ''}" data-a="ssub" data-v="${v}">${lb}</button>`).join('')}</div>`;
           if (ss === 0) {
             if (c.bike) {
               const curMRim = q.ext.mrim ?? 1, mNames = window.NDR?.MOTO_WHEEL_NAMES || [];
@@ -1089,6 +1146,28 @@
             }
             h += `<div class="card"><div class="row"><span class="m">ЦВЕТ ПОКРАСКИ</span><span class="badge mono">${fmt$(COL_PRICE)}</span></div><div class="row" style="justify-content:flex-start;flex-wrap:wrap">${COL.map((cc, k) => `<button class="sw ${q.c === k ? 'on' : ''} ${q.ownCol[k] ? '' : 'locked'}" style="background:${hsl(cc, 0)}" data-a="sty" data-f="c" data-v="${k}"></button>`).join('')}</div></div>` +
               (c.bike ? [] : EXT_OPTS.map(([f, nm, arr, prs]) => `<div class="card"><div class="m">${nm}</div><div class="grid3">${arr.map((t, k) => { const key = f + '_' + k, has = k === 0 || !!q.ownExt[key], actv = (q.ext[f] || 0) === k, pr = prs[k]; return `<button class="b ext-btn ${actv ? 'on' : ''}" data-a="ext" data-f="${f}" data-v="${k}"><span>${t}</span><span class="ext-pr">${actv ? 'СТОИТ' : (has ? 'КУПЛЕНО' : fmt$(pr))}</span></button>`; }).join('')}</div></div>`)).join('');
+          } else if (ss === 1) {
+            const stkApi = window.NDStickers;
+            if (!stkApi) {
+              h += '<div class="card"><div class="m">Модуль наклеек не загрузился (проверь stickers.js).</div></div>';
+            } else {
+              const layers = q.stickers, selIdx = RT.stkSel >= layers.length ? layers.length - 1 : RT.stkSel; RT.stkSel = selIdx;
+              const sel = selIdx >= 0 ? layers[selIdx] : null;
+              h += `<div class="card"><div class="row"><h2>СЛОИ НА КУЗОВЕ (${layers.length}/10)</h2>${layers.length ? '<button class="b crim" style="padding:4px 8px;font-size:9px" data-a="stkclear">ОЧИСТИТЬ</button>' : ''}</div>
+              ${c.bike ? '<div class="m" style="color:var(--acc)">На мотоциклах наклейки недоступны — выбери автомобиль.</div>' : ''}
+              <div style="display:flex;gap:4px;overflow-x:auto;padding-bottom:2px">${layers.length ? layers.map((ly, idx) => { const it = stkApi.BY_ID[ly.id]; return `<button class="layer-chip ${idx === selIdx ? 'on' : ''}" data-a="stksel" data-v="${idx}">#${idx + 1} ${it?.name || ly.id}</button>`; }).join('') : '<span class="m">Выбери наклейку из каталога ниже.</span>'}</div>
+              ${sel ? `<div style="border-top:1px solid var(--line);padding-top:7px;display:flex;flex-direction:column;gap:5px">
+                <div class="row"><span class="m mono">X</span><input type="range" data-sk="x" min="0.06" max="0.94" step="0.01" value="${sel.x}" style="flex:1;accent-color:#d99a38"><span class="m mono">Y</span><input type="range" data-sk="y" min="0.20" max="0.86" step="0.01" value="${sel.y}" style="flex:1;accent-color:#d99a38"></div>
+                <div class="row"><span class="m mono">РАЗМ</span><input type="range" data-sk="sc" min="0.3" max="2.4" step="0.05" value="${sel.sc}" style="flex:1;accent-color:#d99a38"><span class="m mono">УГОЛ</span><input type="range" data-sk="rot" min="-180" max="180" step="3" value="${sel.rot || 0}" style="flex:1;accent-color:#d99a38"></div>
+                <div class="row"><span class="m mono">ПРОЗР</span><input type="range" data-sk="op" min="0.2" max="1" step="0.05" value="${sel.op ?? 0.95}" style="flex:1;accent-color:#d99a38"></div>
+                <div class="row" style="justify-content:flex-start;flex-wrap:wrap">${LC.map(cc => `<button class="sw ${sel.col === cc ? 'on' : ''}" style="background:${cc};width:24px;height:24px" data-a="stkcol" data-v="${cc}"></button>`).join('')}</div>
+                <div class="grid4"><button class="b ${sel.fx ? 'on' : ''}" style="padding:6px 3px;font-size:9px" data-a="stkfx">ОТР. X</button><button class="b ${sel.fy ? 'on' : ''}" style="padding:6px 3px;font-size:9px" data-a="stkfy">ОТР. Y</button><button class="b" style="padding:6px 3px;font-size:9px" data-a="stkdup">КОПИЯ</button><button class="b crim" style="padding:6px 3px;font-size:9px" data-a="stkdel">УДАЛИТЬ</button></div>
+              </div>` : ''}</div>
+              <div class="card"><h2>КАТАЛОГ НАКЛЕЕК</h2>
+              <div class="pills" style="flex-wrap:wrap">${stkApi.CATS.map(([cid, cn]) => `<button class="b ${RT.stkCat === cid ? 'on' : ''}" style="flex:0 1 auto;padding:5px 7px" data-a="stkcat" data-v="${cid}">${cn}</button>`).join('')}</div>
+              <div class="grid3">${stkApi.ITEMS.filter(it => it.cat === RT.stkCat).map(it => { const has = !!S.ownStickers[it.id]; return `<div class="stk-tile" data-a="stkadd" data-v="${it.id}"><img src="${stkApi.previewDataUrl(it.id)}"><div style="font-size:9.5px;font-weight:700;color:#fff">${it.name}</div><div class="mono" style="font-size:8.5px;color:${has ? '#6ee0a0' : 'var(--acc)'}">${has ? 'ДОБАВИТЬ' : fmt$(it.pr)}</div></div>`; }).join('')}</div></div>
+              <div class="card"><h2>ЛИВРЕИ (3 СЛОТА)</h2>${[0, 1, 2].map(sl => { const sp = S.stickerPresets[sl]; return `<div class="row"><span class="m">Слот #${sl + 1}: ${sp ? sp.length + ' слоёв' : 'пусто'}</span><div class="row"><button class="b" style="padding:5px 8px;font-size:10px" data-a="stksave" data-v="${sl}">СОХР</button><button class="b ${sp ? 'on' : ''}" style="padding:5px 8px;font-size:10px" data-a="stkload" data-v="${sl}" ${sp ? '' : 'disabled'}>ЗАГР</button></div></div>`; }).join('')}</div>`;
+            }
           } else {
             const pl = q.plate;
             h += `<div class="card"><div class="row"><h2>ГОСНОМЕР</h2>${plateHtml(pl)}</div>
@@ -1097,8 +1176,7 @@
             <div class="row"><input class="text-input" id="pl-txt" maxlength="6" value="${pl.txt}" placeholder="А777АА" style="flex:1"><input class="text-input" id="pl-reg" maxlength="3" value="${pl.reg}" placeholder="77" style="width:68px"></div>
             <div class="grid2"><button class="b" data-a="plrand">СЛУЧАЙНЫЙ ($500)</button><button class="b go" data-a="plbuy">ОФОРМИТЬ</button></div></div>`;
           }
-        }
-        if (gt === 4) {
+        } else if (wt === 4) {
           h += `<canvas id="dy" style="width:100%;height:136px;flex-shrink:0;background:#0c0f16;border:1px solid var(--line);border-radius:8px"></canvas><button class="b on" data-a="dyno">${RT.dy.run ? 'ИДЁТ ЗАМЕР...' : 'ЗАМЕР НА ДИНОСТЕНДЕ'}</button>`;
         }
       }
@@ -1118,7 +1196,6 @@
       }).join('');
     }
 
-    // АВТОСАЛОН: полный каталог техники, кейсы и склад/крафт
     if (RT.sheet === 'shop') {
       h += `<div class="pills">${[['АВТОСАЛОН (' + CARS.length + ')', 0], ['КЕЙСЫ (5)', 1], ['СКЛАД И КРАФТ (' + S.inv.length + ')', 2]].map(([lb, v]) => `<button class="b ${RT.shopSub === v ? 'on' : ''}" data-a="shsub" data-v="${v}">${lb}</button>`).join('')}</div>`;
       if (RT.shopSub === 0) {
@@ -1129,14 +1206,14 @@
           return `<div class="card"><div class="row"><img loading="lazy" src="${carSrc(ii)}" style="width:108px;height:58px;object-fit:contain;border-radius:6px;background:#10141e;border:1px solid var(--line)"><div style="flex:1;margin-left:8px"><div class="row"><h2>${cc.n}</h2><span class="badge">${cc.cls}</span></div><div class="m mono">${cc.hp} л.с. · ${cc.w} кг · ${cc.bike ? 'MOTO' : cc.drive.toUpperCase()} · ${cc.g} MT</div><div class="m" style="font-size:10px">${cc.desc}</div></div></div><button class="b ${ok ? 'on' : 'go'}" data-a="shopbuy" data-v="${ii}" ${ok || can ? '' : 'disabled'}>${ok ? 'В ГАРАЖЕ · ОТКРЫТЬ' : (S.lvl < n ? 'ОТКРОЕТСЯ НА LV' + n : (cc.pr ? 'КУПИТЬ · ' + fmt$(cc.pr, cc.pr >= 1e8) : 'ЗАБРАТЬ'))}</button></div>`;
         }).join('');
       } else if (RT.shopSub === 1) {
-        h += CASES.map(cs => { const free = S.cases[cs.id] || 0; return `<div class="card"><div class="row"><h2>${cs.n}</h2><span class="badge mono">${free ? 'БЕСПЛАТНО: ' + free : fmt$(cs.pr, cs.pr >= 1e6)}</span></div><div class="m">${cs.d}</div><div class="row">${free ? `<button class="b go" style="flex:1" data-a="copenf" data-v="${cs.id}">ВСКРЫТЬ (${free})</button>` : ''}<button class="b on" style="flex:1" data-a="copen" data-v="${cs.id}" ${S.cash < cs.pr ? 'disabled' : ''}>КУПИТЬ · ${fmt$(cs.pr, cs.pr >= 1e6)}</button></div></div>`; }).join('');
+        h += CASES.map(cs => { const free = S.cases[cs.id] || 0; return `<div class="card"><div class="row"><h2>${cs.n}</h2><span class="badge mono">${free ? 'БЕСПЛАТНО: ' + free : fmt$(cs.pr, cs.pr >= 1e6)}</span></div><div class="m">${cs.d}</div><div class="row">${free ? `<button class="b go" style="flex:1" data-a="copenf" data-v="${cs.id}">ОТКРЫТЬ (${free})</button>` : ''}<button class="b on" style="flex:1" data-a="copen" data-v="${cs.id}" ${S.cash < cs.pr ? 'disabled' : ''}>КУПИТЬ · ${fmt$(cs.pr, cs.pr >= 1e6)}</button></div></div>`; }).join('');
       } else {
         const craftBtns = [0, 1, 2].map(tr => {
           const cnt = S.inv.filter(p => p.tier === tr).length;
           return `<button class="b ${cnt >= 3 ? 'on' : ''}" data-a="craft" data-v="${tr}" ${cnt >= 3 ? '' : 'disabled'}>3× ${RAR[tr][0]} → ${RAR[tr + 1][0]} (${cnt}/3)</button>`;
         }).join('');
-        h += `<div class="card" style="border-color:var(--pur)"><h2>ВЕРСТАК: ОБЪЕДИНЕНИЕ ДЕТАЛЕЙ (3 → 1)</h2><div class="m">Собери 3 одинаковые по редкости детали из гонок или кейсов и скрафти деталь уровнем выше!</div>${craftBtns}</div>` +
-          (S.inv.length ? S.inv.map(p => `<div class="card"><div class="row"><div><b class="r${p.tier}">${p.name}</b> <span class="badge r${p.tier}">${RAR[p.tier][0]}</span><div class="m">${UP[p.u][0]} · +${RAR[p.tier][2]} ур.</div></div><button class="b" data-a="sellp" data-v="${p.id}">ПРОДАТЬ ${fmt$(p.sell)}</button></div></div>`).join('') : '<div class="card"><div class="m">Склад пуст. Выигрывай гонки и открывай кейсы!</div></div>');
+        h += `<div class="card" style="border-color:var(--pur)"><h2>ВЕРСТАК: ОБЪЕДИНЕНИЕ ДЕТАЛЕЙ (3 → 1)</h2><div class="m">Собери 3 одинаковые по редкости детали и скрафти деталь уровнем выше!</div>${craftBtns}</div>` +
+          (S.inv.length ? S.inv.map(p => `<div class="card"><div class="row"><div><b class="r${p.tier}">${p.name}</b> <span class="badge r${p.tier}">${RAR[p.tier][0]}</span><div class="m">${UP[p.u][0]} · +${RAR[p.tier][2]} ур.</div></div><button class="b" data-a="sellp" data-v="${p.id}">ПРОДАТЬ ${fmt$(p.sell)}</button></div></div>`).join('') : '<div class="card"><div class="m">Склад пуст. Покупай детали в Автомастерской или выбивай в кейсах и гонках!</div></div>');
       }
     }
 
@@ -1193,7 +1270,7 @@
       h += `<div class="card"><div class="row"><div><h2>${S.clan ? `<span class="ctag" style="background:${S.clan.col}">[${S.clan.tag}]</span> ` : ''}${S.nick}</h2><div class="m mono">LV${L} · XP ${S.xp}/${b} · ★${S.rep} · ${pathTxt}</div></div><span class="badge mono" style="color:${lgC}">${lgN} ${S.elo}</span></div>
       <div class="tbar"><div style="width:${Math.max(2, 100 * (S.xp - a) / (b - a))}%;background:var(--acc)"></div></div>
       <div class="m mono">Сюжет ${S.storyEp || 0}/${STORY_EPISODES.length} · Боссы ${defCnt}/${BOSSES.length} · Техника ${S.cars}/${CARS.length}</div></div>
-      <div class="card"><h2>ПОДАРОК ИЛИ КОД ДОСТУПА</h2><div class="row"><input class="text-input" id="code-in" placeholder="Код GFT-... или код доступа"><button class="b on" data-a="code">ВВОД</button></div>${S.adm ? '<button class="b crim" data-a="admopen">АДМИН-ПАНЕЛЬ v3</button>' : ''}</div>
+      <div class="card"><h2>ПОДАРОК ИЛИ КОД ДОСТУПА</h2><div class="row"><input class="text-input" id="code-in" placeholder="Код GFT-... или код доступа"><button class="b on" data-a="code">ВВОД</button></div>${S.adm ? '<button class="b crim" data-a="admopen">АДМИН-ПАНЕЛЬ</button>' : ''}</div>
       <div class="card"><div class="row"><div><h2>БОНУС ДНЯ</h2><div class="m">${S.lb && S.day === dn ? 'Получено: ' + fmt$(S.lb) : 'Раз в сутки (растёт с уровнем)'}</div></div><button class="b go" data-a="daily" ${S.day === dn ? 'disabled' : ''}>${S.day === dn ? 'ЗАВТРА' : 'ЗАБРАТЬ'}</button></div></div>
       <div class="card"><h2>ЗАДАНИЯ</h2>${MIS.map((x, k) => { const v = Math.min(S[x[1]] || 0, x[2]), ok = v >= x[2] && !S.qc[k]; return `<div class="row"><span class="m">${x[0]} (${v}/${x[2]})</span><button class="b ${ok ? 'go' : ''}" style="padding:5px 8px;font-size:10px" data-a="claim" data-v="${k}" ${ok ? '' : 'disabled'}>${S.qc[k] ? '✓' : fmt$(x[3])}</button></div>`; }).join('')}</div>`;
     }
@@ -1222,13 +1299,26 @@
     body.innerHTML = h;
   }
 
+  // ===== ОБРАБОТЧИКИ =====
   const act = {
     btab: e => { RT.bossTab = +e.dataset.v; },
     bfilt: e => { RT.bossFilter = e.dataset.v; },
     openboss: e => openBossModal(e.dataset.v),
     openep: e => openStoryEpisode(+e.dataset.v),
-    gtab: e => { RT.garTab = +e.dataset.v; },
-    tsub: e => { RT.tunSub = +e.dataset.v; RT.focusPart = null; },
+    openws: e => { RT.wsTab = +e.dataset.v || 0; openSheet('workshop'); },
+    wstab: e => { RT.wsTab = +e.dataset.v; RT.garTab = RT.wsTab === 4 ? 4 : 0; },
+    pcat: e => { RT.partCat = +e.dataset.v; },
+    buycat: e => { RT.partCat = +e.dataset.v; RT.wsTab = 1; RT.garTab = 0; },
+    buypart: e => {
+      const u = +e.dataset.u, tr = +e.dataset.t, pr = partBuyPrice(u, tr);
+      if (S.cash < pr) { say('НУЖНО ' + fmt$(pr), 1.1); return; }
+      S.cash -= pr;
+      const pt = makePartItem(u, tr);
+      S.inv.push(pt);
+      window.NDAudio?.beep(760, 0.09); buzz();
+      say('КУПЛЕНО: ' + pt.name, 1.3);
+    },
+    gogar: () => openSheet('garage'),
     ssub: e => { RT.styleSub = +e.dataset.v; },
     shsub: e => { RT.shopSub = +e.dataset.v; },
     clsub: e => { RT.clanSub = +e.dataset.v; },
@@ -1236,12 +1326,15 @@
     goshop: () => openSheet('shop'),
     pickown: e => { const idx = +e.dataset.v; if (S.o[idx]) { S.cur = idx; RT.garYaw = 0; RT.stkSel = -1; window.NDR?.clearSpr(); } },
     fixtire: () => { const i = S.cur, q = st(i), fee = tireCost(i); if (S.o[i] && q.tire < 99 && S.cash >= fee) { S.cash -= fee; q.tire = 100; window.NDAudio?.beep(780, 0.1); say('НОВАЯ РЕЗИНА 100%!', 1.1); } },
-    usep: e => {
-      const id = +e.dataset.v, idx = S.inv.findIndex(p => p.id === id); if (idx < 0) return;
-      const p = S.inv[idx], u = st(S.cur).u; if ((u[p.u] || 0) >= 5) return;
-      u[p.u] = Math.min(5, (u[p.u] || 0) + RAR[p.tier][2]);
-      RT.focusPart = p.u;
-      S.inv.splice(idx, 1); S.u++; window.NDAudio?.beep(880, 0.12); say('ДЕТАЛЬ УСТАНОВЛЕНА!', 1.1);
+    usep: e => { const id = +e.dataset.v, idx = S.inv.findIndex(p => p.id === id); if (idx < 0) return; const p = S.inv[idx], u = st(S.cur).u; if ((u[p.u] || 0) >= 5) return; u[p.u] = Math.min(5, (u[p.u] || 0) + RAR[p.tier][2]); S.inv.splice(idx, 1); S.u++; window.NDAudio?.beep(880, 0.12); buzz('medium'); say('УСТАНОВЛЕНО: ' + p.name, 1.2); },
+    sellp: e => { const id = +e.dataset.v, idx = S.inv.findIndex(p => p.id === id); if (idx < 0) return; S.cash += S.inv[idx].sell; S.inv.splice(idx, 1); },
+    craft: e => {
+      const tr = +e.dataset.v; if (tr >= 3) return;
+      const idxs = []; S.inv.forEach((p, k) => { if (p.tier === tr && idxs.length < 3) idxs.push(k); });
+      if (idxs.length < 3) return;
+      idxs.reverse().forEach(k => S.inv.splice(k, 1));
+      const np = rollPart(tr + 1); S.inv.push(np);
+      window.NDAudio?.beep(940, 0.15); buzz('medium'); say('СКРАФЧЕНО: ' + np.name, 1.5);
     },
     copen: e => openCase(+e.dataset.v, false),
     copenf: e => openCase(+e.dataset.v, true),
@@ -1346,6 +1439,7 @@
     const k = b.dataset.poi; window.NDAudio?.init(); $('#poiCard').classList.add('hidden'); document.body.classList.remove('poi-open');
     if (k === 'close') { window.NDMap?.clearSelection(); return; }
     if (k === 'garage') openSheet('garage');
+    else if (k === 'workshop') { RT.wsTab = 0; openSheet('workshop'); }
     else if (k === 'shop') openSheet('shop');
     else if (k === 'online') openSheet('online');
     else if (k === 'story') openStoryEpisode(+b.dataset.ep);
@@ -1428,7 +1522,9 @@
   $('#nav').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     window.NDAudio?.init(); window.NDAudio?.beep(520, 0.025);
-    const sh = b.dataset.sh; openSheet(sh === RT.sheet && sh !== 'map' ? 'map' : sh);
+    const sh = b.dataset.sh;
+    const isSame = (sh === RT.sheet) || (sh === 'garage' && RT.sheet === 'workshop');
+    openSheet(isSame && sh !== 'map' ? 'map' : sh);
   });
   $('#sheetClose').onclick = () => openSheet('map');
   $('#topProf').onclick = () => openSheet('profile');
