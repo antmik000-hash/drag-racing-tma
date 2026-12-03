@@ -96,6 +96,7 @@ const mmQueue = [];
 
 let nextId = 1;
 let presenceTimer = null;
+recordPlayerToLeaderboard(player);
 
 function send(ws, obj) {
   if (ws && ws.readyState === 1) {
@@ -142,13 +143,7 @@ function buildLeaderboardPayload() {
     const online = !!(connId && clients.has(connId));
     all.push({ ...rec, id: online ? connId : '', online });
   }
-  const byWealth = [...all]
-    .sort((a, b) => (b.netWorth - a.netWorth) || (b.maxHp - a.maxHp))
-    .slice(0, 50);
-  const byHp = [...all]
-    .sort((a, b) => (b.maxHp - a.maxHp) || (b.netWorth - a.netWorth))
-    .slice(0, 50);
-  return { t: 'lb_data', byWealth, byHp, total: all.length };
+ const lb = buildOfflineLeaderboard([...clients.values()].map(c => c.player).filter(Boolean));
 }
 
 function applyProfileFields(c, msg) {
