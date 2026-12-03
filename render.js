@@ -833,7 +833,6 @@
     }
     x.fillStyle = wallG; x.fillRect(0, 0, w, flY);
 
-    // Вертикальные архитектурные панели на стене
     x.strokeStyle = 'rgba(255,255,255,.035)'; x.lineWidth = 1;
     for (let i = 1; i < 8; i++) {
       const px = (w / 8) * i;
@@ -841,7 +840,6 @@
     }
     x.fillStyle = '#0a0c12'; x.fillRect(0, 0, w, h * 0.085);
 
-    // Верхний мягкий рассеянный свет (шоурум или тёплый свет мастерской)
     const lampCol = mode === 'workshop' ? 'rgba(217,154,56,.15)' : 'rgba(220,230,248,.13)';
     const beam = x.createRadialGradient(w * 0.5, h * 0.09, 6, w * 0.5, h * 0.45, w * 0.48);
     beam.addColorStop(0, lampCol); beam.addColorStop(1, 'rgba(0,0,0,0)');
@@ -850,7 +848,6 @@
     rrect(x, w * 0.34, h * 0.082, w * 0.32, 3, 2); x.fill();
 
     if (mode === 'garage') {
-      // Шоурум-гараж: широкие роллеты на фоне + строгая табличка GARAGE
       const gx = w * 0.20, gw = w * 0.60, gy = h * 0.16, gh = flY - gy;
       x.fillStyle = '#0d1017'; x.fillRect(gx, gy, gw, gh);
       x.strokeStyle = '#232a3b'; x.lineWidth = 1.5; x.strokeRect(gx, gy, gw, gh);
@@ -863,7 +860,6 @@
       x.fillStyle = '#eef2fa'; x.font = `700 ${Math.max(10, Math.round(w * 0.032))}px "JetBrains Mono",monospace`;
       x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GARAGE', nx + nw * 0.5, ny + nh * 0.54);
     } else if (mode === 'workshop') {
-      // Отдельная Автомастерская: стеллаж, бордовая инструментальная тумба, стенд запчастей и вывеска WORKSHOP
       x.fillStyle = '#131722'; x.fillRect(w * 0.04, h * 0.26, w * 0.16, flY - h * 0.26);
       x.strokeStyle = '#2a3245'; x.lineWidth = 1.5; x.strokeRect(w * 0.04, h * 0.26, w * 0.16, flY - h * 0.26);
       for (let s = 1; s <= 3; s++) {
@@ -890,18 +886,15 @@
       x.strokeStyle = '#d99a38'; x.lineWidth = 1.5; x.strokeRect(w * 0.84, h * 0.46, w * 0.12, flY - h * 0.46);
     }
 
-    // Пол (полированный тёмный бетон)
     const fl = x.createLinearGradient(0, flY, 0, h);
     fl.addColorStop(0, '#181d28'); fl.addColorStop(0.45, '#11151e'); fl.addColorStop(1, '#090b10');
     x.fillStyle = fl; x.fillRect(0, flY, w, h - flY);
     x.fillStyle = '#272f42'; x.fillRect(0, flY, w, 1.5);
 
     if (mode === 'workshop') {
-      // Подъёмные плиты мастерской под колёсами
       x.fillStyle = '#0d1017'; rrect(x, w * 0.18, h * 0.815, w * 0.64, h * 0.05, 4); x.fill();
       x.strokeStyle = 'rgba(217,154,56,.45)'; x.lineWidth = 1.4; x.stroke();
     } else {
-      // Строгое кольцо подиума шоурума
       x.strokeStyle = mode === 'garage' ? 'rgba(158,38,52,.36)' : 'rgba(217,154,56,.32)';
       x.lineWidth = 1.6;
       x.beginPath(); x.ellipse(w * 0.5, h * 0.835, w * 0.39, h * 0.08, 0, 0, 7); x.stroke();
@@ -1122,10 +1115,10 @@
   function drawOnlineVsBanner(w, h, R) {
     const alpha = R.t < 2.1 ? Math.min(1, R.t * 4) : Math.max(0, 1 - (R.t - 2.1) * 1.8);
     if (alpha <= 0.02) return;
-    const bw = Math.min(w - 20, 350), bh = 74, bx = (w - bw) * 0.5, by = h * 0.24;
+    const bw = Math.min(w - 20, 350), bh = 78, bx = (w - bw) * 0.5, by = h * 0.24;
     m.save(); m.globalAlpha = alpha;
     m.fillStyle = 'rgba(13,16,24,.94)'; rrect(m, bx, by, bw, bh, 8); m.fill();
-    m.strokeStyle = '#9e2634'; m.lineWidth = 1.5; m.stroke();
+    m.strokeStyle = R.wagerType === 'car' ? '#d99a38' : '#9e2634'; m.lineWidth = 1.6; m.stroke();
     const drawSide = (sx, alignRight, nick, clan, clanCol, elo, carN, plate) => {
       const tx = alignRight ? sx - 8 : sx + 8; m.textAlign = alignRight ? 'right' : 'left';
       let nickX = tx;
@@ -1142,9 +1135,13 @@
     };
     drawSide(bx, false, R.myNick, R.myClan, R.myClanCol, S.elo, CARS[S.cur].n, R.myPlate);
     drawSide(bx + bw, true, R.nm, R.oppClan, R.oppClanCol, R.oppElo, CARS[R.ci].n, R.oppPlate);
-    m.fillStyle = '#9e2634'; m.beginPath(); m.arc(w * 0.5, by + bh * 0.5, 13, 0, 7); m.fill();
+    m.fillStyle = R.wagerType === 'car' ? '#b87f1c' : '#9e2634'; m.beginPath(); m.arc(w * 0.5, by + bh * 0.48, 13, 0, 7); m.fill();
     m.strokeStyle = '#e8ba4a'; m.lineWidth = 1.5; m.stroke();
-    m.fillStyle = '#fff'; m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'center'; m.fillText('VS', w * 0.5, by + bh * 0.5 + 3.5);
+    m.fillStyle = '#fff'; m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'center'; m.fillText('VS', w * 0.5, by + bh * 0.48 + 3.5);
+    if (R.wagerType === 'car' || R.wagerAmt > 0) {
+      m.fillStyle = '#e8ba4a'; m.font = '700 8.5px "JetBrains Mono",monospace';
+      m.fillText(R.wagerType === 'car' ? 'СТАВКА: НА МАШИНЫ (PINK SLIPS)' : `СТАВКА: ${fmt$(R.wagerAmt, true)}`, w * 0.5, by + bh - 5);
+    }
     m.restore();
   }
 
@@ -1157,8 +1154,10 @@
       ensureWheelPack();
       const cTxt = fmt$(S.cash, S.cash >= 1e6);
       if (cTxt !== lastCashTxt) { lastCashTxt = cTxt; const el = $('#cash'); if (el) el.textContent = cTxt; }
-      const onl = window.NDOnline?.state?.totalOnline || 1;
-      const tTxt = `LV${lvl()} · ★${S.rep} · ●${onl}`;
+      const ost = window.NDOnline?.state;
+      const onl = ost?.totalOnline || 1;
+      const pingStr = (ost?.connected && ost?.ping) ? ` · ${ost.ping}ms` : '';
+      const tTxt = `LV${lvl()} · ★${S.rep} · ●${onl}${pingStr}`;
       if (tTxt !== lastTroTxt) { lastTroTxt = tTxt; const el = $('#tro'); if (el) el.textContent = tTxt; }
 
       if (RT.mode === 'map' && !RT.garOpen) {
@@ -1175,7 +1174,11 @@
 
       let shU = null;
 
-      if (RT.mode === 'city') {
+      if (RT.mode === 'drift') {
+        window.NDDrift?.draw(m, w, h);
+        window.NDShaders?.hide(cv);
+        return;
+      } else if (RT.mode === 'city') {
         cityDraw(w, h);
         const c = RT.C, dk = curCityDk(), q = st(S.cur);
         const sp = c ? Math.hypot(c.vx, c.vy) : 0;
@@ -1287,7 +1290,8 @@
           ['#e8ba4a', '#e8ba4a', '#e8ba4a', '#3fb977'].forEach((c, k) => { m.fillStyle = L[k] ? c : '#242b38'; m.beginPath(); m.arc(20 + k * 14, 18, 4.5, 0, 7); m.fill(); });
           m.fillStyle = R.online ? '#7ad4ff' : (R.boss ? '#f0c44d' : '#dce1f0'); m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'left';
           const clanPre = R.oppClan ? `[${R.oppClan}] ` : '';
-          m.fillText(R.ta ? 'TIME ATTACK · ' + DIST[R.dk].n : clanPre + R.nm + ' · ' + CARS[R.ci].n, 76, 22);
+          const pTag = R.live && ost?.ping ? ` · ${ost.ping}ms` : '';
+          m.fillText((R.ta ? 'TIME ATTACK · ' + DIST[R.dk].n : clanPre + R.nm + ' · ' + CARS[R.ci].n) + pTag, 76, 22);
           if (R.oppPlate && R.oppPlate.style && !CARS[R.ci].bike) drawPlateCanvas(m, w - 84, 10, R.oppPlate, 0.74);
           m.fillStyle = '#232938'; m.fillRect(14, 32, w - 28, 4); m.fillStyle = '#d99a38'; m.fillRect(14, 32, (w - 28) * Math.max(0, Math.min(1, me.x / R.D)), 4);
           if (!R.ta) { m.fillStyle = '#c94552'; m.fillRect(14 + (w - 28) * Math.max(0, Math.min(1, ai.x / R.D)) - 1, 30, 2, 8); }
@@ -1406,11 +1410,14 @@
     x.fillStyle = '#8b95a8'; x.textAlign = 'center'; x.fillText(`${Math.round(curR * mx)} RPM · ${CARS[S.cur].drive.toUpperCase()} · ${CARS[S.cur].g} MT`, w / 2, h - 4);
   }
 
-  // ===== ГОРОД В СТИЛЕ GTA =====
+  // ===== ГОРОД В СТИЛЕ GTA + КООП ДО 4 ИГРОКОВ =====
   const TS = 36, BLK = 16, RW = 4, BLK_PX = TS * BLK;
   const md = (a, n) => ((a % n) + n) % n;
   const JN = { delivery: 'ДОСТАВКА', checkpoints: 'ЧЕКПОИНТЫ', chase: 'ПОГОНЯ' };
+  const MODE_NAMES = { free: 'СВОБОДНАЯ ЕЗДА', tag: 'ДОГОНЯЛКИ', knockout: 'ВЫШИБАЛЫ', cops: 'ПОБЕГ ОТ КОПОВ' };
   const curCityDk = () => (RT.cityLoc != null ? RT.cityLoc : 0);
+
+  let koOutCD = 0, koHitCD = 0;
 
   function blockType(bx, by) {
     if (bx === 0 && by === 0) return 'roundabout';
@@ -1465,11 +1472,19 @@
     return { v, d, fix: i * BLK_PX + (v ? (d > 0 ? 34 : 108) : (d > 0 ? 108 : 34)), pos: al + off, sp, b: sp, c: Math.floor(Math.random() * COL.length), p: CARS[Math.floor(Math.random() * Math.min(40, CARS.length))].p };
   }
 
+  function cityZoneCenter(dk) {
+    const D = DIST[dk] || DIST[0];
+    const [sx, sy] = D.spawn || [0, 0];
+    return { x: sx * BLK_PX + RW * TS * 0.5 + 58, y: sy * BLK_PX + RW * TS * 0.5 };
+  }
+
   let hwyCars = [];
   function setupScene(dk) {
     RT.cityLoc = dk;
     const D = DIST[dk] || DIST[0];
-    RT.cityScene = (D.id === 'street' || D.id === 'elite') ? 'highway' : 'grid';
+    const inCoop = window.NDOnline?.state?.room?.kind === 'city';
+    // В кооп-комнате всегда используем общую сетку города, чтобы все 4 друга видели одни и те же улицы
+    RT.cityScene = (!inCoop && (D.id === 'street' || D.id === 'elite')) ? 'highway' : 'grid';
     const s = stats(S.cur), mv = Math.min(290, 145 + s.hp / s.w * 180);
     RT.C = {
       x: 0, y: 0, a: -Math.PI / 2, av: 0, vx: 0, vy: 0, vf: 0, vl: 0,
@@ -1479,11 +1494,11 @@
       rpm: 1200, skid: [], smoke: []
     };
     if (RT.cityScene === 'grid') {
-      const [sx, sy] = D.spawn || [0, 0];
-      RT.C.x = sx * BLK_PX + RW * TS * 0.5 + 58;
-      RT.C.y = sy * BLK_PX + RW * TS * 0.5;
+      const zc = cityZoneCenter(dk);
+      RT.C.x = zc.x + (inCoop ? (Math.random() - 0.5) * 44 : 0);
+      RT.C.y = zc.y + (inCoop ? (Math.random() - 0.5) * 44 : 0);
       RT.C.a = -Math.PI / 2;
-      RT.N = []; for (let k = 0; k < 8; k++) RT.N.push(npcGrid(true));
+      RT.N = []; for (let k = 0; k < (inCoop ? 5 : 8); k++) RT.N.push(npcGrid(true));
     } else {
       RT.C.x = 24; RT.C.y = 0; RT.C.a = -Math.PI / 2;
       hwyCars = [];
@@ -1502,19 +1517,21 @@
     if (!S.o[S.cur]) return;
     dropBgCache();
     document.body.classList.add('city');
-    document.body.classList.remove('mapmode', 'sheet-open', 'gar-open');
+    document.body.classList.remove('mapmode', 'sheet-open', 'gar-open', 'drift');
     document.body.classList.toggle('btnctl', S.set.ctl === 'btn');
     window.NDMap?.setActive(false);
     RT.garOpen = false; RT.mode = 'city';
     setupScene(dk != null ? dk : (RT.cityLoc || 0));
     window.NDAudio?.init();
-    say(DIST[RT.cityLoc].full.toUpperCase(), 1.8);
+    const rm = window.NDOnline?.state?.room;
+    say(rm && rm.kind === 'city' ? `КОМНАТА ${rm.code} · ${DIST[RT.cityLoc].n.toUpperCase()}` : DIST[RT.cityLoc].full.toUpperCase(), 1.8);
     ui();
   }
   function teleportToLoc(dk) { if (RT.mode !== 'city') enterCity(dk); else { setupScene(dk); say('РАЙОН: ' + DIST[dk].full.toUpperCase(), 1.6); } }
   function exitCity() {
     document.body.classList.remove('city');
     RT.mode = 'map'; RT.C = null; RT.J = null; RT.COP = null; RT.nearSpot = null;
+    if (window.NDOnline?.state?.room?.kind === 'city') window.NDOnline.leaveRoom();
     window.NDAudio?.updateEngine({ on: false });
     window.NDShaders?.hide(cv);
     window.NDMap?.setActive(true);
@@ -1596,6 +1613,8 @@
     const dk = curCityDk(), wet = DIST[dk].wet, tire = st(S.cur).tire;
     const sp = Math.hypot(c.vx, c.vy), drf = !!(c.drf || K.ShiftLeft || K.KeyC), nit = (c.nit || K.KeyN) && c.n2 > 0;
     const isBtn = S.set.ctl === 'btn';
+    koOutCD = Math.max(0, koOutCD - dt);
+    koHitCD = Math.max(0, koHitCD - dt);
 
     let th = 0, rev = false, steer = 0;
     if (isBtn) {
@@ -1671,6 +1690,53 @@
       });
     }
 
+    // ===== КООП-МЕХАНИКИ В ГОРОДЕ (ДОГОНЯЛКИ / ВЫШИБАЛЫ / КОПЫ) =====
+    const ost = window.NDOnline?.state;
+    const rm = ost?.room;
+    if (rm && rm.kind === 'city') {
+      window.NDOnline.sendPeerState({
+        x: Math.round(c.x), y: Math.round(c.y), a: +c.a.toFixed(3),
+        vx: Math.round(c.vx), vy: Math.round(c.vy),
+        steer: +c.steerAng.toFixed(2), drf: isSliding ? 1 : 0, nit: nit ? 1 : 0, brk: rev ? 1 : 0
+      });
+
+      const peers = window.NDOnline.sampleRoomPeers();
+      if (rm.active) {
+        if (rm.mode === 'tag' && rm.itId === ost.myId) {
+          for (const p of peers) {
+            if (Math.hypot(p.x - c.x, p.y - c.y) < 34) {
+              window.NDOnline.sendRoomEvent('tag', { targetId: p.id });
+              window.NDAudio?.beep(860, 0.1);
+              break;
+            }
+          }
+        } else if (rm.mode === 'knockout') {
+          const zc = cityZoneCenter(dk);
+          if (Math.hypot(c.x - zc.x, c.y - zc.y) > (rm.zoneR || 880) && koOutCD <= 0) {
+            koOutCD = 0.7;
+            window.NDOnline.sendRoomEvent('ko_out');
+            say('ВЕРНИСЬ В ЗОНУ!', 0.7);
+          }
+          for (const p of peers) {
+            if (p.alive === false) continue;
+            const dP = Math.hypot(p.x - c.x, p.y - c.y);
+            if (dP < 34 && koHitCD <= 0) {
+              koHitCD = 0.55;
+              const dmg = Math.max(8, Math.min(28, Math.round(sp * 0.12)));
+              window.NDOnline.sendRoomEvent('ko_hit', { targetId: p.id, dmg });
+              window.NDAudio?.bumpThump(0.85);
+              c.vx *= -0.35; c.vy *= -0.35;
+              say(`ТАРАН -${dmg} HP!`, 0.9);
+            }
+          }
+        } else if (rm.mode === 'cops') {
+          if (!RT.COP) RT.COP = { x: c.x + 210, y: c.y + 180, a: -Math.PI / 2, caught: 0 };
+        }
+      } else if (!RT.J && RT.COP) {
+        RT.COP = null;
+      }
+    }
+
     if (isSliding) {
       wearTires(S.cur, dt * 0.55);
       const rx = c.x - fx * 11, ry = c.y - fy * 11, sxL = -fy * 6, syL = fx * 6;
@@ -1695,8 +1761,17 @@
       cop.a += Math.max(-3.2 * dt, Math.min(3.2 * dt, da));
       const cSpd = Math.min(c.mv * 0.94, 175 + distC * 0.12);
       cop.x += Math.cos(cop.a) * cSpd * dt; cop.y += Math.sin(cop.a) * cSpd * dt;
-      if (distC < 26) { cop.caught += dt; if (cop.caught > 1.2) { const fine = Math.min(S.cash, 900); S.cash -= fine; save(); endJob(false, 0); say(`ШТРАФ -${fmt$(fine)}`, 2.2); } }
-      else cop.caught = Math.max(0, cop.caught - dt);
+      if (distC < 26) {
+        cop.caught += dt;
+        if (cop.caught > 1.2) {
+          if (rm && rm.kind === 'city' && rm.mode === 'cops' && rm.active) {
+            window.NDOnline.sendRoomEvent('busted');
+            RT.COP = null;
+          } else {
+            const fine = Math.min(S.cash, 900); S.cash -= fine; save(); endJob(false, 0); say(`ШТРАФ -${fmt$(fine)}`, 2.2);
+          }
+        }
+      } else cop.caught = Math.max(0, cop.caught - dt);
     }
 
     if (RT.J) {
@@ -1883,6 +1958,9 @@
     const myNeo = NEO_COLS[q.ext.neo || 0];
     const myRim = q.ext.rim || 0;
     const isBike = !!CARS[S.cur]?.bike;
+    const rm = window.NDOnline?.state?.room;
+    const peers = (rm && rm.kind === 'city') ? window.NDOnline.sampleRoomPeers() : [];
+    const peerLabels = [];
 
     if (RT.cityScene === 'highway') {
       m.fillStyle = '#0e1520'; m.fillRect(0, 0, w, h);
@@ -1980,15 +2058,66 @@
 
       RT.N.forEach(n => { const [wx, wy] = np(n), [p, q2] = P2(wx, wy); if (p > -60 && p < w + 60 && q2 > -60 && q2 < h + 60) carTop(p, q2, n.v ? (n.d > 0 ? Math.PI / 2 : -Math.PI / 2) : (n.d > 0 ? 0 : Math.PI), 44 * z, 20 * z, COL[n.c], n.p, 0, { hl: 1, isDay, wSpin: RT.T * 3, rimIdx: n.c % PACK_COUNT }); });
       if (RT.COP) { const [cp, cq] = P2(RT.COP.x, RT.COP.y); carTop(cp, cq, RT.COP.a, 46 * z, 21 * z, COL[0], CARS[Math.min(33, CARS.length - 1)].p, 0, { hl: 1, cop: 1, isDay, wSpin: RT.T * 5, rimIdx: 2 }); }
+
+      // Плавная отрисовка друзей в комнате (до 4 игроков)
+      for (const pr of peers) {
+        const [px, py] = P2(pr.x, pr.y);
+        if (px < -80 || px > w + 80 || py < -80 || py > h + 80) continue;
+        const pCar = CARS[pr.car] || CARS[0];
+        const pLen = (pCar.bike ? 3.2 : pCar.len) * 9.8 * z;
+        const pWd = (pCar.bike ? 11 : 21) * z;
+        m.save();
+        if (pr.alive === false) m.globalAlpha = 0.35;
+        if (rm?.active && rm.mode === 'tag' && rm.itId === pr.id) {
+          m.strokeStyle = '#e05252'; m.lineWidth = 2.5;
+          m.beginPath(); m.arc(px, py, 26 * z, 0, Math.PI * 2); m.stroke();
+        }
+        carTop(px, py, pr.a || 0, pLen, pWd, COL[(pr.col || 1) % COL.length], pCar.p, pr.ext?.sp || 0, {
+          hl: 1, br: pr.brk, ni: pr.nit, isDay, steer: pr.steer || 0, wSpin: RT.T * 6,
+          neoCol: NEO_COLS[pr.ext?.neo || 0], rimIdx: pr.ext?.rim || 0, isBike: !!pCar.bike
+        });
+        m.restore();
+        peerLabels.push({ x: px, y: py, pr });
+      }
+
       const [p0, q0] = P2(c.x, c.y), nit = (c.nit || RT.K.KeyN) && c.n2 > 0, hlc = ['#ffe9a8', '#9be2ff', '#ffe055', '#d93848'][q.ext.hl || 0];
       const topL = (isBike ? 3.2 : CARS[S.cur].len) * 9.8 * z;
       const topW = (isBike ? 11 : 21) * z;
+      if (rm?.active && rm.mode === 'tag' && rm.itId === window.NDOnline?.state?.myId) {
+        m.strokeStyle = '#e05252'; m.lineWidth = 2.6;
+        m.beginPath(); m.arc(p0, q0, 27 * z, 0, Math.PI * 2); m.stroke();
+      }
       carTop(p0, q0, c.a, topL, topW, COL[q.c % COL.length], CARS[S.cur].p, q.ext.sp, { hl: 1, hlc, br: c.brake || RT.K.Space, ni: nit, isDay, steer: c.steerAng, wSpin: c.wheelSpin, neoCol: myNeo, rimIdx: myRim, isBike });
 
       buildingsToDraw.sort((a, b) => Math.hypot(b.x + b.w * 0.5 - w * 0.5, b.y + b.h * 0.5 - h * 0.5) - Math.hypot(a.x + a.w * 0.5 - w * 0.5, a.y + a.h * 0.5 - h * 0.5));
       for (const b of buildingsToDraw) {
         if (b.x > w + 90 || b.x + b.w < -90 || b.y > h + 90 || b.y + b.h < -90) continue;
         drawCity25DBuilding(b.x, b.y, b.w, b.h, b.hk, b.style, b.sign, b.sc, w, h, b.seed);
+      }
+
+      // Сужающаяся зона режима «Вышибалы»
+      if (rm?.active && rm.mode === 'knockout') {
+        const zc = cityZoneCenter(dk);
+        const [zx, zy] = P2(zc.x, zc.y);
+        m.save();
+        m.strokeStyle = '#e05252'; m.lineWidth = 3; m.setLineDash([12, 8]);
+        m.beginPath(); m.arc(zx, zy, (rm.zoneR || 880) * z, 0, Math.PI * 2); m.stroke();
+        m.setLineDash([]);
+        m.restore();
+      }
+
+      // Никнеймы и полоски HP друзей поверх зданий
+      for (const pl of peerLabels) {
+        const isIt = rm?.active && rm.mode === 'tag' && rm.itId === pl.pr.id;
+        m.fillStyle = isIt ? 'rgba(158,38,52,.92)' : 'rgba(10,12,18,.84)';
+        rrect(m, pl.x - 38, pl.y - 34, 76, 15, 4); m.fill();
+        m.fillStyle = '#fff'; m.font = '700 8.5px "JetBrains Mono",monospace'; m.textAlign = 'center';
+        m.fillText((isIt ? 'ВОДА ' : '') + String(pl.pr.nick || 'ИГРОК').slice(0, 10), pl.x, pl.y - 24);
+        if (rm?.active && rm.mode === 'knockout') {
+          const hp = Math.max(0, Math.min(100, pl.pr.hp ?? 100));
+          m.fillStyle = '#1b202e'; m.fillRect(pl.x - 24, pl.y - 17, 48, 3.5);
+          m.fillStyle = hp > 45 ? '#3fb977' : '#e05252'; m.fillRect(pl.x - 24, pl.y - 17, 48 * (hp / 100), 3.5);
+        }
       }
     }
 
@@ -2041,6 +2170,7 @@
     m.textAlign = 'left'; m.font = '700 11px "JetBrains Mono",monospace';
     if (RT.mode === 'wash') { m.fillStyle = '#e4e8ef'; m.fillText('ТРИ ГРЯЗЬ ПАЛЬЦЕМ · ' + (RT.WS ? Math.round(100 * (1 - RT.WS.spots.length / RT.WS.n)) : 100) + '%', 12, 62); return; }
     const c = RT.C, jy = RT.jy, J = RT.J, dk = curCityDk();
+    const rm = window.NDOnline?.state?.room;
     m.fillStyle = '#eef2f7'; m.fillText(DIST[dk].full, 12, 56);
     if (S.set.ctl === 'joy' && jy.on) {
       const R2 = 48 * S.set.js; m.globalAlpha = S.set.al; m.strokeStyle = '#d99a38'; m.lineWidth = 2;
@@ -2053,10 +2183,26 @@
     m.fillStyle = tire < 30 ? '#e05252' : '#cfd6e0'; m.font = '700 9px "JetBrains Mono",monospace'; m.fillText(`ШИНЫ ${tire}%`, 14, yHud + 12);
     m.fillStyle = '#232838'; m.fillRect(14, yHud + 17, 92, 5); m.fillStyle = '#52a5e0'; m.fillRect(14, yHud + 17, 92 * c.n2, 5);
 
+    if (rm && rm.kind === 'city') {
+      const list = rm.members || [];
+      const boxW = 152, boxH = 26 + list.length * 15;
+      m.fillStyle = 'rgba(10,12,18,.86)'; rrect(m, w - boxW - 10, 50, boxW, boxH, 7); m.fill();
+      m.strokeStyle = rm.active ? '#c94552' : '#364059'; m.lineWidth = 1.2; m.stroke();
+      m.fillStyle = '#d99a38'; m.font = '700 8.5px "JetBrains Mono",monospace'; m.textAlign = 'left';
+      const title = `${rm.code} · ${MODE_NAMES[rm.mode] || 'ГОРОД'}${rm.active ? ' ' + rm.timeLeft + 'с' : ''}`;
+      m.fillText(title.slice(0, 22), w - boxW - 4, 64);
+      list.forEach((mem, k) => {
+        const isMe = mem.id === window.NDOnline.state.myId;
+        const tag = rm.active && rm.mode === 'tag' && rm.itId === mem.id ? ' [ВОДА]' : (rm.active && rm.mode === 'knockout' ? ` ${mem.hp ?? 100}HP` : (rm.active && rm.mode === 'tag' ? ` ${mem.score || 0}` : ''));
+        m.fillStyle = mem.alive === false ? '#6b7280' : (isMe ? '#6ee0a0' : '#dce2ed');
+        m.fillText(String(mem.nick || 'ИГРОК').slice(0, 10) + tag, w - boxW - 4, 80 + k * 15);
+      });
+    }
+
     if (J) {
       let t = (JN[J.k] || 'ЗАКАЗ') + ' · ' + Math.max(0, Math.ceil(J.t)) + 'c';
       if (J.k === 'checkpoints') t += ` · ТОЧКИ ${J.cpLeft}`;
-      m.fillStyle = J.k === 'chase' ? '#ff6b6b' : '#d99a38'; m.font = '700 11px "JetBrains Mono",monospace'; m.fillText(t, 12, 74);
+      m.fillStyle = J.k === 'chase' ? '#ff6b6b' : '#d99a38'; m.font = '700 11px "JetBrains Mono",monospace'; m.textAlign = 'left'; m.fillText(t, 12, 74);
     }
     if (RT.toastT > 0) {
       m.textAlign = 'center'; m.font = '700 14px "JetBrains Mono",monospace';
@@ -2107,7 +2253,7 @@
 
   window.NDR = {
     draw, cityStep, clearSpr, enterCity, exitCity, teleportToLoc,
-    startCityJob, startWash, triggerNearSpot, drawPlateCanvas,
+    startCityJob, startWash, triggerNearSpot, drawPlateCanvas, drawTopCar: carTop,
     spawnLaunchSmoke, spawnHazardSparks, getTrackHazards, setLowQuality,
     getWheelThumb, WHEEL_NAMES, MOTO_WHEEL_NAMES, PACK_COUNT, MOTO_COUNT
   };
