@@ -98,6 +98,7 @@
     ['Выполни 5 заказов', 'jobs', 5, 11000],
     ['Выиграй 3 онлайн-заезда', 'ow', 3, 22000]
   ];
+  const MODE_LABEL = { free: 'Свободная езда', tag: 'Догонялки', knockout: 'Вышибалы', cops: 'Побег от копов', tandem: 'Тандем-дрифт' };
 
   // ===== СОХРАНЕНИЕ =====
   const KEY = 'night_drag_v5';
@@ -204,9 +205,9 @@
   }
 
   const RT = {
-    mode: 'map', sheet: 'map', garOpen: false, garTab: 0, wsTab: 0, partCat: 0, tunSub: 0, styleSub: 0, shopSub: 0, clanSub: 0,
+    mode: 'map', sheet: 'map', garOpen: false, garTab: 0, wsTab: 0, partCat: 0, styleSub: 0, shopSub: 0, clanSub: 0, onlSub: 0,
     bossTab: 1, bossFilter: 'all', stkCat: 'logo', stkSel: -1, clanSearch: '', garYaw: 0,
-    R: null, T: 0, res: null, toast: '', toastT: 0, storyDlg: null,
+    R: null, T: 0, res: null, toast: '', toastT: 0, storyDlg: null, chalModal: null,
     dy: { run: false, p: 1, rpm: 1100, spin: 0, pitch: 0, flame: 0, boost: 0 },
     PARTS: [], MARKS: [], cityLoc: 0, cityScene: 'grid', C: null, J: null, N: [], COP: null, WS: null, nearSpot: null,
     cam: { x: 0, y: 0 }, zoom: 0.9, zb: 0.9, jy: { on: false, id: -1, x0: 0, y0: 0, x: 0, y: 0 }, K: {}
@@ -242,7 +243,7 @@
     x: 0, v: 0, z: 0, vz: 0, rpm: 1000, gear: 1, lock: 0, gas: false, brkOn: false, nit: false,
     slip: 0, slipLevel: 0, bog: 0, bumpSlip: 0, prevSlope: 0, bumpCD: 0,
     punctured: false, hitHaz: {},
-    launch: 0, spin: 0, pitch: 0, pv: 0, squat: 0, sv: 0, bounce: 0, bv: 0, sf: 0, infNit: false, chute: 0, tx: 0, tv: 0
+    launch: 0, spin: 0, pitch: 0, pv: 0, squat: 0, sv: 0, bounce: 0, bv: 0, sf: 0, infNit: false, chute: 0
   });
 
   function phys(o, dt, dk, wind = 0, isMe = false) {
@@ -396,20 +397,22 @@
     }
   }
 
-  // ===== НАВИГАЦИЯ (ГАРАЖ И АВТОМАСТЕРСКАЯ РАЗДЕЛЕНЫ) =====
+  // ===== НАВИГАЦИЯ =====
   const SHEET_TITLES = {
     bosses: 'ЧЁРНЫЙ СПИСОК И СЮЖЕТ', garage: 'МОЙ ГАРАЖ', workshop: 'АВТОМАСТЕРСКАЯ',
-    orders: 'ЗАКАЗЫ И КОНТРАКТЫ', shop: 'АВТОСАЛОН', clan: 'КЛАНЫ ИГРОКОВ',
-    online: 'ОНЛАЙН-ЛИГА', profile: 'ПРОФИЛЬ ПИЛОТА', settings: 'НАСТРОЙКИ И ГРАФИКА'
+    orders: 'ЗАКАЗЫ И КОНТРАКТЫ', shop: 'АВТОСАЛОН И ПОРТ', clan: 'КЛАНЫ ИГРОКОВ',
+    online: 'ОНЛАЙН, ДРУЗЬЯ И КОМНАТЫ', profile: 'ПРОФИЛЬ ПИЛОТА', settings: 'НАСТРОЙКИ И ГРАФИКА'
   };
 
   function openSheet(name) {
     if (RT.mode === 'city') window.NDR?.exitCity();
+    if (RT.mode === 'drift') window.NDDrift?.exit(false);
     if (name === 'garage' || name === 'workshop') syncGarageCar();
+    if (name === 'online') window.NDOnline?.requestRoomList();
     RT.mode = 'map'; RT.sheet = name || 'map';
     RT.garOpen = (RT.sheet === 'garage' || RT.sheet === 'workshop');
     RT.garTab = (RT.sheet === 'workshop' && RT.wsTab === 4) ? 4 : 0;
-    document.body.classList.add('mapmode'); document.body.classList.remove('inrace', 'city', 'poi-open');
+    document.body.classList.add('mapmode'); document.body.classList.remove('inrace', 'city', 'drift', 'poi-open');
     document.body.classList.toggle('sheet-open', RT.sheet !== 'map');
     document.body.classList.toggle('gar-open', RT.garOpen);
     if (RT.sheet !== 'map') { $('#poiCard').classList.add('hidden'); window.NDMap?.clearSelection(); }
@@ -420,6 +423,133 @@
   }
   function enterGarage() { openSheet('garage'); }
 
+  // ===== ГЛОБАЛЬНОЕ ОКНО ВЫЗОВА / ПРИГЛАШЕНИЯ ПОВЕРХ ВСЕГО (#alertPop) =====
+  function renderGlobalAlert() {
+    const el = $('#alertPop');
+    const ost = window.NDOnline?.state;
+    if (!el || !ost) return;
+
+    if (ost.incomingChallenge) {
+      const { ch, from } = ost.incomingChallenge;
+      const fCar = CARS[clampCar(from.car)] || CARS[0];
+      const isCarWager = ch.wagerType === 'car';
+      const canAccept = isCarWager ? (ownedCars().length >= 1) : (S.cash >= (ch.wagerAmt || 0));
+      el.classList.remove('hidden');
+      el.innerHTML = `<div class="card" style="border-color:${isCarWager ? 'var(--acc)' : 'var(--crim2)'}">
+        <div class="row"><h2>ВАМ ПРЕДЛОЖИЛИ ГОНКУ!</h2><span class="badge r3">${ch.dist || 402}м</span></div>
+        <div class="stat-grid">
+          <div class="stat-box"><span class="m">СОПЕРНИК</span><b>${from.nick}</b></div>
+          <div class="stat-box"><span class="m">РЕЙТИНГ</span><b>LV${from.lvl || 1} · ${from.elo || 1000}</b></div>
+          <div class="stat-box"><span class="m">МАШИНА</span><b>${fCar.n.slice(0, 14)}</b></div>
+          <div class="stat-box"><span class="m">МОЩНОСТЬ</span><b>${from.hp || 100} л.с.</b></div>
+        </div>
+        <div class="story-box mono" style="text-align:center;border-color:${isCarWager ? 'var(--acc)' : 'var(--grn)'}">
+          ${isCarWager
+            ? '<b style="color:var(--acc)">СТАВКА: НА МАШИНЫ (PINK SLIPS)</b><br><span class="m">Проигравший отдаёт свою текущую машину победителю!</span>'
+            : `СТАВКА: <b style="color:#6ee0a0">${ch.wagerAmt > 0 ? fmt$(ch.wagerAmt, ch.wagerAmt >= 1e6) : 'НА РЕЙТИНГ (БЕСПЛАТНО)'}</b>`}
+        </div>
+        ${!canAccept ? '<div class="m mono" style="color:#e05252;text-align:center">Недостаточно денег для этой ставки!</div>' : ''}
+        <div class="grid2">
+          <button class="b crim" data-al="ch_no" data-cid="${ch.id}">ОТКЛОНИТЬ</button>
+          <button class="b go" data-al="ch_ok" data-cid="${ch.id}" ${canAccept ? '' : 'disabled'}>ПРИНЯТЬ ▸</button>
+        </div>
+      </div>`;
+      return;
+    }
+
+    if (ost.incomingRoomInv) {
+      const inv = ost.incomingRoomInv;
+      el.classList.remove('hidden');
+      el.innerHTML = `<div class="card" style="border-color:var(--blu)">
+        <div class="row"><h2>ПРИГЛАШЕНИЕ ОТ ДРУГА</h2><span class="badge">${inv.code}</span></div>
+        <div class="m"><b style="color:#fff">${inv.from?.nick || 'Игрок'}</b> зовёт тебя в комнату: <b style="color:var(--acc)">${inv.kind === 'drift' ? 'СОВМЕСТНЫЙ ДРИФТ (КРЫША)' : ('ГОРОД · ' + (MODE_LABEL[inv.mode] || 'Свободная езда'))}</b></div>
+        <div class="grid2">
+          <button class="b" data-al="rm_no">ПОЗЖЕ</button>
+          <button class="b go" data-al="rm_ok" data-code="${inv.code}">ВОЙТИ В КОМНАТУ ▸</button>
+        </div>
+      </div>`;
+      return;
+    }
+
+    el.classList.add('hidden');
+  }
+
+  // ===== ОКНО ОТПРАВКИ ВЫЗОВА (ВЫБОР СТАВКИ: ДЕНЬГИ ИЛИ МАШИНА) =====
+  function openChallengeModal(targetId, targetNick, dk = 0) {
+    if (!S.o[S.cur]) { say('СНАЧАЛА ВЫБЕРИ МАШИНУ', 1.2); return; }
+    RT.chalModal = { targetId, targetNick: targetNick || 'Игрок', dk, dist: S.opt.d || 402, wagerType: 'cash', wagerAmt: 5000 };
+    renderChallengeModal();
+  }
+
+  function renderChallengeModal() {
+    const cm = RT.chalModal; if (!cm) return;
+    const el = $('#dlg'); el.classList.remove('hidden');
+    const isCar = cm.wagerType === 'car';
+    const curCar = CARS[S.cur] || CARS[0];
+    el.innerHTML = `<div class="card" style="border-color:${isCar ? 'var(--acc)' : 'var(--crim2)'}">
+      <div class="row"><h2>ВЫЗОВ: ${cm.targetNick}</h2><span class="badge">LIVE 1v1</span></div>
+      <div class="pills">
+        <button class="b ${cm.dist === 402 ? 'on' : ''}" data-cm="d" data-v="402">402 м</button>
+        <button class="b ${cm.dist === 804 ? 'on' : ''}" data-cm="d" data-v="804">804 м</button>
+      </div>
+      <div class="pills">
+        <button class="b ${!isCar ? 'on' : ''}" data-cm="wt" data-v="cash">НА ДЕНЬГИ ($)</button>
+        <button class="b ${isCar ? 'on' : ''}" data-cm="wt" data-v="car">НА МАШИНУ (PINK SLIPS)</button>
+      </div>
+      ${isCar
+        ? `<div class="story-box" style="border-color:var(--acc)">Ты ставишь <b style="color:#fff">${curCar.n}</b> против машины соперника. Победитель забирает машину проигравшего!</div>`
+        : `<div class="m mono">Сумма ставки (у тебя ${fmt$(S.cash, S.cash >= 1e6)}):</div>
+           <input class="text-input" id="cm-amt" type="number" min="0" value="${cm.wagerAmt}">
+           <div class="grid4">
+             <button class="b" style="padding:5px 2px;font-size:9.5px" data-cm="amt" data-v="0">БЕЗ $</button>
+             <button class="b" style="padding:5px 2px;font-size:9.5px" data-cm="amt" data-v="5000">$5K</button>
+             <button class="b" style="padding:5px 2px;font-size:9.5px" data-cm="amt" data-v="25000">$25K</button>
+             <button class="b" style="padding:5px 2px;font-size:9.5px" data-cm="amt" data-v="100000">$100K</button>
+           </div>`}
+      <div class="grid2">
+        <button class="b" data-dl="close">ОТМЕНА</button>
+        <button class="b crim" data-cm="send">ОТПРАВИТЬ ВЫЗОВ ▸</button>
+      </div>
+    </div>`;
+  }
+
+  // ===== ПАНЕЛЬ УПРАВЛЕНИЯ КОМНАТОЙ В ГОРОДЕ / ДРИФТЕ =====
+  function updateCityRoomBar() {
+    const bar = $('#cityRoomBar'); if (!bar) return;
+    const ost = window.NDOnline?.state, rm = ost?.room;
+    if (RT.mode !== 'city' || !rm || rm.kind !== 'city') { bar.classList.add('hidden'); return; }
+    const isHost = rm.host === ost.myId;
+    bar.classList.remove('hidden');
+    if (isHost) {
+      bar.innerHTML = `<button class="b ${rm.mode === 'free' ? 'on' : ''}" style="padding:4px 7px;font-size:9px" data-rm="mode" data-v="free">СВОБ.</button>
+        <button class="b ${rm.mode === 'tag' ? 'on' : ''}" style="padding:4px 7px;font-size:9px" data-rm="mode" data-v="tag">ДОГОНЯЛКИ</button>
+        <button class="b ${rm.mode === 'knockout' ? 'on' : ''}" style="padding:4px 7px;font-size:9px" data-rm="mode" data-v="knockout">ВЫШИБАЛЫ</button>
+        <button class="b ${rm.mode === 'cops' ? 'on' : ''}" style="padding:4px 7px;font-size:9px" data-rm="mode" data-v="cops">КОПЫ</button>
+        ${rm.mode !== 'free' && !rm.active ? '<button class="b go" style="padding:4px 9px;font-size:9px" data-rm="start">СТАРТ ▸</button>' : ''}`;
+    } else {
+      bar.innerHTML = `<span class="badge">КОМНАТА ${rm.code} · ${MODE_LABEL[rm.mode] || 'Город'}</span>`;
+    }
+  }
+
+  function openCoopQuickModal(kind) {
+    const ost = window.NDOnline?.state, rm = ost?.room;
+    const el = $('#dlg'); el.classList.remove('hidden');
+    const onlineFriends = (ost?.friends || []).filter(f => f.online);
+    el.innerHTML = `<div class="card" style="border-color:var(--blu)">
+      <div class="row"><h2>${kind === 'drift' ? 'КОМНАТА ДРИФТА' : 'КОМНАТА ГОРОДА'}</h2><span class="badge">${rm ? rm.code + ' (' + rm.members.length + '/4)' : 'СОЛО'}</span></div>
+      ${rm ? `<div class="m">Код комнаты: <b class="mono" style="color:var(--acc);font-size:13px">${rm.code}</b> · Игроков: ${rm.members.length}/4</div>
+        ${rm.host === ost.myId ? `<button class="b go" data-rm="start">ЗАПУСТИТЬ РАУНД (${MODE_LABEL[rm.mode] || 'ТАНДЕМ'}) ▸</button>` : '<div class="m">Ждём старта от хоста комнаты...</div>'}
+        <div class="m" style="margin-top:4px">Пригласить друзей онлайн:</div>
+        ${onlineFriends.length ? onlineFriends.map(f => `<div class="row"><span class="m mono"><span class="dot-on"></span> ${f.nick}</span><button class="b on" style="padding:4px 8px;font-size:9.5px" data-rm="inv" data-v="${f.id}">ПОЗВАТЬ</button></div>`).join('') : '<div class="m">Нет друзей онлайн — передай им код <b class="mono">' + rm.code + '</b>!</div>'}
+        <button class="b crim" data-rm="leave">ВЫЙТИ ИЗ КОМНАТЫ</button>`
+      : `<div class="m">Создай комнату до 4 друзей, чтобы кататься вместе!</div>
+        <button class="b go" data-rm="create" data-k="${kind}">СОЗДАТЬ КОМНАТУ (${kind === 'drift' ? 'ДРИФТ' : 'ГОРОД'})</button>
+        <div class="row"><input class="text-input" id="rm-code-q" maxlength="4" placeholder="Код комнаты (ABCD)"><button class="b on" data-rm="joinq">ВОЙТИ</button></div>`}
+      <button class="b" data-dl="close">ЗАКРЫТЬ</button>
+    </div>`;
+  }
+
+  // ===== ДИАЛОГИ С БОССАМИ И СЮЖЕТОМ =====
   function rpgDialogHTML(charObj, titleTag, quote, subText, hasNextTri) {
     return `<div class="rpg-stage">
       <div class="rpg-char">${safeBossFullBody(charObj)}</div>
@@ -521,8 +651,8 @@
     document.body.classList.add('poi-open'); el.classList.remove('hidden');
     let btnHtml = '';
     if (p.kind === 'garage') btnHtml = '<div class="grid2"><button class="b on" data-poi="garage">МОЙ ГАРАЖ</button><button class="b crim" data-poi="workshop">МАСТЕРСКАЯ</button></div>';
-    else if (p.kind === 'shop') btnHtml = '<button class="b blu" data-poi="shop">ОТКРЫТЬ САЛОН</button>';
-    else if (p.kind === 'online') btnHtml = '<button class="b go" data-poi="online">ОНЛАЙН-ЛИГА</button>';
+    else if (p.kind === 'shop') btnHtml = '<div class="grid2"><button class="b blu" data-poi="shop">АВТОСАЛОН</button><button class="b on" data-poi="port">КОНТЕЙНЕРЫ</button></div>';
+    else if (p.kind === 'online') btnHtml = '<button class="b go" data-poi="online">ОНЛАЙН И ДРУЗЬЯ</button>';
     else if (p.kind === 'story' && p.storyEp) btnHtml = `<button class="b on" data-poi="story" data-ep="${p.storyEp.id}" ${p.locked ? 'disabled' : ''}>${p.locked ? 'НУЖНО ★' + p.reqRep : 'НАЧАТЬ СЮЖЕТ ▸'}</button>`;
     else if (p.kind === 'boss' && p.boss) btnHtml = `<button class="b crim" data-poi="boss" data-bid="${p.boss.id}">ПОГОВОРИТЬ И ВЫЗВАТЬ ▸</button>`;
     else if (p.kind === 'order' && p.order) btnHtml = `<button class="b go" data-poi="order" data-oid="${p.order.id}" ${p.locked || !S.o[S.cur] ? 'disabled' : ''}>ПРИНЯТЬ ЗАКАЗ</button>`;
@@ -547,6 +677,7 @@
         <button class="b crim" data-poi="race" data-dk="${dk}" ${open && S.o[S.cur] ? '' : 'disabled'}>${fogLocked ? 'В ТУМАНЕ' : (open ? 'ДРАГ · ' + fmt$(streetBasePrize(dk), true) : 'РЕП ★' + d.rep)}</button>
         <button class="b on" data-poi="city" data-dk="${dk}" ${open && S.o[S.cur] ? '' : 'disabled'}>ЕЗДА ПО ГОРОДУ</button>
       </div>
+      ${d.id === 'port' ? '<button class="b go" data-poi="port">ОТКРЫТЬ АУКЦИОН КОНТЕЙНЕРОВ ▸</button>' : ''}
     </div>`;
   }
 
@@ -556,7 +687,10 @@
     el.innerHTML = `<div class="card" style="border-color:var(--blu);background:#121622">
       <div class="row"><div><h2>${pl.clan ? `<span class="ctag" style="background:${pl.clanCol || '#2d6ea3'}">[${pl.clan}]</span> ` : ''}${pl.nick}</h2><div class="m mono">LV${pl.lvl || 1} · ELO ${pl.elo || 1000} · ${locN}</div></div><button class="b" style="padding:4px 8px" data-poi="close">✕</button></div>
       <div class="m mono">Техника: <b style="color:#fff">${carN}</b> (${pl.hp || 100} л.с.)</div>
-      <button class="b crim" data-poi="chal" data-pid="${pl.id}" data-dk="${pl.loc || 0}" ${S.o[S.cur] ? '' : 'disabled'}>ВЫЗВАТЬ НА ОНЛАЙН-ДУЭЛЬ ▸</button>
+      <div class="grid2">
+        <button class="b crim" data-poi="chal" data-pid="${pl.id}" data-pnick="${pl.nick}" data-dk="${pl.loc || 0}" ${S.o[S.cur] ? '' : 'disabled'}>ВЫЗОВ 1v1 ▸</button>
+        <button class="b blu" data-poi="addfr" data-pnick="${pl.nick}">+ В ДРУЗЬЯ</button>
+      </div>
     </div>`;
   }
 
@@ -606,24 +740,16 @@
     say((fromNet ? 'ПОДАРОК ОТ АДМИНА: ' : 'ПОЛУЧЕНО: ') + desc, 2.5); ui(); return true;
   }
 
-  // ===== КЕЙСЫ: УЛУЧШЕННАЯ РУЛЕТКА СО СВЕЧЕНИЕМ И БЛИКОМ =====
-  function makePartItem(u, tier) {
-    return { kind: 'part', id: Date.now() + Math.random(), u, tier, name: UP[u][3][tier], sell: RAR[tier][3] };
-  }
-  function rollPart(tier) {
-    const u = Math.floor(Math.random() * UP.length);
-    return makePartItem(u, tier);
-  }
+  // ===== КЕЙСЫ: УЛУЧШЕННАЯ РУЛЕТКА СО СВЕЧЕНИЕМ =====
+  function makePartItem(u, tier) { return { kind: 'part', id: Date.now() + Math.random(), u, tier, name: UP[u][3][tier], sell: RAR[tier][3] }; }
+  function rollPart(tier) { return makePartItem(Math.floor(Math.random() * UP.length), tier); }
   function rollCarByTier(tier, hyper) {
     const ranges = hyper ? [[0, 450000], [450001, 12000000], [12000001, 95000000], [95000001, 1500000000]] : [[0, 65000], [65001, 450000], [450001, 12000000], [12000001, 1500000000]];
     const [loP, hiP] = ranges[tier];
     let pool = CARS.map((c, i) => i).filter(i => CARS[i].pr > 0 && CARS[i].pr >= loP && CARS[i].pr <= hiP);
     if (!pool.length) pool = CARS.map((c, i) => i).filter(i => CARS[i].pr > 0);
     const weighted = [];
-    pool.forEach(idx => {
-      const w = CARS[idx].pr >= 200000000 ? 1 : 5;
-      for (let k = 0; k < w; k++) weighted.push(idx);
-    });
+    pool.forEach(idx => { const w = CARS[idx].pr >= 200000000 ? 1 : 5; for (let k = 0; k < w; k++) weighted.push(idx); });
     const ci = weighted[Math.floor(Math.random() * weighted.length)];
     return { kind: 'car', ci, tier, name: CARS[ci].n, pr: CARS[ci].pr };
   }
@@ -702,6 +828,9 @@
   // ===== ЗАПУСК И ФИНИШ ЗАЕЗДА =====
   function startRace(bossObj, rv) {
     if (!S.o[S.cur] && !(rv && rv.intro)) return;
+    if (RT.mode === 'city') window.NDR?.exitCity();
+    if (RT.mode === 'drift') window.NDDrift?.exit(false);
+
     const s = stats(S.cur), q = st(S.cur), mx = CARS[S.cur].rpmMax || 7800;
     let dk = rv?.dk ?? DIST.reduce((acc, d, k) => (S.rep >= d.rep && (S.storyEp || 0) >= (d.unlockEp || 0) ? k : acc), 0);
     let ci = 0, oh = 100, ow = 1200, pr = streetBasePrize(dk), nm = 'Уличный гонщик', oppCol = null, dist = rv?.dist ?? S.opt.d, wetR = rv?.wet ?? S.opt.wet;
@@ -722,14 +851,15 @@
       me, ai, ci, boss: bossObj || null, rv: rv || null, dk, tod: getTimeOfDay(dk, false), wind: Math.round((Math.random() - 0.5) * 6),
       nm, pr, D: dist, wet: wetR, ph: 'stage', t: 0, clock: 0, aiReact: bossObj ? (0.12 + bossObj.rank * 0.003) : (0.18 + Math.random() * 0.13),
       ta: !!(rv && rv.ta), pb: rv && rv.ta ? (S.ta[dk]?.t || 0) : 0, online: !!(rv && rv.online), live: !!(rv && rv.live),
+      startAt: rv?.startAt || 0, wagerType: rv?.wagerType || 'cash', wagerAmt: rv?.wagerAmt || 0, wagerSettled: false,
       oppCol, oppExt: rv?.oppExt, oppPlate: rv?.oppPlate, oppElo: rv?.elo, oppClan: rv?.clan || '', oppClanCol: rv?.clanCol || '#465066',
       myNick: S.nick, myClan: S.clan?.tag || '', myClanCol: S.clan?.col || '#465066', myPlate: q.plate,
       myT: 0, aiT: 0, t100: 0, trap: 0, perf: 0, startTxt: '—', zoom: 1, pf: false, finT: 0, wear: 0
     };
     RT.PARTS.length = 0; RT.MARKS.length = 0; RT.garOpen = false; RT.mode = 'race'; RT.res = null;
-    document.body.classList.remove('mapmode', 'sheet-open', 'gar-open', 'city', 'poi-open');
+    document.body.classList.remove('mapmode', 'sheet-open', 'gar-open', 'city', 'drift', 'poi-open');
     document.body.classList.add('inrace');
-    $('#poiCard').classList.add('hidden'); $('#dlg').classList.add('hidden');
+    $('#poiCard').classList.add('hidden'); $('#dlg').classList.add('hidden'); $('#alertPop').classList.add('hidden');
     window.NDMap?.setActive(false);
     window.NDAudio?.init(); window.NDAudio?.setEngineType(CARS[S.cur].eng);
     window.NDOnline?.pushPresence(dk, 'race');
@@ -764,7 +894,16 @@
     if (!(R.rv && R.rv.intro)) wearTires(S.cur, (R.D === 804 ? 9 : 5.5) + R.wear);
     S.r++;
 
-    if (R.live) window.NDOnline?.submitRaceFinish({ time: my });
+    if (R.live) {
+      window.NDOnline?.submitRaceFinish({ time: my });
+      // Финальный расчёт ставки в Live-гонке приходит от сервера (onServerRaceResult), здесь показываем предварительный итог
+      RT.res = { win, pr: 0, my, op, ta: false, medal: '', online: true, live: true, eloDelta: 0, wagerTxt: 'Ожидание финиша соперника...', storyEp: null, bossQuote: '', trap: R.trap || Math.round(me.v * 3.6), t100: R.t100, perf: R.perf, startTxt: R.startTxt, dropTxt: '', tireLeft: Math.round(st(S.cur).tire) };
+      me.gas = false; me.nit = false; me.brkOn = true;
+      if (st(S.cur).ext.sp === 4 && me.v > 25 && !CARS[S.cur].bike) me.chute = 1;
+      R.ph = 'finish'; R.finT = 0;
+      save(); ui();
+      return;
+    }
 
     if (R.rv && R.rv.storyEp != null) {
       const ep = STORY_EPISODES[R.rv.storyEp];
@@ -805,7 +944,6 @@
     S.xp += win ? 44 : 12;
     if (win && S.clan) S.clan.rep = (S.clan.rep || 0) + 5;
     window.NDAudio?.beep(win ? 880 : 180, win ? 0.2 : 0.35, win ? 'triangle' : 'sawtooth');
-    if (!R.live) window.NDOnline?.leaveRace();
     save(); window.NDMap?.refreshPOIs();
     me.gas = false; me.nit = false; me.brkOn = true; ai.gas = false; ai.brkOn = true;
     if (st(S.cur).ext.sp === 4 && me.v > 25 && !CARS[S.cur].bike) me.chute = 1;
@@ -813,6 +951,7 @@
     R.ph = 'finish'; R.finT = 0; ui();
   }
 
+  // ===== ГЛАВНЫЙ ЦИКЛ =====
   let last = performance.now(), lastIdleTick = 0;
   function frame(now) {
     requestAnimationFrame(frame);
@@ -825,7 +964,9 @@
     const rawDt = Math.min((now - last) / 1000, 0.05); last = now; RT.T += rawDt; RT.toastT -= rawDt;
     const dy = RT.dy, R = RT.R;
 
-    if (RT.garOpen && RT.garTab === 4) {
+    if (RT.mode === 'drift') {
+      window.NDDrift?.step(rawDt);
+    } else if (RT.garOpen && RT.garTab === 4) {
       const mx = CARS[S.cur].rpmMax || 7800;
       if (dy.run) {
         dy.p = Math.min(1, dy.p + rawDt * 0.26); dy.rpm = 1200 + dy.p * (mx - 1200);
@@ -846,7 +987,15 @@
         if (rem < 24 && rem > -4 && gap < 12) { tScale = 0.22; zTgt = 1.72; R.pf = true; } else R.pf = false;
       } else R.pf = false;
       R.zoom += (zTgt - R.zoom) * Math.min(1, rawDt * 6);
-      const dt = rawDt * tScale; stepParts(dt); R.t += dt;
+      const dt = rawDt * tScale; stepParts(dt);
+
+      // Синхронизированный таймер обратного отсчёта в Live-гонке
+      if (R.live && R.startAt && R.ph === 'stage') {
+        const untilGo = (R.startAt - window.NDOnline.serverNow()) / 1000;
+        R.t = Math.max(0, 2.6 - untilGo);
+      } else {
+        R.t += dt;
+      }
 
       if (R.ph === 'stage') {
         me.rpm += ((me.gas ? 9000 : -5000)) * dt; me.rpm = Math.max(1000, Math.min(me.max, me.rpm));
@@ -855,7 +1004,7 @@
           window.NDR?.spawnLaunchSmoke(S.cur, me.x, 4, 0.58, trackGripAt(R.dk, 0).type, true);
         } else { me.pitch *= 0.85; me.squat *= 0.85; me.slipLevel *= 0.8; }
         R.bp = R.bp || 0; for (const bt of [1, 1.5, 2]) if (R.t > bt && R.bp < bt) { R.bp = bt; window.NDAudio?.beep(440, 0.12); }
-        if (R.t > 2.6) {
+        if (R.t >= 2.6) {
           window.NDAudio?.beep(880, 0.32); buzz('heavy'); R.ph = 'go'; me.launch = me.rpm;
           const r = me.rpm / me.max, tirePen = st(S.cur).tire < 30 ? -0.08 : 0, slLim = 0.78 + 0.02 * me.clt + 0.02 * me.sus + tirePen;
           if (r > slLim) { me.slip = Math.max(0.55, 1.25 - 0.1 * me.sus); me.pv -= 0.35; me.sv += 4.5; R.wear += 3.0; R.startTxt = 'ПРОБУКСОВКА'; say('МОЩНЫЙ БУКС!'); }
@@ -865,18 +1014,43 @@
         }
       } else if (R.ph === 'go') {
         R.clock += dt;
-        if (R.live) { ai.x += (ai.tx - ai.x) * Math.min(1, rawDt * 14); ai.v += (ai.tv - ai.v) * Math.min(1, rawDt * 14); ai.spin += ai.v * dt * 1.9; }
-        else if (!R.ta) { ai.gas = R.clock > R.aiReact; if (ai.rpm > ai.max * 0.93 && ai.gear < ai.maxG) shiftUp(ai, false); phys(ai, dt, R.dk, R.wind, false); }
+        if (R.live) {
+          // Плавная интерполяция соперника по буферу снимков (никаких рывков и телепортов!)
+          const snap = window.NDOnline?.sampleRaceOpp?.();
+          if (snap) {
+            const blend = Math.min(1, rawDt * 18);
+            ai.x += (snap.x - ai.x) * blend;
+            ai.v += (snap.v - ai.v) * blend;
+            ai.rpm += ((snap.rpm || 1200) - ai.rpm) * blend;
+            ai.gear = snap.g || 1;
+            ai.nit = !!snap.n;
+            ai.brkOn = !!snap.b;
+            ai.pitch += ((snap.pt || 0) - ai.pitch) * blend;
+            ai.bounce += ((snap.bn || 0) - ai.bounce) * blend;
+            if (snap.fin && !R.aiT) R.aiT = snap.fin;
+          } else {
+            ai.x += ai.v * dt;
+          }
+          ai.spin += ai.v * dt * 1.9;
+        } else if (!R.ta) {
+          ai.gas = R.clock > R.aiReact;
+          if (ai.rpm > ai.max * 0.93 && ai.gear < ai.maxG) shiftUp(ai, false);
+          phys(ai, dt, R.dk, R.wind, false);
+        }
         phys(me, dt, R.dk, R.wind, true);
-        if (R.live) window.NDOnline?.sendRaceState({ x: me.x, v: me.v, rpm: me.rpm, g: me.gear, n: me.nit, b: me.brkOn, pt: me.pitch, bn: me.bounce, fin: R.myT });
+        if (R.live) window.NDOnline?.sendRaceState({ x: +me.x.toFixed(2), v: +me.v.toFixed(2), rpm: Math.round(me.rpm), g: me.gear, n: me.nit ? 1 : 0, b: me.brkOn ? 1 : 0, pt: +me.pitch.toFixed(3), bn: +me.bounce.toFixed(2), fin: R.myT });
         if (!R.t100 && me.v * 3.6 >= 100) R.t100 = R.clock;
         if ((me.nit || me.sf > 0.14 || (me.gas && me.rpm > me.max * 0.96)) && Math.random() < 0.85) addPart(me.x - CARS[S.cur].len * 0.96, -3, -30, (Math.random() - 0.5) * 14, 0.16, me.nit ? '#6cf' : '#ff9a33', 4.2, 'dot', 0);
-        if (me.x >= R.D && !R.myT) { R.myT = R.clock; R.trap = Math.round(me.v * 3.6); if (R.live) window.NDOnline?.sendRaceState({ x: me.x, v: me.v, rpm: me.rpm, g: me.gear, n: me.nit, b: 1, pt: 0, bn: 0, fin: R.myT }, true); }
+        if (me.x >= R.D && !R.myT) { R.myT = R.clock; R.trap = Math.round(me.v * 3.6); if (R.live) window.NDOnline?.sendRaceState({ x: R.D, v: me.v, rpm: me.rpm, g: me.gear, n: 0, b: 1, pt: 0, bn: 0, fin: R.myT }, true); }
         if (!R.ta && !R.live && ai.x >= R.D && !R.aiT) R.aiT = R.clock;
-        if (R.ta) { if (R.myT) resolveFinish(); } else if (R.myT && (R.aiT || !R.pf || me.x >= R.D + 10)) resolveFinish();
+        if (R.ta || R.live) { if (R.myT) resolveFinish(); } else if (R.myT && (R.aiT || !R.pf || me.x >= R.D + 10)) resolveFinish();
       } else if (R.ph === 'finish') {
         R.finT += rawDt; me.gas = false; me.brkOn = me.v > 0.3; ai.gas = false; ai.brkOn = ai.v > 0.3;
         phys(me, rawDt, R.dk, 0, true); if (!R.ta && !R.live) phys(ai, rawDt, R.dk, 0, false);
+        if (R.live) {
+          const snap = window.NDOnline?.sampleRaceOpp?.();
+          if (snap) { ai.x += (snap.x - ai.x) * Math.min(1, rawDt * 12); ai.v = snap.v || 0; ai.spin += ai.v * rawDt * 1.9; }
+        }
       }
       window.NDAudio?.updateEngine({
         on: R.ph !== 'finish' || me.v > 5, type: CARS[S.cur].eng, maxRpm: me.max, rpm: me.rpm, speed: me.v,
@@ -896,19 +1070,22 @@
     S.cars = Object.keys(S.o).length; S.lvl = lvl();
     const navKey = RT.sheet === 'workshop' ? 'garage' : RT.sheet;
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.sh === navKey));
+    updateCityRoomBar();
+    renderGlobalAlert();
 
     const qSt = $('#qStory');
-    if (qSt) { const epN = S.storyEp || 0; qSt.textContent = epN < STORY_EPISODES.length ? `СЮЖЕТ ${epN + 1}/${STORY_EPISODES.length} ▸` : 'БОССЫ ▸'; }
+    if (qSt) { const epN = S.storyEp || 0; qSt.textContent = epN < STORY_EPISODES.length ? `СЮЖЕТ ${epN + 1}` : 'БОССЫ'; }
 
     if (RT.mode === 'race') {
       const res = RT.res, R = RT.R, rp = $('#racePanel');
       if (res) {
         const gapStr = res.ta ? `Медаль: ${res.medal}` : `Отрыв: ${res.my <= res.op ? '-' : '+'}${Math.abs(res.my - res.op).toFixed(3)}с`;
-        rp.innerHTML = `<div class="card"><div class="row"><h2 style="font-size:15px;color:${res.win ? '#3fb977' : '#e05252'}">${res.ta ? res.medal : (res.win ? 'ПОБЕДА В ЗАЕЗДЕ' : 'ПОРАЖЕНИЕ')}</h2><span class="badge mono">${res.pr ? '+' + fmt$(res.pr) : '$0'}${S.streak > 1 && res.win ? ` · СЕРИЯ ×${streakMult().toFixed(2)}` : ''}</span></div>
+        rp.innerHTML = `<div class="card"><div class="row"><h2 style="font-size:15px;color:${res.win ? '#3fb977' : '#e05252'}">${res.ta ? res.medal : (res.win ? 'ПОБЕДА В ЗАЕЗДЕ' : 'ПОРАЖЕНИЕ')}</h2><span class="badge mono">${res.pr ? '+' + fmt$(res.pr, res.pr >= 1e6) : (res.eloDelta ? (res.eloDelta > 0 ? '+' : '') + res.eloDelta + ' ELO' : '$0')}</span></div>
+        ${res.wagerTxt ? `<div class="story-box mono" style="padding:8px;border-color:var(--acc);color:var(--acc)">${res.wagerTxt}</div>` : ''}
         ${res.bossQuote ? `<div class="story-box" style="padding:8px">«${res.bossQuote}»</div>` : ''}
         <div class="stat-grid">
           <div class="stat-box"><span class="m">ТВОЁ ВРЕМЯ</span><b>${res.my.toFixed(3)}c</b></div>
-          <div class="stat-box"><span class="m">${res.ta ? 'РЕКОРД' : 'СОПЕРНИК'}</span><b>${res.ta ? (S.ta[R.dk]?.t || res.my).toFixed(3) + 'c' : res.op.toFixed(3) + 'c'}</b></div>
+          <div class="stat-box"><span class="m">${res.ta ? 'РЕКОРД' : 'СОПЕРНИК'}</span><b>${res.ta ? (S.ta[R.dk]?.t || res.my).toFixed(3) + 'c' : (res.op < 900 ? res.op.toFixed(3) + 'c' : 'ЖДЁМ...')}</b></div>
           <div class="stat-box"><span class="m">0–100 КМ/Ч</span><b>${res.t100 ? res.t100.toFixed(2) + 'c' : '—'}</b></div>
           <div class="stat-box"><span class="m">ФИНИШ</span><b>${res.trap} км/ч</b></div>
           <div class="stat-box"><span class="m">СТАРТ</span><b>${res.startTxt}</b></div>
@@ -916,7 +1093,7 @@
         </div>
         <div class="m mono">${gapStr}${res.dropTxt ? ` · <b style="color:var(--acc)">ДРОП: ${res.dropTxt}</b>` : ''}</div>
         ${res.storyEp != null ? '<button class="b go" data-a="storypost">ПРОДОЛЖИТЬ СЮЖЕТ ▸</button>'
-          : `<div class="grid2"><button class="b" data-a="exit">НА КАРТУ</button><button class="b crim" data-a="again">${R.online ? 'НОВЫЙ ОНЛАЙН' : 'ЕЩЁ РАЗ'}</button></div>`}</div>`;
+          : `<div class="grid2"><button class="b" data-a="exit">НА КАРТУ</button><button class="b crim" data-a="again">${R.online ? 'В ОНЛАЙН' : 'ЕЩЁ РАЗ'}</button></div>`}</div>`;
       } else {
         rp.innerHTML = `<div class="race-bar">
           <canvas id="gg" style="width:100%;height:132px;flex-shrink:0;background:#0c0f16;border:2px solid var(--line);border-radius:10px"></canvas>
@@ -934,7 +1111,7 @@
       return;
     }
 
-    if (RT.sheet === 'map') return;
+    if (RT.sheet === 'map' || RT.mode === 'city' || RT.mode === 'drift') return;
     $('#sheetTitle').textContent = SHEET_TITLES[RT.sheet] || 'МЕНЮ';
     const body = $('#sheetBody'), ost = window.NDOnline.state;
     const mine = ownedCars();
@@ -943,11 +1120,7 @@
     const pathTxt = S.align > 1 ? 'ПУТЬ ЧЕСТИ' : (S.align < -1 ? 'ПУТЬ СИНДИКАТА' : 'НЕЙТРАЛЬНЫЙ ПУТЬ');
     let h = '';
 
-    if (ost.incomingChallenge) {
-      const ic = ost.incomingChallenge;
-      h += `<div class="card" style="border-color:var(--acc)"><div class="row"><b>ВЫЗОВ ОТ ${ic.from.nick}</b><span class="badge">${(DIST[ic.ch.dk] || DIST[0]).n}</span></div><div class="grid2"><button class="b go" data-chrep="1" data-cid="${ic.ch.id}">ПРИНЯТЬ</button><button class="b crim" data-chrep="0" data-cid="${ic.ch.id}">ОТКЛОНИТЬ</button></div></div>`;
-    }
-
+    // 1. БОССЫ И СЮЖЕТ
     if (RT.sheet === 'bosses') {
       const epDone = S.storyEp || 0, defCnt = Object.keys(S.bossDef).filter(k => S.bossDef[k]).length;
       h += `<div class="pills"><button class="b ${RT.bossTab === 1 ? 'on' : ''}" data-a="btab" data-v="1">30 БОССОВ (${defCnt}/${BOSSES.length})</button><button class="b ${RT.bossTab === 0 ? 'on' : ''}" data-a="btab" data-v="0">СЮЖЕТ (${epDone}/${STORY_EPISODES.length})</button></div>`;
@@ -985,7 +1158,7 @@
       }
     }
 
-    // ===== ПОЛНОЦЕННЫЙ ГАРАЖ (ТОЛЬКО СВОЯ ТЕХНИКА + ВЫХОД В АВТОМАСТЕРСКУЮ) =====
+    // 2. ПОЛНОЦЕННЫЙ ГАРАЖ
     if (RT.sheet === 'garage') {
       if (!mine.length) {
         h += '<div class="card"><h2>ГАРАЖ ПУСТ</h2><div class="m">Загляни в Автосалон или начни сюжет, чтобы получить первую машину.</div><button class="b go" data-a="goshop">ОТКРЫТЬ АВТОСАЛОН</button></div>';
@@ -1020,22 +1193,10 @@
             <b>АВТОМАСТЕРСКАЯ ▸</b>
             <span>Магазин деталей, установка (${S.inv.length} на складе), КПП, стайлинг и диностенд</span>
           </button>
-          <button class="gar-tile" data-a="race">
-            <b>БЫСТРЫЙ ДРАГ</b>
-            <span>Сразу на стартовую линию</span>
-          </button>
-          <button class="gar-tile" data-a="gocity">
-            <b>ВЫЕХАТЬ В ГОРОД</b>
-            <span>Свободная езда и заказы</span>
-          </button>
-          <button class="gar-tile" data-a="openws" data-v="1">
-            <b>МАГАЗИН ДЕТАЛЕЙ</b>
-            <span>Покупка конкретных запчастей</span>
-          </button>
-          <button class="gar-tile" data-a="openws" data-v="3">
-            <b>СТАЙЛИНГ И ДИСКИ</b>
-            <span>Покраска, диски, наклейки, номера</span>
-          </button>
+          <button class="gar-tile" data-a="race"><b>БЫСТРЫЙ ДРАГ</b><span>Сразу на стартовую линию</span></button>
+          <button class="gar-tile" data-a="godrift"><b>2.5D ДРИФТ-АРЕНА</b><span>Крыша паркинга + тандем</span></button>
+          <button class="gar-tile" data-a="openws" data-v="1"><b>МАГАЗИН ДЕТАЛЕЙ</b><span>Покупка конкретных запчастей</span></button>
+          <button class="gar-tile" data-a="openws" data-v="3"><b>СТАЙЛИНГ И ДИСКИ</b><span>Покраска, диски, наклейки, номера</span></button>
         </div>
 
         <div class="card">
@@ -1053,7 +1214,7 @@
       }
     }
 
-    // ===== ОТДЕЛЬНАЯ АВТОМАСТЕРСКАЯ =====
+    // 3. АВТОМАСТЕРСКАЯ
     if (RT.sheet === 'workshop') {
       if (!mine.length) {
         h += '<div class="card"><h2>НЕТ МАШИНЫ</h2><button class="b go" data-a="goshop">В АВТОСАЛОН</button></div>';
@@ -1078,12 +1239,10 @@
                 : `<div class="row"><span class="m mono">Нет детали на складе</span><button class="b" style="padding:5px 8px;font-size:9.5px" data-a="buycat" data-v="${k}">В МАГАЗИН ▸</button></div>`)}</div>`;
           }).join('');
         } else if (wt === 1) {
-          // МАГАЗИН КОНКРЕТНЫХ ДЕТАЛЕЙ
-          const cat = RT.partCat || 0;
-          const curNodeLv = q.u[cat] || 0;
+          const cat = RT.partCat || 0, curNodeLv = q.u[cat] || 0;
           h += `<div class="card">
             <div class="row"><h2>МАГАЗИН ЗАПЧАСТЕЙ</h2><span class="badge mono">СКЛАД: ${S.inv.length}</span></div>
-            <div class="m">Выбери узел и купи нужную деталь. Купленная деталь попадает на склад (можно сразу установить на авто).</div>
+            <div class="m">Покупай конкретные детали на склад и сразу устанавливай на свой автомобиль.</div>
             <div class="pills" style="flex-wrap:wrap">${UP.map((u, k) => `<button class="b ${cat === k ? 'on' : ''}" style="flex:0 1 auto;padding:5px 7px" data-a="pcat" data-v="${k}">${u[0]}</button>`).join('')}</div>
           </div>
           <div class="card">
@@ -1123,38 +1282,27 @@
               const curMRim = q.ext.mrim ?? 1, mNames = window.NDR?.MOTO_WHEEL_NAMES || [];
               h += `<div class="card"><div class="row"><span class="m">МОТО-КОЛЁСА (2)</span><span class="badge mono">${fmt$(RIM_PRICE)}</span></div>
                 <div class="grid2">${[0, 1].map(k => {
-                  const has = k === 0 || !!q.ownExt['mrim_' + k], actv = curMRim === k;
-                  const th = window.NDR?.getWheelThumb?.(k, true) || '';
-                  return `<div class="rim-tile ${actv ? 'on' : ''}" data-a="mrimsel" data-v="${k}">
-                    ${th ? `<img src="${th}" alt="">` : `<div class="mono" style="width:46px;height:46px;line-height:46px;border-radius:50%;background:#1b202e;color:#fff">#${k + 1}</div>`}
-                    <div style="font-size:9.5px;font-weight:700;color:#fff">${mNames[k] || ('Мото-диск ' + (k + 1))}</div>
-                    <div class="mono" style="font-size:8px;color:${actv ? 'var(--acc)' : (has ? '#6ee0a0' : '#aeb7cc')}">${actv ? 'СТОИТ' : (has ? 'КУПЛЕНО' : fmt$(RIM_PRICE))}</div>
-                  </div>`;
+                  const has = k === 0 || !!q.ownExt['mrim_' + k], actv = curMRim === k, th = window.NDR?.getWheelThumb?.(k, true) || '';
+                  return `<div class="rim-tile ${actv ? 'on' : ''}" data-a="mrimsel" data-v="${k}">${th ? `<img src="${th}" alt="">` : `<div class="mono" style="width:46px;height:46px;line-height:46px;border-radius:50%;background:#1b202e;color:#fff">#${k + 1}</div>`}<div style="font-size:9.5px;font-weight:700;color:#fff">${mNames[k] || ('Мото-диск ' + (k + 1))}</div><div class="mono" style="font-size:8px;color:${actv ? 'var(--acc)' : (has ? '#6ee0a0' : '#aeb7cc')}">${actv ? 'СТОИТ' : (has ? 'КУПЛЕНО' : fmt$(RIM_PRICE))}</div></div>`;
                 }).join('')}</div></div>`;
             } else {
               const curRim = q.ext.rim || 0, wNames = window.NDR?.WHEEL_NAMES || [];
               h += `<div class="card"><div class="row"><span class="m">ДИСКИ И КОЛЁСА (15)</span><span class="badge mono">${fmt$(RIM_PRICE)}</span></div>
                 <div class="grid3">${Array.from({ length: 15 }, (_, k) => {
-                  const has = k === 0 || !!q.ownExt['rim_' + k], actv = curRim === k;
-                  const th = window.NDR?.getWheelThumb?.(k, false) || '';
-                  return `<div class="rim-tile ${actv ? 'on' : ''}" data-a="rimsel" data-v="${k}">
-                    ${th ? `<img src="${th}" alt="">` : `<div class="mono" style="width:46px;height:46px;line-height:46px;border-radius:50%;background:#1b202e;color:#fff">#${k + 1}</div>`}
-                    <div style="font-size:9px;font-weight:700;color:#fff">${wNames[k] || ('Диск ' + (k + 1))}</div>
-                    <div class="mono" style="font-size:8px;color:${actv ? 'var(--acc)' : (has ? '#6ee0a0' : '#aeb7cc')}">${actv ? 'СТОИТ' : (has ? 'КУПЛЕНО' : fmt$(RIM_PRICE))}</div>
-                  </div>`;
+                  const has = k === 0 || !!q.ownExt['rim_' + k], actv = curRim === k, th = window.NDR?.getWheelThumb?.(k, false) || '';
+                  return `<div class="rim-tile ${actv ? 'on' : ''}" data-a="rimsel" data-v="${k}">${th ? `<img src="${th}" alt="">` : `<div class="mono" style="width:46px;height:46px;line-height:46px;border-radius:50%;background:#1b202e;color:#fff">#${k + 1}</div>`}<div style="font-size:9px;font-weight:700;color:#fff">${wNames[k] || ('Диск ' + (k + 1))}</div><div class="mono" style="font-size:8px;color:${actv ? 'var(--acc)' : (has ? '#6ee0a0' : '#aeb7cc')}">${actv ? 'СТОИТ' : (has ? 'КУПЛЕНО' : fmt$(RIM_PRICE))}</div></div>`;
                 }).join('')}</div></div>`;
             }
             h += `<div class="card"><div class="row"><span class="m">ЦВЕТ ПОКРАСКИ</span><span class="badge mono">${fmt$(COL_PRICE)}</span></div><div class="row" style="justify-content:flex-start;flex-wrap:wrap">${COL.map((cc, k) => `<button class="sw ${q.c === k ? 'on' : ''} ${q.ownCol[k] ? '' : 'locked'}" style="background:${hsl(cc, 0)}" data-a="sty" data-f="c" data-v="${k}"></button>`).join('')}</div></div>` +
               (c.bike ? [] : EXT_OPTS.map(([f, nm, arr, prs]) => `<div class="card"><div class="m">${nm}</div><div class="grid3">${arr.map((t, k) => { const key = f + '_' + k, has = k === 0 || !!q.ownExt[key], actv = (q.ext[f] || 0) === k, pr = prs[k]; return `<button class="b ext-btn ${actv ? 'on' : ''}" data-a="ext" data-f="${f}" data-v="${k}"><span>${t}</span><span class="ext-pr">${actv ? 'СТОИТ' : (has ? 'КУПЛЕНО' : fmt$(pr))}</span></button>`; }).join('')}</div></div>`)).join('');
           } else if (ss === 1) {
             const stkApi = window.NDStickers;
-            if (!stkApi) {
-              h += '<div class="card"><div class="m">Модуль наклеек не загрузился (проверь stickers.js).</div></div>';
-            } else {
+            if (!stkApi) h += '<div class="card"><div class="m">Модуль наклеек не загрузился.</div></div>';
+            else {
               const layers = q.stickers, selIdx = RT.stkSel >= layers.length ? layers.length - 1 : RT.stkSel; RT.stkSel = selIdx;
               const sel = selIdx >= 0 ? layers[selIdx] : null;
               h += `<div class="card"><div class="row"><h2>СЛОИ НА КУЗОВЕ (${layers.length}/10)</h2>${layers.length ? '<button class="b crim" style="padding:4px 8px;font-size:9px" data-a="stkclear">ОЧИСТИТЬ</button>' : ''}</div>
-              ${c.bike ? '<div class="m" style="color:var(--acc)">На мотоциклах наклейки недоступны — выбери автомобиль.</div>' : ''}
+              ${c.bike ? '<div class="m" style="color:var(--acc)">На мотоциклах наклейки недоступны.</div>' : ''}
               <div style="display:flex;gap:4px;overflow-x:auto;padding-bottom:2px">${layers.length ? layers.map((ly, idx) => { const it = stkApi.BY_ID[ly.id]; return `<button class="layer-chip ${idx === selIdx ? 'on' : ''}" data-a="stksel" data-v="${idx}">#${idx + 1} ${it?.name || ly.id}</button>`; }).join('') : '<span class="m">Выбери наклейку из каталога ниже.</span>'}</div>
               ${sel ? `<div style="border-top:1px solid var(--line);padding-top:7px;display:flex;flex-direction:column;gap:5px">
                 <div class="row"><span class="m mono">X</span><input type="range" data-sk="x" min="0.06" max="0.94" step="0.01" value="${sel.x}" style="flex:1;accent-color:#d99a38"><span class="m mono">Y</span><input type="range" data-sk="y" min="0.20" max="0.86" step="0.01" value="${sel.y}" style="flex:1;accent-color:#d99a38"></div>
@@ -1165,8 +1313,7 @@
               </div>` : ''}</div>
               <div class="card"><h2>КАТАЛОГ НАКЛЕЕК</h2>
               <div class="pills" style="flex-wrap:wrap">${stkApi.CATS.map(([cid, cn]) => `<button class="b ${RT.stkCat === cid ? 'on' : ''}" style="flex:0 1 auto;padding:5px 7px" data-a="stkcat" data-v="${cid}">${cn}</button>`).join('')}</div>
-              <div class="grid3">${stkApi.ITEMS.filter(it => it.cat === RT.stkCat).map(it => { const has = !!S.ownStickers[it.id]; return `<div class="stk-tile" data-a="stkadd" data-v="${it.id}"><img src="${stkApi.previewDataUrl(it.id)}"><div style="font-size:9.5px;font-weight:700;color:#fff">${it.name}</div><div class="mono" style="font-size:8.5px;color:${has ? '#6ee0a0' : 'var(--acc)'}">${has ? 'ДОБАВИТЬ' : fmt$(it.pr)}</div></div>`; }).join('')}</div></div>
-              <div class="card"><h2>ЛИВРЕИ (3 СЛОТА)</h2>${[0, 1, 2].map(sl => { const sp = S.stickerPresets[sl]; return `<div class="row"><span class="m">Слот #${sl + 1}: ${sp ? sp.length + ' слоёв' : 'пусто'}</span><div class="row"><button class="b" style="padding:5px 8px;font-size:10px" data-a="stksave" data-v="${sl}">СОХР</button><button class="b ${sp ? 'on' : ''}" style="padding:5px 8px;font-size:10px" data-a="stkload" data-v="${sl}" ${sp ? '' : 'disabled'}>ЗАГР</button></div></div>`; }).join('')}</div>`;
+              <div class="grid3">${stkApi.ITEMS.filter(it => it.cat === RT.stkCat).map(it => { const has = !!S.ownStickers[it.id]; return `<div class="stk-tile" data-a="stkadd" data-v="${it.id}"><img src="${stkApi.previewDataUrl(it.id)}"><div style="font-size:9.5px;font-weight:700;color:#fff">${it.name}</div><div class="mono" style="font-size:8.5px;color:${has ? '#6ee0a0' : 'var(--acc)'}">${has ? 'ДОБАВИТЬ' : fmt$(it.pr)}</div></div>`; }).join('')}</div></div>`;
             }
           } else {
             const pl = q.plate;
@@ -1182,10 +1329,11 @@
       }
     }
 
+    // 4. ЗАКАЗЫ
     if (RT.sheet === 'orders') {
-      h += `<div class="card"><div class="row"><h2>БЫСТРЫЙ ДРАГ-ЗАЕЗД</h2><span class="badge mono">${fmt$(PR(streetBasePrize()), true)}${S.streak > 0 ? ` · ×${streakMult().toFixed(2)}` : ''}</span></div>
+      h += `<div class="card"><div class="row"><h2>БЫСТРЫЙ ВЫЕЗД</h2><span class="badge mono">${fmt$(PR(streetBasePrize()), true)}${S.streak > 0 ? ` · ×${streakMult().toFixed(2)}` : ''}</span></div>
       <div class="pills">${[['d', 402, '402 м', S.opt.d == 402], ['d', 804, '804 м', S.opt.d == 804], ['wet', S.opt.wet ? 0 : 1, 'Дождь', S.opt.wet], ['tod', (S.opt.tod + 1) % 5, 'Свет: ' + TOD_NAMES[S.opt.tod], S.opt.tod > 0]].map(o => `<button class="b ${o[3] ? 'on' : ''}" data-a="opt" data-f="${o[0]}" data-v="${o[1]}">${o[2]}</button>`).join('')}</div>
-      <div class="grid2"><button class="b crim" data-a="race" ${own ? '' : 'disabled'}>СТАРТ ДРАГА</button><button class="b on" data-a="gocity" ${own ? '' : 'disabled'}>В ГОРОД</button></div></div>` +
+      <div class="grid3"><button class="b crim" data-a="race" ${own ? '' : 'disabled'}>ДРАГ</button><button class="b on" data-a="gocity" ${own ? '' : 'disabled'}>ГОРОД</button><button class="b blu" data-a="godrift" ${own ? '' : 'disabled'}>ДРИФТ</button></div></div>` +
       ORDER_POOL.map(o => {
         const dObj = DIST[o.dk] || DIST[0];
         const unlocked = window.NDMap?.isDistrictUnlocked?.(dObj, S);
@@ -1196,8 +1344,9 @@
       }).join('');
     }
 
+    // 5. АВТОСАЛОН, ПОРТОВЫЕ КОНТЕЙНЕРЫ, КЕЙСЫ И СКЛАД
     if (RT.sheet === 'shop') {
-      h += `<div class="pills">${[['АВТОСАЛОН (' + CARS.length + ')', 0], ['КЕЙСЫ (5)', 1], ['СКЛАД И КРАФТ (' + S.inv.length + ')', 2]].map(([lb, v]) => `<button class="b ${RT.shopSub === v ? 'on' : ''}" data-a="shsub" data-v="${v}">${lb}</button>`).join('')}</div>`;
+      h += `<div class="pills">${[['САЛОН', 0], ['ПОРТ (АУКЦИОН)', 3], ['КЕЙСЫ', 1], ['СКЛАД (' + S.inv.length + ')', 2]].map(([lb, v]) => `<button class="b ${RT.shopSub === v ? 'on' : ''}" data-a="shsub" data-v="${v}">${lb}</button>`).join('')}</div>`;
       if (RT.shopSub === 0) {
         const f = S.cf || 'ALL';
         h += `<div class="pills" style="flex-wrap:wrap">${['ALL', 'JDM', 'MUS', 'EU', 'CLS', 'MOD', 'SUP', 'MOTO'].map(cc => `<button class="b ${f === cc ? 'on' : ''}" data-a="cf" data-v="${cc}">${cc === 'ALL' ? 'ВСЕ' : CLN[cc]}</button>`).join('')}</div>` +
@@ -1205,6 +1354,8 @@
           const cc = CARS[ii], n = reqLvl(cc), ok = !!S.o[ii], can = S.cash >= cc.pr && S.lvl >= n;
           return `<div class="card"><div class="row"><img loading="lazy" src="${carSrc(ii)}" style="width:108px;height:58px;object-fit:contain;border-radius:6px;background:#10141e;border:1px solid var(--line)"><div style="flex:1;margin-left:8px"><div class="row"><h2>${cc.n}</h2><span class="badge">${cc.cls}</span></div><div class="m mono">${cc.hp} л.с. · ${cc.w} кг · ${cc.bike ? 'MOTO' : cc.drive.toUpperCase()} · ${cc.g} MT</div><div class="m" style="font-size:10px">${cc.desc}</div></div></div><button class="b ${ok ? 'on' : 'go'}" data-a="shopbuy" data-v="${ii}" ${ok || can ? '' : 'disabled'}>${ok ? 'В ГАРАЖЕ · ОТКРЫТЬ' : (S.lvl < n ? 'ОТКРОЕТСЯ НА LV' + n : (cc.pr ? 'КУПИТЬ · ' + fmt$(cc.pr, cc.pr >= 1e8) : 'ЗАБРАТЬ'))}</button></div>`;
         }).join('');
+      } else if (RT.shopSub === 3) {
+        h += window.NDContainers ? window.NDContainers.renderTabHtml() : '<div class="card"><div class="m">Модуль контейнеров не загружен.</div></div>';
       } else if (RT.shopSub === 1) {
         h += CASES.map(cs => { const free = S.cases[cs.id] || 0; return `<div class="card"><div class="row"><h2>${cs.n}</h2><span class="badge mono">${free ? 'БЕСПЛАТНО: ' + free : fmt$(cs.pr, cs.pr >= 1e6)}</span></div><div class="m">${cs.d}</div><div class="row">${free ? `<button class="b go" style="flex:1" data-a="copenf" data-v="${cs.id}">ОТКРЫТЬ (${free})</button>` : ''}<button class="b on" style="flex:1" data-a="copen" data-v="${cs.id}" ${S.cash < cs.pr ? 'disabled' : ''}>КУПИТЬ · ${fmt$(cs.pr, cs.pr >= 1e6)}</button></div></div>`; }).join('');
       } else {
@@ -1213,10 +1364,11 @@
           return `<button class="b ${cnt >= 3 ? 'on' : ''}" data-a="craft" data-v="${tr}" ${cnt >= 3 ? '' : 'disabled'}>3× ${RAR[tr][0]} → ${RAR[tr + 1][0]} (${cnt}/3)</button>`;
         }).join('');
         h += `<div class="card" style="border-color:var(--pur)"><h2>ВЕРСТАК: ОБЪЕДИНЕНИЕ ДЕТАЛЕЙ (3 → 1)</h2><div class="m">Собери 3 одинаковые по редкости детали и скрафти деталь уровнем выше!</div>${craftBtns}</div>` +
-          (S.inv.length ? S.inv.map(p => `<div class="card"><div class="row"><div><b class="r${p.tier}">${p.name}</b> <span class="badge r${p.tier}">${RAR[p.tier][0]}</span><div class="m">${UP[p.u][0]} · +${RAR[p.tier][2]} ур.</div></div><button class="b" data-a="sellp" data-v="${p.id}">ПРОДАТЬ ${fmt$(p.sell)}</button></div></div>`).join('') : '<div class="card"><div class="m">Склад пуст. Покупай детали в Автомастерской или выбивай в кейсах и гонках!</div></div>');
+          (S.inv.length ? S.inv.map(p => `<div class="card"><div class="row"><div><b class="r${p.tier}">${p.name}</b> <span class="badge r${p.tier}">${RAR[p.tier][0]}</span><div class="m">${UP[p.u][0]} · +${RAR[p.tier][2]} ур.</div></div><button class="b" data-a="sellp" data-v="${p.id}">ПРОДАТЬ ${fmt$(p.sell)}</button></div></div>`).join('') : '<div class="card"><div class="m">Склад пуст. Покупай детали в Автомастерской или выбивай в контейнерах и кейсах!</div></div>');
       }
     }
 
+    // 6. КЛАНЫ
     if (RT.sheet === 'clan') {
       const srvClans = ost.serverClans || [];
       if (S.clan) {
@@ -1227,7 +1379,7 @@
         if (RT.clanSub === 0) {
           h += `<div class="card"><div class="grid2"><button class="b go" data-a="cldon" ${S.cash < 2500 ? 'disabled' : ''}>В КАЗНУ $2,500</button><button class="b on" data-a="clup" ${cl.lvl >= 5 || cl.bank < upFee ? 'disabled' : ''}>${cl.lvl >= 5 ? 'МАКС УР.' : 'АП ' + fmt$(upFee, true)}</button></div>
           <div class="row m mono" style="color:var(--acc)"><span><span class="dot-on"></span> ${S.nick} (${cl.myRole === 'leader' ? 'Лидер' : 'Боец'})</span><span>LV${lvl()} · ${S.elo}</span></div>
-          ${(cl.members || []).map(mb => `<div class="row m mono"><span><span class="${mb.on ? 'dot-on' : 'dot-off'}"></span> ${mb.n || mb.nick} · ${mb.car || 'Техника'}</span><span>LV${mb.lv || mb.lvl || 1}</span></div>`).join('')}
+          ${(cl.members || []).map(mb => `<div class="row m mono"><span><span class="${mb.on ? 'dot-on' : 'dot-off'}"></span> ${mb.n || mb.nick}</span><span>LV${mb.lv || mb.lvl || 1}</span></div>`).join('')}
           <button class="b crim" data-a="clleave">ПОКИНУТЬ КЛАН</button></div>`;
         } else if (RT.clanSub === 1) {
           h += `<div class="card"><h2>КЛАНОВЫЙ ЧАТ [${cl.tag}]</h2><div class="chat-box">${chat.length ? chat.map(c2 => `<div class="chat-msg"><b>${c2.nick}:</b> ${c2.txt}</div>`).join('') : '<div class="m">Напиши сообщение участникам клана...</div>'}</div><div class="row"><input class="text-input" id="cl-msg" maxlength="120" placeholder="Сообщение..."><button class="b on" data-a="clsend">▸</button></div></div>`;
@@ -1240,31 +1392,92 @@
       } else {
         const qS = (RT.clanSearch || '').toUpperCase(), filt = srvClans.filter(pc => !qS || pc.tag.includes(qS) || pc.name.toUpperCase().includes(qS));
         h += `<div class="card" style="border-color:var(--acc)"><h2>СОЗДАТЬ КЛАН ИГРОКОВ ($5,000)</h2>
-        <div class="m">В игре только живые кланы игроков — создай свой и позови друзей или вступи в существующий!</div>
         <div class="row"><input class="text-input" id="cl-tag" maxlength="4" placeholder="ТЕГ (APEX)" style="width:105px"><input class="text-input" id="cl-name" maxlength="18" placeholder="Название клана" style="flex:1"></div>
         <div class="row" style="justify-content:flex-start">${CLAN_COLS.map((cc, k) => `<button class="sw ${(RT.clCol || 0) === k ? 'on' : ''}" style="background:${cc}" data-a="clcol" data-v="${k}"></button>`).join('')}</div>
         <button class="b go" data-a="clcreate" ${S.cash < 5000 ? 'disabled' : ''}>СОЗДАТЬ · $5,000</button></div>
-        <div class="card"><h2>КЛАНЫ ИГРОКОВ НА СЕРВЕРЕ (${srvClans.length})</h2><input class="text-input" id="cl-search" value="${RT.clanSearch || ''}" placeholder="Поиск по тегу или названию...">
-        ${filt.length ? filt.map(pc => `<div class="row"><div class="row"><span class="ctag" style="background:${pc.col}">[${pc.tag}]</span><div><b>${pc.name}</b><div class="m">LVL ${pc.lvl} · Участников: ${(pc.members || []).length || 1}</div></div></div><button class="b on" style="padding:6px 10px" data-a="cljoin" data-v="${pc.tag}">ВСТУПИТЬ</button></div>`).join('') : '<div class="m">Пока нет созданных кланов игроков — стань первым лидером!</div>'}</div>`;
+        <div class="card"><h2>КЛАНЫ ИГРОКОВ (${srvClans.length})</h2><input class="text-input" id="cl-search" value="${RT.clanSearch || ''}" placeholder="Поиск по тегу или названию...">
+        ${filt.length ? filt.map(pc => `<div class="row"><div class="row"><span class="ctag" style="background:${pc.col}">[${pc.tag}]</span><div><b>${pc.name}</b><div class="m">LVL ${pc.lvl} · Участников: ${(pc.members || []).length || 1}</div></div></div><button class="b on" style="padding:6px 10px" data-a="cljoin" data-v="${pc.tag}">ВСТУПИТЬ</button></div>`).join('') : '<div class="m">Пока нет созданных кланов — стань первым лидером!</div>'}</div>`;
       }
     }
 
+    // 7. ОНЛАЙН, ДРУЗЬЯ И КООП-КОМНАТЫ (ГОРОД ДО 4 ИГРОКОВ + СОВМЕСТНЫЙ ДРИФТ)
     if (RT.sheet === 'online') {
       const [lgN, lgC] = LEAGUE(S.elo), mm = ost.matchmaking || {};
-      h += `<div class="card" style="border-color:${lgC}">
-        <div class="row"><h2>ЛИГА · <span style="color:${lgC}">${lgN}</span></h2><span class="badge mono">● ${ost.totalOnline} ОНЛАЙН</span></div>
-        <div class="m">Сервер: <b class="mono" style="color:${ost.connected ? '#6ee0a0' : 'var(--acc)'}">${ost.connected ? 'ПОДКЛЮЧЁН (LIVE)' : 'ПОДКЛЮЧЕНИЕ...'}</b>${ost.authedTg ? ' · Telegram ID ✓' : ''} · ELO ${S.elo}</div>
-        <div class="pills">${[['d', 402, '402 м', S.opt.d == 402], ['d', 804, '804 м', S.opt.d == 804]].map(o => `<button class="b ${o[3] ? 'on' : ''}" data-a="opt" data-f="${o[0]}" data-v="${o[1]}">${o[2]}</button>`).join('')}</div>
-        ${mm.active
-          ? `<div class="m mono" style="color:var(--acc)">${mm.status}</div><button class="b" data-a="mmcancel">ОТМЕНИТЬ ПОИСК</button>`
-          : `<button class="b crim" data-a="mmfind" ${own ? '' : 'disabled'}>АВТОПОДБОР СОПЕРНИКА (LV${lvl()}) ▸</button>`}
-      </div>
-      <div class="card"><h2>ИГРОКИ НА КАРТЕ (${ost.players.length})</h2>
-        <div class="m">Игроки видны прямо на 2.5D-карте — нажми на любого и брось вызов.</div>
-        ${ost.players.map(p => `<div class="row m mono"><span><span class="dot-on"></span> ${p.clan ? `[${p.clan}] ` : ''}<b style="color:#fff">${p.nick}</b>${p.id === ost.myId ? ' (ТЫ)' : ''}<br>LV${p.lvl || 1} · ELO ${p.elo || 1000} · ${(DIST[p.loc || 0] || DIST[0]).n}</span>${p.id !== ost.myId ? `<button class="b on" style="padding:5px 8px;font-size:9.5px" data-a="chal" data-v="${p.id}">ВЫЗОВ</button>` : ''}</div>`).join('')}
+      const reqCnt = (ost.friendRequests || []).length;
+      const pCol = ost.ping < 95 ? '#3fb977' : (ost.ping < 190 ? '#d99a38' : '#e05252');
+      h += `<div class="pills">
+        <button class="b ${RT.onlSub === 0 ? 'on' : ''}" data-a="onlsub" data-v="0">ЛИГА И ИГРОКИ</button>
+        <button class="b ${RT.onlSub === 1 ? 'on' : ''}" data-a="onlsub" data-v="1">ДРУЗЬЯ${reqCnt ? ' (' + reqCnt + ')' : ''}</button>
+        <button class="b ${RT.onlSub === 2 ? 'on' : ''}" data-a="onlsub" data-v="2">КОМНАТЫ (4)</button>
       </div>`;
+
+      if (RT.onlSub === 0) {
+        h += `<div class="card" style="border-color:${lgC}">
+          <div class="row"><h2>ЛИГА · <span style="color:${lgC}">${lgN}</span></h2><span class="badge mono" style="color:${pCol}">● ${ost.totalOnline} · ${ost.connected ? (ost.ping || 1) + 'ms' : 'OFF'}</span></div>
+          <div class="m">Сервер: <b class="mono" style="color:${ost.connected ? '#6ee0a0' : 'var(--acc)'}">${ost.connected ? 'ПОДКЛЮЧЁН (LIVE)' : 'ПОДКЛЮЧЕНИЕ...'}</b> · ELO ${S.elo}</div>
+          <div class="pills">${[['d', 402, '402 м', S.opt.d == 402], ['d', 804, '804 м', S.opt.d == 804]].map(o => `<button class="b ${o[3] ? 'on' : ''}" data-a="opt" data-f="${o[0]}" data-v="${o[1]}">${o[2]}</button>`).join('')}</div>
+          ${mm.active
+            ? `<div class="m mono" style="color:var(--acc)">${mm.status}</div><button class="b" data-a="mmcancel">ОТМЕНИТЬ ПОИСК</button>`
+            : `<button class="b crim" data-a="mmfind" ${own ? '' : 'disabled'}>АВТОПОДБОР СОПЕРНИКА (LV${lvl()}) ▸</button>`}
+        </div>
+        <div class="card"><h2>ИГРОКИ В СЕТИ (${ost.players.length})</h2>
+          ${ost.players.map(p => `<div class="row m mono">
+            <span style="min-width:0"><span class="dot-on"></span> ${p.clan ? `[${p.clan}] ` : ''}<b style="color:#fff">${p.nick}</b>${p.id === ost.myId ? ' (ТЫ)' : ''}<br>LV${p.lvl || 1} · ELO ${p.elo || 1000} · ${(CARS[clampCar(p.car)] || CARS[0]).n.slice(0, 14)}</span>
+            ${p.id !== ost.myId ? `<div class="row" style="gap:4px"><button class="b blu" style="padding:5px 7px;font-size:9px" data-a="fraddq" data-v="${p.nick}">+ДРУГ</button><button class="b crim" style="padding:5px 8px;font-size:9.5px" data-a="chal" data-v="${p.id}" data-n="${p.nick}">ВЫЗОВ</button></div>` : ''}
+          </div>`).join('')}
+        </div>`;
+      } else if (RT.onlSub === 1) {
+        h += `<div class="card"><h2>ДОБАВИТЬ В ДРУЗЬЯ</h2>
+          <div class="row"><input class="text-input" id="fr-in" placeholder="Ник игрока (@username или имя)"><button class="b go" data-a="fradd">ДОБАВИТЬ</button></div>
+        </div>`;
+        if (reqCnt) {
+          h += `<div class="card" style="border-color:var(--acc)"><h2>ВХОДЯЩИЕ ЗАЯВКИ (${reqCnt})</h2>
+            ${ost.friendRequests.map(r => `<div class="row"><span class="m mono"><b style="color:#fff">${r.nick}</b> · LV${r.lvl || 1}</span><div class="row"><button class="b go" style="padding:5px 8px;font-size:9.5px" data-a="frok" data-v="${r.ukey}">✓</button><button class="b crim" style="padding:5px 8px;font-size:9.5px" data-a="frno" data-v="${r.ukey}">✕</button></div></div>`).join('')}
+          </div>`;
+        }
+        h += `<div class="card"><h2>МОИ ДРУЗЬЯ (${(ost.friends || []).length})</h2>
+          ${(ost.friends || []).length ? ost.friends.map(f => `<div class="row m mono">
+            <span><span class="${f.online ? 'dot-on' : 'dot-off'}"></span> <b style="color:#fff">${f.nick}</b> · LV${f.lvl || 1}<br>${f.online ? (f.roomCode ? 'В комнате ' + f.roomCode : 'В сети · ' + (f.status || 'карта')) : 'Не в сети'}</span>
+            <div class="row" style="gap:4px">
+              ${f.online ? `<button class="b crim" style="padding:5px 7px;font-size:9px" data-a="chal" data-v="${f.id}" data-n="${f.nick}">1v1</button>` : ''}
+              ${f.online && ost.room ? `<button class="b on" style="padding:5px 7px;font-size:9px" data-a="rminv" data-v="${f.id}">ЗВАТЬ</button>` : ''}
+              ${f.online && f.roomCode && !ost.room ? `<button class="b go" style="padding:5px 7px;font-size:9px" data-a="rmjoin" data-v="${f.roomCode}">ВОЙТИ</button>` : ''}
+              <button class="b" style="padding:5px 6px;font-size:9px" data-a="frdel" data-v="${f.ukey}">✕</button>
+            </div>
+          </div>`).join('') : '<div class="m">Список друзей пуст. Добавь друзей по нику выше или нажми «+ДРУГ» во вкладке игроков!</div>'}
+        </div>`;
+      } else {
+        const rm = ost.room;
+        if (rm) {
+          const isHost = rm.host === ost.myId;
+          h += `<div class="card" style="border-color:var(--blu)">
+            <div class="row"><h2>КОМНАТА ${rm.code} · ${rm.kind === 'drift' ? '2.5D ДРИФТ' : 'ГОРОД'}</h2><span class="badge mono">${rm.members.length}/4</span></div>
+            <div class="m">Режим: <b style="color:var(--acc)">${MODE_LABEL[rm.mode] || rm.mode}</b></div>
+            ${rm.kind === 'city' && isHost ? `<div class="pills">${[['free', 'Своб.'], ['tag', 'Догонялки'], ['knockout', 'Вышибалы'], ['cops', 'Копы']].map(([mk, ml]) => `<button class="b ${rm.mode === mk ? 'on' : ''}" data-a="rmmode" data-v="${mk}">${ml}</button>`).join('')}</div>` : ''}
+            ${rm.members.map(mb => `<div class="row m mono"><span><span class="dot-on"></span> <b style="color:#fff">${mb.nick}</b>${mb.id === rm.host ? ' ★ХОСТ' : ''}</span><span>${(CARS[clampCar(mb.car)] || CARS[0]).n.slice(0, 14)}</span></div>`).join('')}
+            <div class="grid2">
+              <button class="b go" data-a="rmenter">ВЫЕХАТЬ ВМЕСТЕ ▸</button>
+              <button class="b crim" data-a="rmleave">ВЫЙТИ</button>
+            </div>
+          </div>`;
+        } else {
+          h += `<div class="card" style="border-color:var(--acc)">
+            <h2>СОЗДАТЬ КОМНАТУ (ДО 4 ДРУЗЕЙ)</h2>
+            <div class="m">Катайтесь вместе в Городе (Свободная езда, Догонялки, Вышибалы, Побег от копов) или в Тандем-дрифте на крыше!</div>
+            <div class="grid2">
+              <button class="b on" data-a="rmnew" data-k="city" ${own ? '' : 'disabled'}>ГОРОД (ДО 4) ▸</button>
+              <button class="b blu" data-a="rmnew" data-k="drift" ${own ? '' : 'disabled'}>ДРИФТ (ДО 4) ▸</button>
+            </div>
+            <div class="row"><input class="text-input" id="rm-code-in" maxlength="4" placeholder="Код комнаты (ABCD)"><button class="b go" data-a="rmjoinin">ВОЙТИ ПО КОДУ</button></div>
+          </div>
+          <div class="card"><h2>ОТКРЫТЫЕ КОМНАТЫ (${(ost.openRooms || []).length})</h2>
+            ${(ost.openRooms || []).length ? ost.openRooms.map(r => `<div class="row m mono"><span><b style="color:#fff">${r.code}</b> · ${r.kind === 'drift' ? 'ДРИФТ' : 'ГОРОД'} · ${MODE_LABEL[r.mode] || ''} (${r.members.length}/4)</span><button class="b go" style="padding:5px 9px;font-size:9.5px" data-a="rmjoin" data-v="${r.code}">ВОЙТИ</button></div>`).join('') : '<div class="m">Сейчас нет открытых комнат — создай свою и позови друзей!</div>'}
+          </div>`;
+        }
+      }
     }
 
+    // 8. ПРОФИЛЬ
     if (RT.sheet === 'profile') {
       const L = lvl(), a = 75 * (L - 1) ** 2, b = 75 * L * L, [lgN, lgC] = LEAGUE(S.elo), dn = today(), defCnt = Object.keys(S.bossDef).filter(k => S.bossDef[k]).length;
       h += `<div class="card"><div class="row"><div><h2>${S.clan ? `<span class="ctag" style="background:${S.clan.col}">[${S.clan.tag}]</span> ` : ''}${S.nick}</h2><div class="m mono">LV${L} · XP ${S.xp}/${b} · ★${S.rep} · ${pathTxt}</div></div><span class="badge mono" style="color:${lgC}">${lgN} ${S.elo}</span></div>
@@ -1275,10 +1488,11 @@
       <div class="card"><h2>ЗАДАНИЯ</h2>${MIS.map((x, k) => { const v = Math.min(S[x[1]] || 0, x[2]), ok = v >= x[2] && !S.qc[k]; return `<div class="row"><span class="m">${x[0]} (${v}/${x[2]})</span><button class="b ${ok ? 'go' : ''}" style="padding:5px 8px;font-size:10px" data-a="claim" data-v="${k}" ${ok ? '' : 'disabled'}>${S.qc[k] ? '✓' : fmt$(x[3])}</button></div>`; }).join('')}</div>`;
     }
 
+    // 9. НАСТРОЙКИ
     if (RT.sheet === 'settings') {
       const hasGl = window.NDShaders?.isSupported();
       h += `<div class="card"><h2>ГРАФИКА И ШЕЙДЕРЫ</h2>
-      <div class="m">Свет фар, неон и дождь (${hasGl ? 'WebGL' : '2D'}). Размытие отключено для чёткой картинки.</div>
+      <div class="m">Свет фар, неон и дождь (${hasGl ? 'WebGL' : '2D'}).</div>
       <div class="pills">
         <button class="b ${!S.set.lowQ ? 'on' : ''}" data-a="setlowq" data-v="0">ЧЁТКИЙ HD (60 FPS)</button>
         <button class="b ${S.set.lowQ ? 'on' : ''}" data-a="setlowq" data-v="1">УПРОЩЁННАЯ</button>
@@ -1299,7 +1513,7 @@
     body.innerHTML = h;
   }
 
-  // ===== ОБРАБОТЧИКИ =====
+  // ===== ОБРАБОТЧИКИ КНОПОК =====
   const act = {
     btab: e => { RT.bossTab = +e.dataset.v; },
     bfilt: e => { RT.bossFilter = e.dataset.v; },
@@ -1312,18 +1526,17 @@
     buypart: e => {
       const u = +e.dataset.u, tr = +e.dataset.t, pr = partBuyPrice(u, tr);
       if (S.cash < pr) { say('НУЖНО ' + fmt$(pr), 1.1); return; }
-      S.cash -= pr;
-      const pt = makePartItem(u, tr);
-      S.inv.push(pt);
-      window.NDAudio?.beep(760, 0.09); buzz();
-      say('КУПЛЕНО: ' + pt.name, 1.3);
+      S.cash -= pr; const pt = makePartItem(u, tr); S.inv.push(pt);
+      window.NDAudio?.beep(760, 0.09); buzz(); say('КУПЛЕНО: ' + pt.name, 1.3);
     },
     gogar: () => openSheet('garage'),
     ssub: e => { RT.styleSub = +e.dataset.v; },
     shsub: e => { RT.shopSub = +e.dataset.v; },
     clsub: e => { RT.clanSub = +e.dataset.v; },
+    onlsub: e => { RT.onlSub = +e.dataset.v; if (RT.onlSub === 2) window.NDOnline?.requestRoomList(); },
     gocity: () => window.NDR?.enterCity(RT.cityLoc || 0),
-    goshop: () => openSheet('shop'),
+    godrift: () => window.NDDrift?.enter(),
+    goshop: () => { RT.shopSub = 0; openSheet('shop'); },
     pickown: e => { const idx = +e.dataset.v; if (S.o[idx]) { S.cur = idx; RT.garYaw = 0; RT.stkSel = -1; window.NDR?.clearSpr(); } },
     fixtire: () => { const i = S.cur, q = st(i), fee = tireCost(i); if (S.o[i] && q.tire < 99 && S.cash >= fee) { S.cash -= fee; q.tire = 100; window.NDAudio?.beep(780, 0.1); say('НОВАЯ РЕЗИНА 100%!', 1.1); } },
     usep: e => { const id = +e.dataset.v, idx = S.inv.findIndex(p => p.id === id); if (idx < 0) return; const p = S.inv[idx], u = st(S.cur).u; if ((u[p.u] || 0) >= 5) return; u[p.u] = Math.min(5, (u[p.u] || 0) + RAR[p.tier][2]); S.inv.splice(idx, 1); S.u++; window.NDAudio?.beep(880, 0.12); buzz('medium'); say('УСТАНОВЛЕНО: ' + p.name, 1.2); },
@@ -1351,8 +1564,7 @@
     stkcat: e => { RT.stkCat = e.dataset.v; },
     stksel: e => { RT.stkSel = +e.dataset.v; },
     stkadd: e => {
-      if (!S.o[S.cur]) return;
-      if (CARS[S.cur].bike) { say('НА МОТО НЕДОСТУПНО', 1); return; }
+      if (!S.o[S.cur] || CARS[S.cur].bike) return;
       const id = e.dataset.v, it = window.NDStickers?.BY_ID?.[id]; if (!it) return;
       const q = st(S.cur); if (q.stickers.length >= 10) { say('МАКС 10 СЛОЁВ', 1); return; }
       if (!S.ownStickers[id]) { if (S.cash < it.pr) { say('НУЖНО ' + fmt$(it.pr), 1); return; } S.cash -= it.pr; S.ownStickers[id] = 1; }
@@ -1364,8 +1576,6 @@
     stkdup: () => { const q = st(S.cur), ly = q.stickers[RT.stkSel]; if (!ly || q.stickers.length >= 10) return; q.stickers.push({ ...ly, x: Math.min(0.9, ly.x + 0.06) }); RT.stkSel = q.stickers.length - 1; window.NDR?.clearSpr(); },
     stkdel: () => { const q = st(S.cur); if (RT.stkSel < 0) return; q.stickers.splice(RT.stkSel, 1); RT.stkSel = Math.min(RT.stkSel, q.stickers.length - 1); window.NDR?.clearSpr(); },
     stkclear: () => { st(S.cur).stickers = []; RT.stkSel = -1; window.NDR?.clearSpr(); },
-    stksave: e => { const sl = +e.dataset.v; S.stickerPresets[sl] = st(S.cur).stickers.map(x => ({ ...x })); say('ЛИВРЕЯ СОХРАНЕНА', 1); },
-    stkload: e => { const sl = +e.dataset.v, sp = S.stickerPresets[sl]; if (!sp) return; st(S.cur).stickers = sp.map(x => ({ ...x })); RT.stkSel = sp.length - 1; window.NDR?.clearSpr(); say('ЛИВРЕЯ ЗАГРУЖЕНА', 1); },
     clcol: e => { RT.clCol = +e.dataset.v; },
     clcreate: () => { if (S.cash < 5000) return; const tag = ($('#cl-tag')?.value || '').toUpperCase().replace(/[^A-ZА-Я0-9]/g, '').slice(0, 4), name = ($('#cl-name')?.value || '').trim().slice(0, 18); if (tag.length < 2 || name.length < 3) return; S.cash -= 5000; const col = CLAN_COLS[RT.clCol || 0]; S.clan = { tag, name, col, lvl: 1, bank: 0, rep: 0, myRole: 'leader', members: [], requests: [] }; window.NDOnline.clanAction('create', { tag, name, col, open: true }); say(`КЛАН [${tag}] СОЗДАН!`, 1.4); },
     cljoin: e => { const tag = e.dataset.v, all = window.NDOnline.state.serverClans || [], pc = all.find(x => x.tag === tag); if (!pc) return; window.NDOnline.clanAction('join', { tag }); S.clan = { ...pc, myRole: 'member', members: [...(pc.members || [])], requests: [] }; say(`ТЫ В КЛАНЕ [${tag}]!`, 1.3); },
@@ -1376,10 +1586,26 @@
     clleave: () => { if (confirm('Покинуть клан?')) { S.clan = null; window.NDOnline.clanAction('leave'); } },
     mmfind: () => window.NDOnline.joinMatchmaking({ dist: S.opt.d, wet: S.opt.wet }),
     mmcancel: () => window.NDOnline.leaveMatchmaking(),
-    chal: e => window.NDOnline.challengePlayer(e.dataset.v, { dk: 0, dist: S.opt.d, wet: S.opt.wet }),
+    chal: e => openChallengeModal(e.dataset.v, e.dataset.n || 'Игрок', RT.cityLoc || 0),
+    fradd: () => { const q = ($('#fr-in')?.value || '').trim(); if (q) window.NDOnline.addFriend(q); },
+    fraddq: e => window.NDOnline.addFriend(e.dataset.v),
+    frok: e => window.NDOnline.respondFriend(e.dataset.v, true),
+    frno: e => window.NDOnline.respondFriend(e.dataset.v, false),
+    frdel: e => window.NDOnline.removeFriend(e.dataset.v),
+    rmnew: e => window.NDOnline.createRoom(e.dataset.k, e.dataset.k === 'drift' ? 'tandem' : 'free', RT.cityLoc || 0),
+    rmjoin: e => window.NDOnline.joinRoom(e.dataset.v),
+    rmjoinin: () => { const code = ($('#rm-code-in')?.value || '').trim(); if (code) window.NDOnline.joinRoom(code); },
+    rmmode: e => window.NDOnline.setRoomMode(e.dataset.v),
+    rminv: e => window.NDOnline.inviteToRoom(e.dataset.v),
+    rmleave: () => window.NDOnline.leaveRoom(),
+    rmenter: () => {
+      const rm = window.NDOnline?.state?.room; if (!rm) return;
+      if (rm.kind === 'drift') window.NDDrift?.enter();
+      else window.NDR?.enterCity(rm.dk || 0);
+    },
     acceptord: e => { const o = ORDER_POOL.find(x => x.id === e.dataset.v); if (o) window.NDR?.startCityJob(o); },
     race: () => startRace(null, null),
-    again: () => { const R = RT.R; if (R.online) { openSheet('online'); window.NDOnline.joinMatchmaking({ dist: S.opt.d, wet: S.opt.wet }); return; } startRace(R.boss, R.rv); },
+    again: () => { const R = RT.R; if (R.online) { openSheet('online'); return; } startRace(R.boss, R.rv); },
     storypost: () => { const epIdx = RT.res?.storyEp; RT.storyDlg = { epIdx, phase: 'post', si: 0, won: !!RT.res?.win, paid: RT.res?.pr }; openSheet('map'); renderStoryDialog(); },
     cf: e => { S.cf = e.dataset.v; },
     set: e => { S.set[e.dataset.f] = +e.dataset.v; window.NDAudio?.setConfig(S.set.snd, S.set.vol); },
@@ -1402,7 +1628,7 @@
     },
     daily: () => { const dn = today(); if (S.day !== dn) { S.day = dn; const base = [4500, 8000, 14000, 24000, 45000][Math.floor(Math.random() * 5)]; S.lb = base * Math.max(1, Math.floor(lvl() / 2)); S.cash += S.lb; } },
     claim: e => { const k = +e.dataset.v, x = MIS[k]; if ((S[x[1]] || 0) >= x[2] && !S.qc[k]) { S.qc[k] = 1; S.cash += x[3]; } },
-    exit: () => { RT.R = null; RT.res = null; openSheet('map'); },
+    exit: () => { if (RT.R?.live) window.NDOnline?.leaveRace(); RT.R = null; RT.res = null; openSheet('map'); },
     savews: () => { window.NDOnline.setServerUrl($('#ws-url')?.value || ''); say('СЕРВЕР СОХРАНЁН', 1.3); },
     code: () => {
       const raw = ($('#code-in')?.value || '').trim(), up = raw.toUpperCase();
@@ -1415,12 +1641,30 @@
   };
 
   const onPanelClick = e => {
-    const cr = e.target.closest('[data-chrep]'); if (cr) { window.NDOnline.respondChallenge(cr.dataset.cid, cr.dataset.chrep === '1'); ui(); return; }
+    const cntBtn = e.target.closest('[data-cnt]');
+    if (cntBtn) { window.NDAudio?.init(); window.NDContainers?.handleClick(cntBtn); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
     window.NDAudio?.init(); act[b.dataset.a]?.(b); save(); ui();
   };
   $('#sheetBody').addEventListener('click', onPanelClick);
   $('#racePanel').addEventListener('click', onPanelClick);
+
+  $('#cityRoomBar')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-rm]'); if (!b) return;
+    if (b.dataset.rm === 'mode') window.NDOnline?.setRoomMode(b.dataset.v);
+    else if (b.dataset.rm === 'start') window.NDOnline?.startRoomRound();
+  });
+
+  $('#alertPop')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-al]'); if (!b || b.disabled) return;
+    window.NDAudio?.init();
+    const k = b.dataset.al;
+    if (k === 'ch_ok') window.NDOnline?.respondChallenge(b.dataset.cid, true);
+    else if (k === 'ch_no') window.NDOnline?.respondChallenge(b.dataset.cid, false);
+    else if (k === 'rm_ok') { window.NDOnline.state.incomingRoomInv = null; window.NDOnline?.joinRoom(b.dataset.code); }
+    else if (k === 'rm_no') window.NDOnline.state.incomingRoomInv = null;
+    renderGlobalAlert();
+  });
 
   $('#sheetBody').addEventListener('input', e => {
     const t = e.target;
@@ -1440,11 +1684,13 @@
     if (k === 'close') { window.NDMap?.clearSelection(); return; }
     if (k === 'garage') openSheet('garage');
     else if (k === 'workshop') { RT.wsTab = 0; openSheet('workshop'); }
-    else if (k === 'shop') openSheet('shop');
+    else if (k === 'shop') { RT.shopSub = 0; openSheet('shop'); }
+    else if (k === 'port') { RT.shopSub = 3; openSheet('shop'); }
     else if (k === 'online') openSheet('online');
     else if (k === 'story') openStoryEpisode(+b.dataset.ep);
     else if (k === 'boss') openBossModal(b.dataset.bid);
-    else if (k === 'chal') window.NDOnline.challengePlayer(b.dataset.pid, { dk: +b.dataset.dk || 0, dist: S.opt.d, wet: S.opt.wet });
+    else if (k === 'chal') openChallengeModal(b.dataset.pid, b.dataset.pnick || 'Игрок', +b.dataset.dk || 0);
+    else if (k === 'addfr') window.NDOnline?.addFriend(b.dataset.pnick || '');
     else if (k === 'order') { const o = ORDER_POOL.find(x => x.id === b.dataset.oid); if (o) window.NDR?.startCityJob(o); }
     else if (k === 'city') window.NDR?.enterCity(+b.dataset.dk);
     else if (k === 'race') { const dk = +b.dataset.dk, d = DIST[dk], s = stats(S.cur), f = 0.9 + Math.random() * 0.11, ci = pickFairCar(s.pi * f); startRace(null, { name: 'Заезд · ' + d.n, car: ci, hp: Math.max(68, Math.round((s.pi * f * CARS[ci].w) / 1000)), prize: streetBasePrize(dk), dist: d.dist, wet: d.wet, dk }); }
@@ -1452,7 +1698,40 @@
 
   $('#dlg').addEventListener('click', e => {
     const el = $('#dlg');
-    if (e.target.closest('[data-dl="close"]')) { el.classList.add('hidden'); return; }
+    const cntBtn = e.target.closest('[data-cnt]');
+    if (cntBtn) { window.NDAudio?.init(); window.NDContainers?.handleClick(cntBtn); return; }
+
+    const rmBtn = e.target.closest('[data-rm]');
+    if (rmBtn) {
+      const k = rmBtn.dataset.rm;
+      if (k === 'start') { window.NDOnline?.startRoomRound(); el.classList.add('hidden'); }
+      else if (k === 'inv') window.NDOnline?.inviteToRoom(rmBtn.dataset.v);
+      else if (k === 'leave') { window.NDOnline?.leaveRoom(); el.classList.add('hidden'); updateCityRoomBar(); }
+      else if (k === 'create') { window.NDOnline?.createRoom(rmBtn.dataset.k, rmBtn.dataset.k === 'drift' ? 'tandem' : 'free', RT.cityLoc || 0); el.classList.add('hidden'); }
+      else if (k === 'joinq') { const code = ($('#rm-code-q')?.value || '').trim(); if (code) { window.NDOnline?.joinRoom(code); el.classList.add('hidden'); } }
+      return;
+    }
+
+    const cmBtn = e.target.closest('[data-cm]');
+    if (cmBtn && RT.chalModal) {
+      const k = cmBtn.dataset.cm;
+      if (k === 'd') { RT.chalModal.dist = +cmBtn.dataset.v; renderChallengeModal(); }
+      else if (k === 'wt') { RT.chalModal.wagerType = cmBtn.dataset.v; renderChallengeModal(); }
+      else if (k === 'amt') { RT.chalModal.wagerAmt = +cmBtn.dataset.v; renderChallengeModal(); }
+      else if (k === 'send') {
+        const amtEl = $('#cm-amt');
+        if (amtEl && RT.chalModal.wagerType === 'cash') RT.chalModal.wagerAmt = Math.max(0, Math.round(Number(amtEl.value) || 0));
+        if (RT.chalModal.wagerType === 'cash' && S.cash < RT.chalModal.wagerAmt) { say('НЕ ХВАТАЕТ ДЕНЕГ НА СТАВКУ', 1.4); return; }
+        window.NDOnline?.challengePlayer(RT.chalModal.targetId, {
+          dk: RT.chalModal.dk, dist: RT.chalModal.dist, wet: S.opt.wet,
+          wagerType: RT.chalModal.wagerType, wagerAmt: RT.chalModal.wagerAmt
+        });
+        RT.chalModal = null; el.classList.add('hidden');
+      }
+      return;
+    }
+
+    if (e.target.closest('[data-dl="close"]')) { el.classList.add('hidden'); RT.chalModal = null; return; }
     const sd = e.target.closest('[data-sdlg]');
     if (sd && RT.storyDlg) {
       const a = sd.dataset.sdlg, ep = STORY_EPISODES[RT.storyDlg.epIdx]; window.NDAudio?.beep(540, 0.03);
@@ -1542,6 +1821,7 @@
   };
   $('#qRace').onclick = () => { window.NDAudio?.init(); if (S.o[S.cur]) startRace(null, null); else openStoryEpisode(0); };
   $('#qCity').onclick = () => { window.NDAudio?.init(); if (S.o[S.cur]) window.NDR?.enterCity(RT.cityLoc || 0); else openStoryEpisode(0); };
+  $('#qDrift').onclick = () => { window.NDAudio?.init(); if (S.o[S.cur]) window.NDDrift?.enter(); else openStoryEpisode(0); };
 
   $('#mapFilters').addEventListener('click', e => {
     const b = e.target.closest('[data-mf]'); if (!b) return;
@@ -1556,8 +1836,22 @@
   $('#bX').onclick = () => window.NDR?.exitCity();
   $('#bOrdCity').onclick = () => { window.NDR?.exitCity(); openSheet('orders'); };
   $('#bGarCity').onclick = () => { window.NDR?.exitCity(); openSheet('garage'); };
+  $('#bRoomCity').onclick = () => openCoopQuickModal('city');
   $('#bT').onclick = () => { S.cityTod = ((S.cityTod || 0) + 1) % 5; save(); say('СВЕТ: ' + TOD_NAMES[S.cityTod], 1.3); };
   $('#bCtl').onclick = () => { S.set.ctl = S.set.ctl === 'btn' ? 'joy' : 'btn'; document.body.classList.toggle('btnctl', S.set.ctl === 'btn'); save(); say(S.set.ctl === 'btn' ? 'КРУПНЫЕ КНОПКИ ◀ ▶ + ПЕДАЛИ' : 'ДЖОЙСТИК', 1.4); };
+
+  // Мобильные кнопки 2.5D Дрифта
+  const bindDriftBtn = (id, prop) => {
+    const el = $(id); if (!el) return;
+    el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {} window.NDAudio?.init(); window.NDDrift?.setBtn(prop, true); el.classList.add('pressed'); });
+    const up = () => { window.NDDrift?.setBtn(prop, false); el.classList.remove('pressed'); };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => el.addEventListener(t, up));
+  };
+  bindDriftBtn('#dLt', 'lt'); bindDriftBtn('#dRt', 'rt');
+  bindDriftBtn('#dG', 'gas'); bindDriftBtn('#dB', 'brkOn');
+  bindDriftBtn('#dHb', 'hb'); bindDriftBtn('#dN', 'nit');
+  $('#dExit')?.addEventListener('click', () => window.NDDrift?.exit(true));
+  $('#dRoom')?.addEventListener('click', () => openCoopQuickModal('drift'));
 
   const hold = (k, on) => {
     const R = RT.R; if (!R || R.ph === 'finish') return; window.NDAudio?.init();
@@ -1572,6 +1866,7 @@
     PT.forEach(v => v.el.classList.remove('pressed')); PT.clear();
     if (RT.R) { RT.R.me.gas = false; RT.R.me.brkOn = false; }
     if (RT.C) { RT.C.brake = false; RT.C.nit = false; RT.C.drf = false; RT.C.gasB = false; RT.C.lt = false; RT.C.rt = false; }
+    ['lt', 'rt', 'gas', 'brkOn', 'hb', 'nit'].forEach(p => window.NDDrift?.setBtn(p, false));
   }
   $('#racePanel').addEventListener('pointerdown', e => {
     const b = e.target.closest('[data-h]'); if (!b) return;
@@ -1587,7 +1882,7 @@
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => $('#racePanel').addEventListener(t, ptUp));
   addEventListener('blur', relAll);
   document.addEventListener('visibilitychange', () => { if (document.hidden) relAll(); });
-  ['gesturestart', 'contextmenu'].forEach(t => document.addEventListener(t, e => { if (RT.R || RT.mode === 'city') e.preventDefault(); }));
+  ['gesturestart', 'contextmenu'].forEach(t => document.addEventListener(t, e => { if (RT.R || RT.mode === 'city' || RT.mode === 'drift') e.preventDefault(); }));
   addEventListener('keydown', e => {
     RT.K[e.code] = 1; if (e.repeat) return;
     if (e.code === 'Space') hold('gas', true);
@@ -1602,13 +1897,18 @@
     if (e.code === 'KeyB') hold('brake', false);
   });
 
+  // ===== ИНИЦИАЛИЗАЦИЯ ОНЛАЙНА =====
   window.NDOnline.init({
     getProfile: () => {
       const i = S.cur, s = stats(i), q = st(i);
       return { nick: S.nick, lvl: lvl(), elo: S.elo, car: i, hp: s.hp, w: s.w, col: q.c, ext: q.ext, plate: q.plate, clan: S.clan?.tag || '', clanCol: S.clan?.col || '#465066', loc: RT.cityLoc || 0, status: RT.mode };
     },
     getRaceOpts: () => ({ dk: RT.cityLoc || 0, dist: S.opt.d, wet: S.opt.wet }),
-    onUpdate: () => { if (RT.sheet === 'online' || RT.sheet === 'clan') ui(); },
+    onUpdate: () => {
+      updateCityRoomBar();
+      if (RT.sheet === 'online' || RT.sheet === 'clan') ui();
+    },
+    onFriendsUpdate: () => { if (RT.sheet === 'online') ui(); },
     onCloudLoad: cloud => {
       if (!cloud || typeof cloud !== 'object') return;
       const cloudMore = (cloud.xp || 0) > (S.xp || 0) || (cloud.r || 0) > (S.r || 0) || Object.keys(cloud.o || {}).length > Object.keys(S.o || {}).length;
@@ -1622,13 +1922,102 @@
     onLocalQuickMatch: opts => startQuickOnline(opts),
     onClanChat: () => { if (RT.sheet === 'clan' && RT.clanSub === 1) ui(); },
     onClanJoined: cl => { S.clan = { ...cl, myRole: cl.leader === window.NDOnline.state.myId ? 'leader' : 'member' }; save(); say(`ТЫ В КЛАНЕ [${cl.tag}]!`, 1.5); ui(); },
-    onChallenge: () => { window.NDAudio?.beep(880, 0.12); say('ВХОДЯЩИЙ ВЫЗОВ НА ГОНКУ!', 2.2); ui(); },
-    onRaceStart: ({ dk, dist, wet, opp }) => {
-      $('#dlg').classList.add('hidden');
-      startRace(null, { online: 1, live: 1, name: opp?.nick || 'Игрок', clan: opp?.clan || '', clanCol: opp?.clanCol || '#465066', elo: opp?.elo || 1000, car: opp?.car ?? 25, hp: opp?.hp || 100, oppCol: opp?.col ?? 1, oppExt: opp?.ext, oppPlate: opp?.plate, prize: Math.round(streetBasePrize(dk) * 1.65), dist: dist || 402, wet: wet ? 1 : 0, dk: dk || 0 });
+    onChallenge: () => {
+      window.NDAudio?.beep(880, 0.14, 'triangle', 0.08);
+      buzz('heavy');
+      renderGlobalAlert();
     },
-    onRaceState: s => { if (!RT.R || !RT.R.live || !s) return; const ai = RT.R.ai; ai.tx = s.x; ai.tv = s.v; ai.rpm = s.rpm; ai.gear = s.g; ai.nit = s.n; ai.brkOn = s.b; ai.pitch = s.pt; ai.bounce = s.bn; if (s.fin && !RT.R.aiT) RT.R.aiT = s.fin; },
-    onServerRaceResult: res => { if (!RT.res || !RT.R?.live) return; RT.res.win = !!res.win; RT.res.op = res.oppTime || RT.res.op; ui(); },
+    onRoomInvite: () => {
+      window.NDAudio?.beep(760, 0.12, 'triangle', 0.07);
+      buzz('medium');
+      renderGlobalAlert();
+    },
+    onRoomJoined: rm => {
+      say(`КОМНАТА ${rm.code} ОТКРЫТА!`, 1.5);
+      if (rm.kind === 'drift' && RT.mode !== 'drift') window.NDDrift?.enter();
+      else if (rm.kind === 'city' && RT.mode !== 'city') window.NDR?.enterCity(rm.dk || 0);
+      else updateCityRoomBar();
+    },
+    onRoomUpdate: () => { updateCityRoomBar(); if (RT.sheet === 'online') ui(); },
+    onRoomStart: rm => {
+      window.NDAudio?.beep(880, 0.18);
+      buzz('heavy');
+      say(`СТАРТ РЕЖИМА: ${(MODE_LABEL[rm.mode] || rm.mode).toUpperCase()}!`, 2.0);
+      updateCityRoomBar();
+    },
+    onRoomEnd: res => {
+      window.NDAudio?.beep(920, 0.22);
+      const isMeWin = res.winnerId === window.NDOnline.state.myId || res.winnerId === 'SQUAD';
+      if (isMeWin) { S.cash += 8500; S.rep += 15; save(); }
+      say(`ИТОГ: ${res.winnerNick}${isMeWin ? ' (+$8,500)' : ''}`, 2.6);
+      updateCityRoomBar();
+    },
+    onRaceStart: msg => {
+      $('#dlg').classList.add('hidden');
+      $('#alertPop').classList.add('hidden');
+      const opp = msg.opp || {};
+      startRace(null, {
+        online: 1, live: 1, startAt: msg.startAt || 0,
+        wagerType: msg.wagerType || 'cash', wagerAmt: msg.wagerAmt || 0,
+        name: opp.nick || 'Игрок', clan: opp.clan || '', clanCol: opp.clanCol || '#465066', elo: opp.elo || 1000,
+        car: opp.car ?? 25, hp: opp.hp || 100, oppCol: opp.col ?? 1, oppExt: opp.ext, oppPlate: opp.plate,
+        prize: Math.round(streetBasePrize(msg.dk || 0) * 1.5),
+        dist: msg.dist || 402, wet: msg.wet ? 1 : 0, dk: msg.dk || 0
+      });
+    },
+    onServerRaceResult: res => {
+      const R = RT.R;
+      if (!R || !R.live || R.wagerSettled) return;
+      R.wagerSettled = true;
+      const win = !!res.win;
+      let wagerTxt = '';
+      let pr = 0;
+
+      if (win) {
+        S.w++; S.ow = (S.ow || 0) + 1; S.streak = (S.streak || 0) + 1;
+        S.elo += 24; S.rep += 12; S.xp += 55;
+        pr = R.pr;
+        if (res.wagerType === 'car' && res.wonCar >= 0 && CARS[res.wonCar]) {
+          if (S.o[res.wonCar]) {
+            const comp = Math.round(CARS[res.wonCar].pr * 0.50);
+            S.cash += comp;
+            wagerTxt = `ВЫИГРАЛ МАШИНУ (ДУБЛИКАТ): +${fmt$(comp, comp >= 1e6)}`;
+          } else {
+            S.o[res.wonCar] = 1; S.b++;
+            wagerTxt = `ВЫИГРАЛ МАШИНУ СОПЕРНИКА: ${CARS[res.wonCar].n}!`;
+          }
+        } else if (res.wagerAmt > 0) {
+          S.cash += res.wagerAmt;
+          wagerTxt = `ВЫИГРАЛ СТАВКУ: +${fmt$(res.wagerAmt, res.wagerAmt >= 1e6)}`;
+        }
+        S.cash += pr;
+      } else {
+        S.streak = 0; S.elo = Math.max(800, S.elo - 16); S.xp += 15;
+        if (res.wagerType === 'car' && res.lostCar >= 0 && S.o[res.lostCar]) {
+          const lostName = CARS[res.lostCar]?.n || 'Авто';
+          delete S.o[res.lostCar];
+          delete S.st[res.lostCar];
+          if (!ownedCars().length) { S.o[25] = 1; S.cur = 25; }
+          else S.cur = ownedCars()[0];
+          wagerTxt = `ПРОИГРАЛ МАШИНУ: ${lostName} ПЕРЕШЛА СОПЕРНИКУ`;
+        } else if (res.wagerAmt > 0) {
+          S.cash = Math.max(0, S.cash - res.wagerAmt);
+          wagerTxt = `ПРОИГРАЛ СТАВКУ: -${fmt$(res.wagerAmt, res.wagerAmt >= 1e6)}`;
+        }
+      }
+
+      save();
+      window.NDAudio?.beep(win ? 880 : 190, win ? 0.22 : 0.35, win ? 'triangle' : 'sawtooth');
+      RT.res = Object.assign(RT.res || {
+        my: res.myTime || R.clock, trap: R.trap || Math.round(R.me.v * 3.6),
+        t100: R.t100, perf: R.perf, startTxt: R.startTxt, tireLeft: Math.round(st(S.cur).tire)
+      }, {
+        win, pr, op: res.oppTime < 900 ? res.oppTime : (RT.res?.op || 0),
+        eloDelta: win ? 24 : -16, wagerTxt: wagerTxt || (res.forfeit ? 'СОПЕРНИК ВЫШЕЛ ИЗ ЗАЕЗДА' : '')
+      });
+      R.ph = 'finish';
+      ui();
+    },
     onGift: (g, fromNet) => applyGiftPayload(g, fromNet),
     onToast: (msg, d) => say(msg, d)
   });
