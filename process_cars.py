@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import numpy as np
 from PIL import Image
@@ -6,9 +7,9 @@ from collections import deque
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CARS_DIR = os.path.join(ROOT, "cars")
-MOTO_DIR = os.path.join(CARS_DIR, "moto")
 OUT_JS = os.path.join(ROOT, "cars_list.js")
 EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+MOTO_RE = re.compile(r"(moto|bike|ducat|hayabusa|monkey|dirt|cross|kawasaki|yamaha|1796232442812|1796232451195|1796232456017|1796232457280)", re.I)
 
 
 def is_bg_pixel(r, g, b, a):
@@ -26,16 +27,12 @@ def remove_ground_line(arr):
     rgb = arr[:, :, :3].astype(np.int16)
     dark = (rgb[:, :, 0] < 65) & (rgb[:, :, 1] < 65) & (rgb[:, :, 2] < 65) & (alpha > 100)
 
-    # Ищем в нижней трети строки, где чёрная линия тянется шире 55% ширины кадра
     for y in range(int(h * 0.65), h):
         row_dark = dark[y]
         if np.sum(row_dark) > w * 0.52:
-            # Стираем саму линию и 2 пикселя вокруг неё по всей ширине,
-            # кроме мест, где выше неё идёт сплошная шина
             for yy in range(max(0, y - 2), min(h, y + 3)):
                 for x in range(w):
                     if dark[yy, x]:
-                        # Если над пикселем (на 6px выше) светлый фон — это точно линия, стираем
                         if yy >= 6 and arr[yy - 6, x, 3] == 0:
                             arr[yy, x, 3] = 0
                         elif yy >= 6 and np.all(arr[yy - 6, x, :3] > 215):
@@ -48,16 +45,13 @@ def clean_white_bg(img: Image.Image) -> Image.Image:
     arr = np.array(rgba, dtype=np.uint8)
     h, w, _ = arr.shape
 
-    # Проверяем, есть ли вообще белый фон (смотрим углы)
     corners = [arr[2, 2], arr[2, w - 3], arr[h - 3, 2], arr[h - 3, w - 3]]
     has_white = any(is_bg_pixel(*c) for c in corners)
     if not has_white:
         return rgba
 
-    # 1. Сначала убираем чёрную линию земли, чтобы заливка прошла под днище!
     arr = remove_ground_line(arr)
 
-    # 2. Flood-fill по всем краям + из нижней середины (под днищем между колёсами)
     r = arr[:, :, 0].astype(np.int16)
     g = arr[:, :, 1].astype(np.int16)
     b = arr[:, :, 2].astype(np.int16)
@@ -81,7 +75,6 @@ def clean_white_bg(img: Image.Image) -> Image.Image:
         seed(y, 0)
         seed(y, w - 1)
 
-    # Доп. точки старта по центральной вертикали снизу (гарантированно пробивает полость под днищем)
     for y in range(int(h * 0.72), h):
         for x in range(int(w * 0.35), int(w * 0.65), 4):
             seed(y, x)
@@ -102,7 +95,6 @@ def clean_white_bg(img: Image.Image) -> Image.Image:
             visited[cy + 1, cx] = True
             q.append((cy + 1, cx))
 
-    # 3. Убираем оставшуюся белую окантовку в 1-2px вокруг кузова
     alpha = arr[:, :, 3]
     transparent = alpha == 0
     near_trans = np.zeros((h, w), dtype=bool)
@@ -118,21 +110,18 @@ def clean_white_bg(img: Image.Image) -> Image.Image:
 
 
 def should_flip_right(img: Image.Image) -> bool:
-    """Если капот (низкая часть) слева, а корма (высокая) справа — машина смотрит влево."""
     arr = np.array(img)
     alpha = arr[:, :, 3] > 120
     h, w = alpha.shape
     if w < 20 or h < 20:
         return False
 
-    # Находим верхнюю границу кузова для каждого столбца
     top_y = np.full(w, h, dtype=np.float32)
     for x in range(w):
         ys = np.where(alpha[:, x])[0]
         if len(ys):
             top_y[x] = ys[0]
 
-    # Сравниваем среднюю высоту верхней кромки в левой трети и правой трети
     left_slice = top_y[int(w * 0.06):int(w * 0.30)]
     right_slice = top_y[int(w * 0.70):int(w * 0.94)]
     left_valid = left_slice[left_slice < h]
@@ -140,11 +129,10 @@ def should_flip_right(img: Image.Image) -> bool:
     if len(left_valid) == 0 or len(right_valid) == 0:
         return False
 
-    # Чем больше Y, тем ниже капот. Если слева ниже (Y больше), значит нос слева -> разворачиваем!
     return float(np.mean(left_valid)) > float(np.mean(right_valid)) + h * 0.03
 
 
-def process_folder(folder, rel_prefix, is_moto):
+def process_folder(folder, rel_prefix):
     if not os.path.exists(folder):
         return []
 
@@ -155,10 +143,9 @@ def process_folder(folder, rel_prefix, is_moto):
             continue
         base, ext = os.path.splitext(fname)
         ext_l = ext.lower()
-        if ext_l not in EXTS:
+        if ext_l not in EXTS or MOTO_RE.search(base):
             continue
 
-        # Старые car_01..car_40 уже готовы — не трогаем их, просто добавляем в список
         is_old_stock = base.lower().startswith("car_") and ext_l == ".webp"
         out_name = base + ".webp"
         out_path = os.path.join(folder, out_name)
@@ -170,9 +157,8 @@ def process_folder(folder, rel_prefix, is_moto):
                 bbox = im.getbbox()
                 if bbox:
                     im = im.crop(bbox)
-                if not is_moto and should_flip_right(im):
+                if should_flip_right(im):
                     im = im.transpose(Image.FLIP_LEFT_RIGHT)
-                # Сохраняем в высоком качестве без мыла (макс ширина 900px)
                 if im.width > 900:
                     nh = int(im.height * (900 / im.width))
                     im = im.resize((900, nh), Image.LANCZOS)
@@ -193,7 +179,7 @@ def process_folder(folder, rel_prefix, is_moto):
 
         results.append({
             "src": f"{rel_prefix}/{out_name}",
-            "bike": is_moto,
+            "bike": False,
             "file": base,
             "num": num
         })
@@ -201,14 +187,13 @@ def process_folder(folder, rel_prefix, is_moto):
 
 
 def main():
-    cars = process_folder(CARS_DIR, "cars", False)
-    motos = process_folder(MOTO_DIR, "cars/moto", True)
-    all_items = sorted(cars + motos, key=lambda x: (x["num"], x["bike"], x["file"]))
-    payload = [{"src": x["src"], "bike": x["bike"], "file": x["file"]} for x in all_items]
+    cars = process_folder(CARS_DIR, "cars")
+    all_items = sorted(cars, key=lambda x: (x["num"], x["file"]))
+    payload = [{"src": x["src"], "bike": False, "file": x["file"]} for x in all_items]
     with open(OUT_JS, "w", encoding="utf-8") as f:
-        f.write(f"// Auto-generated by process_cars.py ({len(payload)} items)\n")
+        f.write(f"// Auto-generated by process_cars.py ({len(payload)} cars)\n")
         f.write("window.ND_CAR_FILES = " + json.dumps(payload, ensure_ascii=False, indent=2) + ";\n")
-    print(f"Готово! Всего техники: {len(payload)} (мото: {sum(1 for x in payload if x['bike'])})")
+    print(f"Готово! Всего автомобилей: {len(payload)}")
 
 
 if __name__ == "__main__":
