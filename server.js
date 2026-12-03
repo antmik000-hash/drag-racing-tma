@@ -4,19 +4,28 @@ const http = require('http');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
+const startedAt = Date.now();
 
 const server = http.createServer((req, res) => {
-  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.writeHead(200, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*'
+  });
   res.end(JSON.stringify({
     ok: true,
     service: 'drag-racing-street-ws',
+    uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     online: clients.size,
     rooms: coopRooms.size,
     rankedPlayers: leaderboardDB.size
   }));
 });
 
-const wss = new WebSocketServer({ server, maxPayload: 512 * 1024 });
+const wss = new WebSocketServer({
+  server,
+  maxPayload: 512 * 1024,
+  perMessageDeflate: false
+});
 
 const clients = new Map();        // connId -> client
 const byUserKey = new Map();      // userKey -> connId
@@ -30,6 +39,7 @@ const coopRooms = new Map();      // code -> roomObj
 const mmQueue = [];
 
 let nextId = 1;
+let presenceTimer = null;
 
 function send(ws, obj) {
   if (ws && ws.readyState === 1) {
@@ -54,6 +64,7 @@ function updateLeaderboardEntry(c) {
     ukey: c.ukey,
     id: c.id,
     nick: c.nick || prev.nick || 'RACER',
+    avatar: c.avatar || prev.avatar || 'av_helmet',
     lvl: Math.max(1, Number(c.lvl) || prev.lvl || 1),
     elo: Math.max(800, Number(c.elo) || prev.elo || 1000),
     clan: c.clan != null ? c.clan : (prev.clan || ''),
@@ -87,6 +98,7 @@ function buildLeaderboardPayload() {
 function applyProfileFields(c, msg) {
   if (msg.tgId) c.tgId = String(msg.tgId);
   if (msg.nick) c.nick = String(msg.nick).slice(0, 22);
+  if (msg.avatar) c.avatar = String(msg.avatar).slice(0, 24);
   if (msg.lvl != null) c.lvl = Number(msg.lvl) || 1;
   if (msg.elo != null) c.elo = Number(msg.elo) || 1000;
   if (msg.car != null) c.car = Math.max(0, Number(msg.car) || 0);
@@ -122,6 +134,7 @@ function publicProfile(c) {
     id: c.id,
     ukey: c.ukey,
     nick: c.nick || 'RACER',
+    avatar: c.avatar || 'av_helmet',
     lvl: c.lvl || 1,
     elo: c.elo || 1000,
     car: Math.max(0, Number(c.car) || 0),
@@ -146,7 +159,8 @@ function publicProfile(c) {
   };
 }
 
-function broadcastPresence() {
+function flushPresence() {
+  presenceTimer = null;
   const players = [];
   const byLoc = {};
   for (const c of clients.values()) {
@@ -166,6 +180,10 @@ function broadcastPresence() {
   }
 }
 
+function broadcastPresence() {
+  if (!presenceTimer) presenceTimer = setTimeout(flushPresence, 120);
+}
+
 function pushFriends(c) {
   if (!c || !c.ukey) return;
   const rec = ensureFriendRec(c.ukey);
@@ -179,6 +197,7 @@ function pushFriends(c) {
       const saved = rec.meta?.[fKey] || leaderboardDB.get(fKey) || {};
       friends.push({
         ukey: fKey, id: '', nick: saved.nick || fKey.replace(/^(tg_|nk_)/, ''),
+        avatar: saved.avatar || 'av_helmet',
         lvl: saved.lvl || 1, elo: saved.elo || 1000,
         bestCar: saved.bestCar ?? 25, bestCarHp: saved.bestCarHp || 100,
         online: false, status: 'offline', roomCode: ''
@@ -292,7 +311,7 @@ setInterval(() => {
   }
 }, 500);
 
-// ===== ГОНКИ 1 НА 1 (ФИКСИРУЕМ АКТУАЛЬНЫЕ МАШИНЫ ОБОИХ ИГРОКОВ В МОМЕНТ СТАРТА) =====
+// ===== ГОНКИ 1 НА 1 =====
 function startRaceRoom(a, b, opts) {
   const roomId = 'r_' + (nextId++);
   const startAt = Date.now() + 1600;
@@ -370,24 +389,67 @@ function removeFromMM(id) {
   if (idx >= 0) mmQueue.splice(idx, 1);
 }
 
-wss.on('connection', ws => {
+// Очистка зависших соединений раз в 25 секунд
+setInterval(() => {
+  for (const c of clients.values()) {
+    if (c.isAlive === false) {
+      try { c.ws.terminate(); } catch {}
+      continue;
+    }
+    c.isAlive = false;
+    try { c.ws.ping(); } catch {}
+  }
+}, 25000);
+
+wss.on('connection', (ws, req) => {
+  // Мгновенная отправка мелких пакетов без задержки TCP Nagle
+  try {
+    req.socket.setNoDelay(true);
+    req.socket.setKeepAlive(true, 15000);
+  } catch {}
+
   const id = 'p_' + (nextId++);
   const c = {
-    ws, id, ukey: 'tmp_' + id, nick: 'RACER_' + nextId, lvl: 1, elo: 1000,
-    car: 25, hp: 110, w: 950, col: 0, loc: 0, status: 'map',
+    ws, id, ukey: 'tmp_' + id, nick: 'RACER_' + nextId, avatar: 'av_helmet',
+    lvl: 1, elo: 1000, car: 25, hp: 110, w: 950, col: 0, loc: 0, status: 'map',
     netWorth: 0, maxHp: 110, bestCar: 25, bestCarHp: 110, bestCarCol: 0, carsCount: 1,
-    roomCode: '', raceId: null
+    roomCode: '', raceId: null, isAlive: true
   };
   clients.set(id, c);
 
+  ws.on('pong', () => { c.isAlive = true; });
   send(ws, { t: 'hello', id, srvTs: Date.now() });
 
   ws.on('message', raw => {
+    c.isAlive = true;
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     if (!msg || !msg.t) return;
 
+    // Самые частые real-time пакеты обрабатываем первыми (минимальный пинг)
     if (msg.t === 'ping') { send(ws, { t: 'pong', ts: msg.ts, srv: Date.now() }); return; }
+
+    if (msg.t === 'rstate' && c.raceId) {
+      const race = raceRooms.get(c.raceId); if (!race) return;
+      const opp = clients.get(race.a === c.id ? race.b : race.a);
+      if (opp && opp.ws.readyState === 1) {
+        try { opp.ws.send(JSON.stringify({ t: 'rstate', s: msg.s, srvTs: Date.now() })); } catch {}
+      }
+      return;
+    }
+
+    if (msg.t === 'pstate' && c.roomCode) {
+      const rm = coopRooms.get(c.roomCode); if (!rm) return;
+      if (rm.kind === 'drift' && Number.isFinite(msg.s?.score)) rm.scores[c.id] = Math.max(rm.scores[c.id] || 0, Math.round(msg.s.score));
+      const pkt = JSON.stringify({ t: 'pstate', id: c.id, s: msg.s, srvTs: Date.now() });
+      for (const cid of rm.members) {
+        if (cid !== c.id) {
+          const peer = clients.get(cid);
+          if (peer && peer.ws.readyState === 1) { try { peer.ws.send(pkt); } catch {} }
+        }
+      }
+      return;
+    }
 
     if (msg.t === 'auth' || msg.t === 'presence') {
       applyProfileFields(c, msg);
@@ -427,7 +489,7 @@ wss.on('connection', ws => {
       const myRec = ensureFriendRec(c.ukey);
       if (myRec.friends.has(target.ukey)) { send(ws, { t: 'toast', msg: 'УЖЕ В ДРУЗЬЯХ' }); return; }
       const tgtRec = ensureFriendRec(target.ukey);
-      tgtRec.incoming.set(c.ukey, { ukey: c.ukey, id: c.id, nick: c.nick, lvl: c.lvl, elo: c.elo });
+      tgtRec.incoming.set(c.ukey, { ukey: c.ukey, id: c.id, nick: c.nick, avatar: c.avatar, lvl: c.lvl, elo: c.elo });
       send(ws, { t: 'toast', msg: 'ЗАЯВКА ОТПРАВЛЕНА: ' + target.nick });
       send(target.ws, { t: 'fr_req_in', from: publicProfile(c) });
       pushFriends(target);
@@ -437,16 +499,16 @@ wss.on('connection', ws => {
     if (msg.t === 'fr_rep') {
       const fromKey = String(msg.fromKey || '');
       const myRec = ensureFriendRec(c.ukey);
-      const req = myRec.incoming.get(fromKey);
+      const reqItem = myRec.incoming.get(fromKey);
       myRec.incoming.delete(fromKey);
       if (msg.ok && fromKey) {
         myRec.friends.add(fromKey);
         myRec.meta = myRec.meta || {};
-        if (req) myRec.meta[fromKey] = { nick: req.nick, lvl: req.lvl, elo: req.elo };
+        if (reqItem) myRec.meta[fromKey] = { nick: reqItem.nick, avatar: reqItem.avatar || 'av_helmet', lvl: reqItem.lvl, elo: reqItem.elo };
         const otherRec = ensureFriendRec(fromKey);
         otherRec.friends.add(c.ukey);
         otherRec.meta = otherRec.meta || {};
-        otherRec.meta[c.ukey] = { nick: c.nick, lvl: c.lvl, elo: c.elo };
+        otherRec.meta[c.ukey] = { nick: c.nick, avatar: c.avatar || 'av_helmet', lvl: c.lvl, elo: c.elo };
         const fCid = byUserKey.get(fromKey);
         const fc = fCid ? clients.get(fCid) : null;
         if (fc) { send(fc.ws, { t: 'toast', msg: c.nick + ' ПРИНЯЛ ЗАЯВКУ В ДРУЗЬЯ!' }); pushFriends(fc); }
@@ -496,13 +558,6 @@ wss.on('connection', ws => {
       leaveCoopRoom(fromC);
       leaveCoopRoom(c);
       startRaceRoom(fromC, c, ch);
-      return;
-    }
-
-    if (msg.t === 'rstate' && c.raceId) {
-      const race = raceRooms.get(c.raceId); if (!race) return;
-      const opp = clients.get(race.a === c.id ? race.b : race.a);
-      if (opp) send(opp.ws, { t: 'rstate', s: msg.s, srvTs: Date.now() });
       return;
     }
 
@@ -582,14 +637,6 @@ wss.on('connection', ws => {
     }
     if (msg.t === 'room_mode' && c.roomCode) { const rm = coopRooms.get(c.roomCode); if (rm && rm.host === c.id) { rm.mode = String(msg.mode || 'free'); rm.active = false; broadcastRoom(rm, { t: 'room_upd', room: roomSummary(rm) }); } return; }
     if (msg.t === 'room_start' && c.roomCode) { const rm = coopRooms.get(c.roomCode); if (rm && rm.host === c.id) startCoopRound(rm); return; }
-
-    if (msg.t === 'pstate' && c.roomCode) {
-      const rm = coopRooms.get(c.roomCode); if (!rm) return;
-      if (rm.kind === 'drift' && Number.isFinite(msg.s?.score)) rm.scores[c.id] = Math.max(rm.scores[c.id] || 0, Math.round(msg.s.score));
-      const pkt = JSON.stringify({ t: 'pstate', id: c.id, s: msg.s, srvTs: Date.now() });
-      for (const cid of rm.members) { if (cid !== c.id) { const peer = clients.get(cid); if (peer && peer.ws.readyState === 1) { try { peer.ws.send(pkt); } catch {} } } }
-      return;
-    }
 
     if (msg.t === 'room_event' && c.roomCode) {
       const rm = coopRooms.get(c.roomCode); if (!rm || !rm.active) return;
