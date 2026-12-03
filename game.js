@@ -100,7 +100,6 @@
   ];
   const MODE_LABEL = { free: 'Свободная езда', tag: 'Догонялки', knockout: 'Вышибалы', cops: 'Побег от копов', tandem: 'Тандем-дрифт' };
 
-  // ===== СОХРАНЕНИЕ =====
   const KEY = 'night_drag_v5';
   let S;
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch {}
@@ -202,6 +201,16 @@
     const sorted = CARS.map((c, i) => ({ i, diff: Math.abs((c.hp / c.w) * 1000 - targetPi) })).sort((a, b) => a.diff - b.diff);
     const top = sorted.slice(0, Math.min(5, sorted.length));
     return top[Math.floor(Math.random() * top.length)].i;
+  }
+
+  function selectActiveCar(idx) {
+    const ci = clampCar(idx);
+    if (!S.o[ci]) return false;
+    S.cur = ci;
+    save();
+    window.NDR?.clearSpr?.();
+    window.NDOnline?.pushPresence?.(RT.cityLoc || 0, RT.mode);
+    return true;
   }
 
   const RT = {
@@ -397,7 +406,6 @@
     }
   }
 
-  // ===== НАВИГАЦИЯ =====
   const SHEET_TITLES = {
     bosses: 'ЧЁРНЫЙ СПИСОК И СЮЖЕТ', garage: 'МОЙ ГАРАЖ', workshop: 'АВТОМАСТЕРСКАЯ',
     orders: 'ЗАКАЗЫ И КОНТРАКТЫ', shop: 'АВТОСАЛОН И ПОРТ', clan: 'КЛАНЫ ИГРОКОВ',
@@ -423,7 +431,6 @@
   }
   function enterGarage() { openSheet('garage'); }
 
-  // ===== ГЛОБАЛЬНОЕ ОКНО ВЫЗОВА / ПРИГЛАШЕНИЯ ПОВЕРХ ВСЕГО (#alertPop) =====
   function renderGlobalAlert() {
     const el = $('#alertPop');
     const ost = window.NDOnline?.state;
@@ -445,10 +452,10 @@
         </div>
         <div class="story-box mono" style="text-align:center;border-color:${isCarWager ? 'var(--acc)' : 'var(--grn)'}">
           ${isCarWager
-            ? '<b style="color:var(--acc)">СТАВКА: НА МАШИНЫ (PINK SLIPS)</b><br><span class="m">Проигравший отдаёт свою текущую машину победителю!</span>'
+            ? `<b style="color:var(--acc)">СТАВКА: НА МАШИНЫ (PINK SLIPS)</b><br><span class="m">Твоя машина: ${(CARS[S.cur] || CARS[0]).n}</span>`
             : `СТАВКА: <b style="color:#6ee0a0">${ch.wagerAmt > 0 ? fmt$(ch.wagerAmt, ch.wagerAmt >= 1e6) : 'НА РЕЙТИНГ (БЕСПЛАТНО)'}</b>`}
         </div>
-        ${!canAccept ? '<div class="m mono" style="color:#e05252;text-align:center">Недостаточно денег для этой ставки!</div>' : ''}
+        ${!canAccept ? '<div class="m mono" style="color:#e05252;text-align:center">Недостаточно средств для этой ставки!</div>' : ''}
         <div class="grid2">
           <button class="b crim" data-al="ch_no" data-cid="${ch.id}">ОТКЛОНИТЬ</button>
           <button class="b go" data-al="ch_ok" data-cid="${ch.id}" ${canAccept ? '' : 'disabled'}>ПРИНЯТЬ ▸</button>
@@ -474,9 +481,9 @@
     el.classList.add('hidden');
   }
 
-  // ===== ОКНО ОТПРАВКИ ВЫЗОВА (ВЫБОР СТАВКИ: ДЕНЬГИ ИЛИ МАШИНА) =====
   function openChallengeModal(targetId, targetNick, dk = 0) {
     if (!S.o[S.cur]) { say('СНАЧАЛА ВЫБЕРИ МАШИНУ', 1.2); return; }
+    window.NDOnline?.pushPresence?.(RT.cityLoc || 0, RT.mode);
     RT.chalModal = { targetId, targetNick: targetNick || 'Игрок', dk, dist: S.opt.d || 402, wagerType: 'cash', wagerAmt: 5000 };
     renderChallengeModal();
   }
@@ -497,7 +504,7 @@
         <button class="b ${isCar ? 'on' : ''}" data-cm="wt" data-v="car">НА МАШИНУ (PINK SLIPS)</button>
       </div>
       ${isCar
-        ? `<div class="story-box" style="border-color:var(--acc)">Ты ставишь <b style="color:#fff">${curCar.n}</b> против машины соперника. Победитель забирает машину проигравшего!</div>`
+        ? `<div class="story-box" style="border-color:var(--acc)">Ставится твоя текущая машина: <b style="color:#fff">${curCar.n}</b> (${curCar.hp} л.с.). Победитель забирает машину проигравшего!</div>`
         : `<div class="m mono">Сумма ставки (у тебя ${fmt$(S.cash, S.cash >= 1e6)}):</div>
            <input class="text-input" id="cm-amt" type="number" min="0" value="${cm.wagerAmt}">
            <div class="grid4">
@@ -513,7 +520,6 @@
     </div>`;
   }
 
-  // ===== ПАНЕЛЬ УПРАВЛЕНИЯ КОМНАТОЙ В ГОРОДЕ / ДРИФТЕ =====
   function updateCityRoomBar() {
     const bar = $('#cityRoomBar'); if (!bar) return;
     const ost = window.NDOnline?.state, rm = ost?.room;
@@ -549,7 +555,6 @@
     </div>`;
   }
 
-  // ===== ДИАЛОГИ С БОССАМИ И СЮЖЕТОМ =====
   function rpgDialogHTML(charObj, titleTag, quote, subText, hasNextTri) {
     return `<div class="rpg-stage">
       <div class="rpg-char">${safeBossFullBody(charObj)}</div>
@@ -732,7 +737,7 @@
     if (g.to && g.to.toLowerCase() !== S.nick.toLowerCase() && g.to.toLowerCase() !== S.nick.replace(/^@/, '').toLowerCase()) { say('ПОДАРОК ДЛЯ ' + g.to, 1.6); return false; }
     S.claimedGifts[g.id] = 1; let desc = '';
     if (g.t === 'cash') { S.cash += g.v; desc = fmt$(g.v); }
-    else if (g.t === 'car') { const ci = clampCar(g.v); S.o[ci] = 1; S.cur = ci; S.b++; desc = CARS[ci].n; }
+    else if (g.t === 'car') { const ci = clampCar(g.v); S.o[ci] = 1; S.b++; selectActiveCar(ci); desc = CARS[ci].n; }
     else if (g.t === 'case') { const cid = Math.max(0, Math.min(4, g.v)); S.cases[cid] = (S.cases[cid] || 0) + 1; desc = CASES[cid].n; }
     else if (g.t === 'xp') { S.xp += g.v; S.rep += Math.round(g.v / 5); desc = `+${g.v} XP`; }
     else if (g.t === 'vip') { const pl = st(S.cur).plate; pl.txt = 'А777АА'; pl.reg = '777'; pl.style = 3; pl.own = { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }; desc = 'VIP-номер 777'; }
@@ -740,11 +745,25 @@
     say((fromNet ? 'ПОДАРОК ОТ АДМИНА: ' : 'ПОЛУЧЕНО: ') + desc, 2.5); ui(); return true;
   }
 
-  // ===== КЕЙСЫ: УЛУЧШЕННАЯ РУЛЕТКА СО СВЕЧЕНИЕМ =====
+  // ===== КЕЙСЫ: РУЛЕТКА СО СВЕЧЕНИЕМ =====
   function makePartItem(u, tier) { return { kind: 'part', id: Date.now() + Math.random(), u, tier, name: UP[u][3][tier], sell: RAR[tier][3] }; }
   function rollPart(tier) { return makePartItem(Math.floor(Math.random() * UP.length), tier); }
   function rollCarByTier(tier, hyper) {
-    const ranges = hyper ? [[0, 450000], [450001, 12000000], [12000001, 95000000], [95000001, 1500000000]] : [[0, 65000], [65001, 450000], [450001, 12000000], [12000001, 1500000000]];
+    if (hyper) {
+      // В Гипер-кейсе только статусные авто от $3.4M до $1.2B (без дешёвого/обычного хлама)
+      const tierRanges = [
+        [3400000, 14500000],
+        [14500001, 62000000],
+        [62000001, 340000000],
+        [340000001, 1500000000]
+      ];
+      const [loP, hiP] = tierRanges[tier] || tierRanges[0];
+      let pool = CARS.map((c, i) => i).filter(i => !CARS[i].bike && CARS[i].pr >= loP && CARS[i].pr <= hiP);
+      if (!pool.length) pool = CARS.map((c, i) => i).filter(i => !CARS[i].bike && CARS[i].pr >= 3400000);
+      const ci = pool[Math.floor(Math.random() * pool.length)];
+      return { kind: 'car', ci, tier: Math.max(1, tier), name: CARS[ci].n, pr: CARS[ci].pr };
+    }
+    const ranges = [[0, 65000], [65001, 450000], [450001, 12000000], [12000001, 1500000000]];
     const [loP, hiP] = ranges[tier];
     let pool = CARS.map((c, i) => i).filter(i => CARS[i].pr > 0 && CARS[i].pr >= loP && CARS[i].pr <= hiP);
     if (!pool.length) pool = CARS.map((c, i) => i).filter(i => CARS[i].pr > 0);
@@ -818,7 +837,7 @@
         }
         $('#rl-btns').classList.remove('hidden');
         $('#rl-ok')?.addEventListener('click', () => { el.classList.add('hidden'); ui(); });
-        $('#rl-equip')?.addEventListener('click', () => { S.cur = winItem.ci; save(); el.classList.add('hidden'); openSheet('garage'); });
+        $('#rl-equip')?.addEventListener('click', () => { selectActiveCar(winItem.ci); el.classList.add('hidden'); openSheet('garage'); });
         $('#rl-sell')?.addEventListener('click', () => { const ix = S.inv.findIndex(x => x.id === winItem.id); if (ix >= 0) { S.cash += S.inv[ix].sell; S.inv.splice(ix, 1); save(); } el.classList.add('hidden'); ui(); });
       }
     };
@@ -831,7 +850,10 @@
     if (RT.mode === 'city') window.NDR?.exitCity();
     if (RT.mode === 'drift') window.NDDrift?.exit(false);
 
-    const s = stats(S.cur), q = st(S.cur), mx = CARS[S.cur].rpmMax || 7800;
+    const activeCarIdx = (rv && rv.myCar != null && S.o[clampCar(rv.myCar)]) ? clampCar(rv.myCar) : S.cur;
+    S.cur = activeCarIdx;
+
+    const s = stats(activeCarIdx), q = st(activeCarIdx), mx = CARS[activeCarIdx].rpmMax || 7800;
     let dk = rv?.dk ?? DIST.reduce((acc, d, k) => (S.rep >= d.rep && (S.storyEp || 0) >= (d.unlockEp || 0) ? k : acc), 0);
     let ci = 0, oh = 100, ow = 1200, pr = streetBasePrize(dk), nm = 'Уличный гонщик', oppCol = null, dist = rv?.dist ?? S.opt.d, wetR = rv?.wet ?? S.opt.wet;
     if (bossObj) {
@@ -843,7 +865,7 @@
       const f = 0.90 + Math.random() * 0.12; ci = pickFairCar(s.pi * f); ow = CARS[ci].w; oh = Math.max(66, Math.round((s.pi * f * ow) / 1000));
     }
     const aiGears = (GEAR_SETS[CARS[ci].g] || GEAR_SETS[5]).slice(1);
-    const me = mkO(S.cur, s.hp, s.w, s.grip, s.n2o, mx, q.gr, q.fd, s.brk, s.clt, s.sus, q.suspStiff);
+    const me = mkO(activeCarIdx, s.hp, s.w, s.grip, s.n2o, mx, q.gr, q.fd, s.brk, s.clt, s.sus, q.suspStiff);
     const ai = mkO(ci, oh, ow, bossObj ? 1.06 : (0.99 + Math.min(0.1, s.hp / 2000)), 0, CARS[ci].rpmMax || 7800, aiGears, CARS[ci].g >= 7 ? 3.45 : 3.85, 1, 1, 1, 5);
     if (wetR) { me.grip *= 0.82; ai.grip *= 0.82; }
 
@@ -861,7 +883,7 @@
     document.body.classList.add('inrace');
     $('#poiCard').classList.add('hidden'); $('#dlg').classList.add('hidden'); $('#alertPop').classList.add('hidden');
     window.NDMap?.setActive(false);
-    window.NDAudio?.init(); window.NDAudio?.setEngineType(CARS[S.cur].eng);
+    window.NDAudio?.init(); window.NDAudio?.setEngineType(CARS[activeCarIdx].eng);
     window.NDOnline?.pushPresence(dk, 'race');
     ui();
   }
@@ -896,7 +918,6 @@
 
     if (R.live) {
       window.NDOnline?.submitRaceFinish({ time: my });
-      // Финальный расчёт ставки в Live-гонке приходит от сервера (onServerRaceResult), здесь показываем предварительный итог
       RT.res = { win, pr: 0, my, op, ta: false, medal: '', online: true, live: true, eloDelta: 0, wagerTxt: 'Ожидание финиша соперника...', storyEp: null, bossQuote: '', trap: R.trap || Math.round(me.v * 3.6), t100: R.t100, perf: R.perf, startTxt: R.startTxt, dropTxt: '', tireLeft: Math.round(st(S.cur).tire) };
       me.gas = false; me.nit = false; me.brkOn = true;
       if (st(S.cur).ext.sp === 4 && me.v > 25 && !CARS[S.cur].bike) me.chute = 1;
@@ -951,7 +972,6 @@
     R.ph = 'finish'; R.finT = 0; ui();
   }
 
-  // ===== ГЛАВНЫЙ ЦИКЛ =====
   let last = performance.now(), lastIdleTick = 0;
   function frame(now) {
     requestAnimationFrame(frame);
@@ -989,7 +1009,6 @@
       R.zoom += (zTgt - R.zoom) * Math.min(1, rawDt * 6);
       const dt = rawDt * tScale; stepParts(dt);
 
-      // Синхронизированный таймер обратного отсчёта в Live-гонке
       if (R.live && R.startAt && R.ph === 'stage') {
         const untilGo = (R.startAt - window.NDOnline.serverNow()) / 1000;
         R.t = Math.max(0, 2.6 - untilGo);
@@ -1015,7 +1034,6 @@
       } else if (R.ph === 'go') {
         R.clock += dt;
         if (R.live) {
-          // Плавная интерполяция соперника по буферу снимков (никаких рывков и телепортов!)
           const snap = window.NDOnline?.sampleRaceOpp?.();
           if (snap) {
             const blend = Math.min(1, rawDt * 18);
@@ -1064,7 +1082,6 @@
     window.NDR?.draw();
   }
 
-  // ===== ИНТЕРФЕЙС =====
   function ui() {
     syncGarageCar();
     S.cars = Object.keys(S.o).length; S.lvl = lvl();
@@ -1120,7 +1137,6 @@
     const pathTxt = S.align > 1 ? 'ПУТЬ ЧЕСТИ' : (S.align < -1 ? 'ПУТЬ СИНДИКАТА' : 'НЕЙТРАЛЬНЫЙ ПУТЬ');
     let h = '';
 
-    // 1. БОССЫ И СЮЖЕТ
     if (RT.sheet === 'bosses') {
       const epDone = S.storyEp || 0, defCnt = Object.keys(S.bossDef).filter(k => S.bossDef[k]).length;
       h += `<div class="pills"><button class="b ${RT.bossTab === 1 ? 'on' : ''}" data-a="btab" data-v="1">30 БОССОВ (${defCnt}/${BOSSES.length})</button><button class="b ${RT.bossTab === 0 ? 'on' : ''}" data-a="btab" data-v="0">СЮЖЕТ (${epDone}/${STORY_EPISODES.length})</button></div>`;
@@ -1141,7 +1157,7 @@
         const doneAll = epDone >= STORY_EPISODES.length, openCur = !doneAll && S.rep >= curEp.reqRep && (own || curEp.id === 0);
         h += `<div class="card" style="border-color:var(--acc)"><div class="row"><h2>${doneAll ? 'КАМПАНИЯ ПРОЙДЕНА!' : curEp.title}</h2><span class="badge r3">${pathTxt}</span></div>
           <div class="tbar"><div style="width:${Math.max(3, epDone / Math.max(1, STORY_EPISODES.length) * 100)}%;background:var(--acc)"></div></div>
-          ${doneAll ? `<div class="m">Все 8 глав и 32 миссии пройдены (${S.align >= 0 ? 'Финал Чести' : 'Финал Синдиката'}). Можешь перепройти любую миссию ниже.</div>`
+          ${doneAll ? `<div class="m">Все 9 глав и 36 миссий пройдены (${S.align >= 0 ? 'Финал Чести' : 'Финал Синдиката'}). Можешь перепройти любую миссию ниже.</div>`
             : `<div class="m">Награда: <b style="color:#6ee0a0">${fmt$(curEp.pay)}</b> + кейс · ${S.rep >= curEp.reqRep ? 'Готов к выезду' : 'Нужно ★' + curEp.reqRep + ' (у тебя ★' + S.rep + ')'}</div>
             <button class="b ${openCur ? 'crim' : 'on'}" data-a="openep" data-v="${curEp.id}" ${openCur ? '' : 'disabled'}>${openCur ? 'ПРОДОЛЖИТЬ СЮЖЕТ ▸' : 'НУЖНО ★' + curEp.reqRep + ' РЕП'}</button>`}</div>`;
         STORY_ACTS.forEach(ac => {
@@ -1158,7 +1174,6 @@
       }
     }
 
-    // 2. ПОЛНОЦЕННЫЙ ГАРАЖ
     if (RT.sheet === 'garage') {
       if (!mine.length) {
         h += '<div class="card"><h2>ГАРАЖ ПУСТ</h2><div class="m">Загляни в Автосалон или начни сюжет, чтобы получить первую машину.</div><button class="b go" data-a="goshop">ОТКРЫТЬ АВТОСАЛОН</button></div>';
@@ -1194,7 +1209,7 @@
             <span>Магазин деталей, установка (${S.inv.length} на складе), КПП, стайлинг и диностенд</span>
           </button>
           <button class="gar-tile" data-a="race"><b>БЫСТРЫЙ ДРАГ</b><span>Сразу на стартовую линию</span></button>
-          <button class="gar-tile" data-a="godrift"><b>2.5D ДРИФТ-АРЕНА</b><span>Крыша паркинга + тандем</span></button>
+          <button class="gar-tile" data-a="godrift"><b>2.5D ДРИФТ-АРЕНА</b><span>Большой трек + бортики + тандем</span></button>
           <button class="gar-tile" data-a="openws" data-v="1"><b>МАГАЗИН ДЕТАЛЕЙ</b><span>Покупка конкретных запчастей</span></button>
           <button class="gar-tile" data-a="openws" data-v="3"><b>СТАЙЛИНГ И ДИСКИ</b><span>Покраска, диски, наклейки, номера</span></button>
         </div>
@@ -1214,7 +1229,6 @@
       }
     }
 
-    // 3. АВТОМАСТЕРСКАЯ
     if (RT.sheet === 'workshop') {
       if (!mine.length) {
         h += '<div class="card"><h2>НЕТ МАШИНЫ</h2><button class="b go" data-a="goshop">В АВТОСАЛОН</button></div>';
@@ -1329,7 +1343,6 @@
       }
     }
 
-    // 4. ЗАКАЗЫ
     if (RT.sheet === 'orders') {
       h += `<div class="card"><div class="row"><h2>БЫСТРЫЙ ВЫЕЗД</h2><span class="badge mono">${fmt$(PR(streetBasePrize()), true)}${S.streak > 0 ? ` · ×${streakMult().toFixed(2)}` : ''}</span></div>
       <div class="pills">${[['d', 402, '402 м', S.opt.d == 402], ['d', 804, '804 м', S.opt.d == 804], ['wet', S.opt.wet ? 0 : 1, 'Дождь', S.opt.wet], ['tod', (S.opt.tod + 1) % 5, 'Свет: ' + TOD_NAMES[S.opt.tod], S.opt.tod > 0]].map(o => `<button class="b ${o[3] ? 'on' : ''}" data-a="opt" data-f="${o[0]}" data-v="${o[1]}">${o[2]}</button>`).join('')}</div>
@@ -1344,7 +1357,6 @@
       }).join('');
     }
 
-    // 5. АВТОСАЛОН, ПОРТОВЫЕ КОНТЕЙНЕРЫ, КЕЙСЫ И СКЛАД
     if (RT.sheet === 'shop') {
       h += `<div class="pills">${[['САЛОН', 0], ['ПОРТ (АУКЦИОН)', 3], ['КЕЙСЫ', 1], ['СКЛАД (' + S.inv.length + ')', 2]].map(([lb, v]) => `<button class="b ${RT.shopSub === v ? 'on' : ''}" data-a="shsub" data-v="${v}">${lb}</button>`).join('')}</div>`;
       if (RT.shopSub === 0) {
@@ -1368,7 +1380,6 @@
       }
     }
 
-    // 6. КЛАНЫ
     if (RT.sheet === 'clan') {
       const srvClans = ost.serverClans || [];
       if (S.clan) {
@@ -1392,6 +1403,7 @@
       } else {
         const qS = (RT.clanSearch || '').toUpperCase(), filt = srvClans.filter(pc => !qS || pc.tag.includes(qS) || pc.name.toUpperCase().includes(qS));
         h += `<div class="card" style="border-color:var(--acc)"><h2>СОЗДАТЬ КЛАН ИГРОКОВ ($5,000)</h2>
+        <div class="m">Создай свой клан и позови друзей или вступи в существующий!</div>
         <div class="row"><input class="text-input" id="cl-tag" maxlength="4" placeholder="ТЕГ (APEX)" style="width:105px"><input class="text-input" id="cl-name" maxlength="18" placeholder="Название клана" style="flex:1"></div>
         <div class="row" style="justify-content:flex-start">${CLAN_COLS.map((cc, k) => `<button class="sw ${(RT.clCol || 0) === k ? 'on' : ''}" style="background:${cc}" data-a="clcol" data-v="${k}"></button>`).join('')}</div>
         <button class="b go" data-a="clcreate" ${S.cash < 5000 ? 'disabled' : ''}>СОЗДАТЬ · $5,000</button></div>
@@ -1400,7 +1412,6 @@
       }
     }
 
-    // 7. ОНЛАЙН, ДРУЗЬЯ И КООП-КОМНАТЫ (ГОРОД ДО 4 ИГРОКОВ + СОВМЕСТНЫЙ ДРИФТ)
     if (RT.sheet === 'online') {
       const [lgN, lgC] = LEAGUE(S.elo), mm = ost.matchmaking || {};
       const reqCnt = (ost.friendRequests || []).length;
@@ -1463,7 +1474,7 @@
         } else {
           h += `<div class="card" style="border-color:var(--acc)">
             <h2>СОЗДАТЬ КОМНАТУ (ДО 4 ДРУЗЕЙ)</h2>
-            <div class="m">Катайтесь вместе в Городе (Свободная езда, Догонялки, Вышибалы, Побег от копов) или в Тандем-дрифте на крыше!</div>
+            <div class="m">Катайтесь вместе в Городе или в Тандем-дрифте на большой 2.5D-арене!</div>
             <div class="grid2">
               <button class="b on" data-a="rmnew" data-k="city" ${own ? '' : 'disabled'}>ГОРОД (ДО 4) ▸</button>
               <button class="b blu" data-a="rmnew" data-k="drift" ${own ? '' : 'disabled'}>ДРИФТ (ДО 4) ▸</button>
@@ -1477,7 +1488,6 @@
       }
     }
 
-    // 8. ПРОФИЛЬ
     if (RT.sheet === 'profile') {
       const L = lvl(), a = 75 * (L - 1) ** 2, b = 75 * L * L, [lgN, lgC] = LEAGUE(S.elo), dn = today(), defCnt = Object.keys(S.bossDef).filter(k => S.bossDef[k]).length;
       h += `<div class="card"><div class="row"><div><h2>${S.clan ? `<span class="ctag" style="background:${S.clan.col}">[${S.clan.tag}]</span> ` : ''}${S.nick}</h2><div class="m mono">LV${L} · XP ${S.xp}/${b} · ★${S.rep} · ${pathTxt}</div></div><span class="badge mono" style="color:${lgC}">${lgN} ${S.elo}</span></div>
@@ -1488,7 +1498,6 @@
       <div class="card"><h2>ЗАДАНИЯ</h2>${MIS.map((x, k) => { const v = Math.min(S[x[1]] || 0, x[2]), ok = v >= x[2] && !S.qc[k]; return `<div class="row"><span class="m">${x[0]} (${v}/${x[2]})</span><button class="b ${ok ? 'go' : ''}" style="padding:5px 8px;font-size:10px" data-a="claim" data-v="${k}" ${ok ? '' : 'disabled'}>${S.qc[k] ? '✓' : fmt$(x[3])}</button></div>`; }).join('')}</div>`;
     }
 
-    // 9. НАСТРОЙКИ
     if (RT.sheet === 'settings') {
       const hasGl = window.NDShaders?.isSupported();
       h += `<div class="card"><h2>ГРАФИКА И ШЕЙДЕРЫ</h2>
@@ -1513,7 +1522,6 @@
     body.innerHTML = h;
   }
 
-  // ===== ОБРАБОТЧИКИ КНОПОК =====
   const act = {
     btab: e => { RT.bossTab = +e.dataset.v; },
     bfilt: e => { RT.bossFilter = e.dataset.v; },
@@ -1537,7 +1545,7 @@
     gocity: () => window.NDR?.enterCity(RT.cityLoc || 0),
     godrift: () => window.NDDrift?.enter(),
     goshop: () => { RT.shopSub = 0; openSheet('shop'); },
-    pickown: e => { const idx = +e.dataset.v; if (S.o[idx]) { S.cur = idx; RT.garYaw = 0; RT.stkSel = -1; window.NDR?.clearSpr(); } },
+    pickown: e => { const idx = +e.dataset.v; if (S.o[idx]) { selectActiveCar(idx); RT.garYaw = 0; RT.stkSel = -1; } },
     fixtire: () => { const i = S.cur, q = st(i), fee = tireCost(i); if (S.o[i] && q.tire < 99 && S.cash >= fee) { S.cash -= fee; q.tire = 100; window.NDAudio?.beep(780, 0.1); say('НОВАЯ РЕЗИНА 100%!', 1.1); } },
     usep: e => { const id = +e.dataset.v, idx = S.inv.findIndex(p => p.id === id); if (idx < 0) return; const p = S.inv[idx], u = st(S.cur).u; if ((u[p.u] || 0) >= 5) return; u[p.u] = Math.min(5, (u[p.u] || 0) + RAR[p.tier][2]); S.inv.splice(idx, 1); S.u++; window.NDAudio?.beep(880, 0.12); buzz('medium'); say('УСТАНОВЛЕНО: ' + p.name, 1.2); },
     sellp: e => { const id = +e.dataset.v, idx = S.inv.findIndex(p => p.id === id); if (idx < 0) return; S.cash += S.inv[idx].sell; S.inv.splice(idx, 1); },
@@ -1584,7 +1592,7 @@
     clsend: () => { const inp = $('#cl-msg'), txt = (inp?.value || '').trim(); if (!txt) return; window.NDOnline.sendClanChat(txt); inp.value = ''; },
     clach: e => { const k = +e.dataset.v, a2 = CLAN_ACH[k]; if (!a2 || S.clanAch[k]) return; S.clanAch[k] = 1; S.cash += a2[4]; },
     clleave: () => { if (confirm('Покинуть клан?')) { S.clan = null; window.NDOnline.clanAction('leave'); } },
-    mmfind: () => window.NDOnline.joinMatchmaking({ dist: S.opt.d, wet: S.opt.wet }),
+    mmfind: () => { window.NDOnline.pushPresence(RT.cityLoc || 0, RT.mode); window.NDOnline.joinMatchmaking({ dist: S.opt.d, wet: S.opt.wet }); },
     mmcancel: () => window.NDOnline.leaveMatchmaking(),
     chal: e => openChallengeModal(e.dataset.v, e.dataset.n || 'Игрок', RT.cityLoc || 0),
     fradd: () => { const q = ($('#fr-in')?.value || '').trim(); if (q) window.NDOnline.addFriend(q); },
@@ -1613,8 +1621,8 @@
     setlowq: e => { S.set.lowQ = +e.dataset.v; applyGraphicsMode(); say(S.set.lowQ ? 'УПРОЩЁННАЯ ГРАФИКА' : 'ЧЁТКИЙ HD ВКЛ', 1.3); },
     shopbuy: e => {
       const ii = +e.dataset.v, cc = CARS[ii];
-      if (S.o[ii]) { S.cur = ii; openSheet('garage'); }
-      else if (S.cash >= cc.pr && lvl() >= reqLvl(cc)) { S.cash -= cc.pr; S.o[ii] = 1; S.b++; S.cur = ii; openSheet('garage'); }
+      if (S.o[ii]) { selectActiveCar(ii); openSheet('garage'); }
+      else if (S.cash >= cc.pr && lvl() >= reqLvl(cc)) { S.cash -= cc.pr; S.o[ii] = 1; S.b++; selectActiveCar(ii); openSheet('garage'); }
     },
     flip: () => { S.set.flip = S.set.flip ? 0 : 1; document.body.classList.toggle('flip', !!S.set.flip); },
     opt: e => { S.opt[e.dataset.f] = +e.dataset.v; },
@@ -1623,7 +1631,7 @@
       const i = S.cur, mine = ownedCars();
       if (mine.length > 1 && S.o[i] && CARS[i].pr > 0) {
         S.cash += Math.round(CARS[i].pr * 0.50); delete S.o[i]; delete S.st[i];
-        S.cur = ownedCars()[0];
+        selectActiveCar(ownedCars()[0]);
       }
     },
     daily: () => { const dn = today(); if (S.day !== dn) { S.day = dn; const base = [4500, 8000, 14000, 24000, 45000][Math.floor(Math.random() * 5)]; S.lb = base * Math.max(1, Math.floor(lvl() / 2)); S.cash += S.lb; } },
@@ -1722,6 +1730,7 @@
         const amtEl = $('#cm-amt');
         if (amtEl && RT.chalModal.wagerType === 'cash') RT.chalModal.wagerAmt = Math.max(0, Math.round(Number(amtEl.value) || 0));
         if (RT.chalModal.wagerType === 'cash' && S.cash < RT.chalModal.wagerAmt) { say('НЕ ХВАТАЕТ ДЕНЕГ НА СТАВКУ', 1.4); return; }
+        window.NDOnline?.pushPresence?.(RT.cityLoc || 0, RT.mode);
         window.NDOnline?.challengePlayer(RT.chalModal.targetId, {
           dk: RT.chalModal.dk, dist: RT.chalModal.dist, wet: S.opt.wet,
           wagerType: RT.chalModal.wagerType, wagerAmt: RT.chalModal.wagerAmt
@@ -1735,7 +1744,7 @@
     const sd = e.target.closest('[data-sdlg]');
     if (sd && RT.storyDlg) {
       const a = sd.dataset.sdlg, ep = STORY_EPISODES[RT.storyDlg.epIdx]; window.NDAudio?.beep(540, 0.03);
-      if (a === 'stcar') { S.starterPick = +sd.dataset.v; S.cur = S.starterPick; save(); renderStoryDialog(); }
+      if (a === 'stcar') { S.starterPick = +sd.dataset.v; selectActiveCar(S.starterPick); renderStoryDialog(); }
       else if (a === 'next') { RT.storyDlg.si++; renderStoryDialog(); }
       else if (a === 'close') { el.classList.add('hidden'); RT.storyDlg = null; }
       else if (a === 'pick') {
@@ -1743,7 +1752,7 @@
         if (ch.fee && S.cash < ch.fee) { say('НУЖНО ' + fmt$(ch.fee), 1.2); return; }
         if (ch.fee) S.cash -= ch.fee;
         if (ch.align) S.align = (S.align || 0) + ch.align;
-        if (ep.id === 0) { const pick = S.starterPick || 25; S.o[pick] = 1; S.cur = pick; }
+        if (ep.id === 0) { const pick = S.starterPick || 25; S.o[pick] = 1; selectActiveCar(pick); }
         save(); el.classList.add('hidden');
         if (ep.kind === 'delivery' || ep.kind === 'checkpoints' || ep.kind === 'chase') {
           window.NDR?.startCityJob({
@@ -1756,7 +1765,7 @@
       } else if (a === 'done') {
         el.classList.add('hidden');
         if (ep.id === 0) {
-          const pick = S.starterPick || 25; S.o[pick] = 1; S.cur = pick; S.cash = Math.max(S.cash, 2600);
+          const pick = S.starterPick || 25; S.o[pick] = 1; selectActiveCar(pick); S.cash = Math.max(S.cash, 2600);
           if (!S.intro) { S.cases[0] = (S.cases[0] || 0) + 1; S.intro = 1; S.storyEp = Math.max(S.storyEp || 0, 1); }
           save(); window.NDMap?.refreshPOIs();
         }
@@ -1793,7 +1802,7 @@
       if (k === 'cases') { for (let i = 0; i < 5; i++) S.cases[i] = (S.cases[i] || 0) + 3; }
       if (k === 'maxcar') { const q = st(S.cur); q.u = [5, 5, 5, 5, 5, 5, 5, 5]; q.tire = 100; S.o[S.cur] = 1; }
       if (k === 'allcars') { for (let i = 0; i < CARS.length; i++) S.o[i] = 1; }
-      if (k === 'fogall') { S.storyEp = STORY_EPISODES.length; S.rep = Math.max(S.rep, 550); say('ВЕСЬ ТУМАН РАССЕЯН!', 1.4); }
+      if (k === 'fogall') { S.storyEp = STORY_EPISODES.length; S.rep = Math.max(S.rep, 620); say('ВЕСЬ ТУМАН РАССЕЯН!', 1.4); }
       save(); window.NDMap?.refreshPOIs(); openAdminPanel(); ui();
     }
   });
@@ -1840,7 +1849,6 @@
   $('#bT').onclick = () => { S.cityTod = ((S.cityTod || 0) + 1) % 5; save(); say('СВЕТ: ' + TOD_NAMES[S.cityTod], 1.3); };
   $('#bCtl').onclick = () => { S.set.ctl = S.set.ctl === 'btn' ? 'joy' : 'btn'; document.body.classList.toggle('btnctl', S.set.ctl === 'btn'); save(); say(S.set.ctl === 'btn' ? 'КРУПНЫЕ КНОПКИ ◀ ▶ + ПЕДАЛИ' : 'ДЖОЙСТИК', 1.4); };
 
-  // Мобильные кнопки 2.5D Дрифта
   const bindDriftBtn = (id, prop) => {
     const el = $(id); if (!el) return;
     el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {} window.NDAudio?.init(); window.NDDrift?.setBtn(prop, true); el.classList.add('pressed'); });
@@ -1897,7 +1905,6 @@
     if (e.code === 'KeyB') hold('brake', false);
   });
 
-  // ===== ИНИЦИАЛИЗАЦИЯ ОНЛАЙНА =====
   window.NDOnline.init({
     getProfile: () => {
       const i = S.cur, s = stats(i), q = st(i);
@@ -1956,8 +1963,10 @@
       $('#dlg').classList.add('hidden');
       $('#alertPop').classList.add('hidden');
       const opp = msg.opp || {};
+      const myCarIdx = (msg.myCar != null && S.o[clampCar(msg.myCar)]) ? clampCar(msg.myCar) : S.cur;
       startRace(null, {
         online: 1, live: 1, startAt: msg.startAt || 0,
+        myCar: myCarIdx,
         wagerType: msg.wagerType || 'cash', wagerAmt: msg.wagerAmt || 0,
         name: opp.nick || 'Игрок', clan: opp.clan || '', clanCol: opp.clanCol || '#465066', elo: opp.elo || 1000,
         car: opp.car ?? 25, hp: opp.hp || 100, oppCol: opp.col ?? 1, oppExt: opp.ext, oppPlate: opp.plate,
@@ -1997,8 +2006,8 @@
           const lostName = CARS[res.lostCar]?.n || 'Авто';
           delete S.o[res.lostCar];
           delete S.st[res.lostCar];
-          if (!ownedCars().length) { S.o[25] = 1; S.cur = 25; }
-          else S.cur = ownedCars()[0];
+          if (!ownedCars().length) { S.o[25] = 1; selectActiveCar(25); }
+          else selectActiveCar(ownedCars()[0]);
           wagerTxt = `ПРОИГРАЛ МАШИНУ: ${lostName} ПЕРЕШЛА СОПЕРНИКУ`;
         } else if (res.wagerAmt > 0) {
           S.cash = Math.max(0, S.cash - res.wagerAmt);
