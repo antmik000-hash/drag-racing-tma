@@ -377,7 +377,59 @@
     else { emitAt(rearOff, 0.92); if (Math.random() < 0.7) emitAt(frontOff, 0.76); }
   }
 
-  // ===== КЭШИ СПРАЙТОВ =====
+  // ===== УДАЛЕНИЕ БЕЛОГО ФОНА И АНАЛИЗ АРОК КОЛЁС =====
+  function stripWhiteBg(ctx, w, h) {
+    try {
+      const img = ctx.getImageData(0, 0, w, h);
+      const d = img.data;
+      const total = w * h;
+      const visited = new Uint8Array(total);
+      const q = new Int32Array(total);
+      let head = 0, tail = 0;
+
+      // Пиксель считается «фоновым белым/светлым», если он яркий и почти без насыщенности
+      const isBgLight = p4 => {
+        if (d[p4 + 3] < 12) return true;
+        const r = d[p4], g = d[p4 + 1], b = d[p4 + 2];
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        return mn > 224 && (mx - mn) < 28;
+      };
+
+      const pushIf = idx => {
+        if (idx < 0 || idx >= total || visited[idx]) return;
+        if (isBgLight(idx * 4)) { visited[idx] = 1; q[tail++] = idx; }
+      };
+
+      for (let x = 0; x < w; x++) { pushIf(x); pushIf((h - 1) * w + x); }
+      for (let y = 0; y < h; y++) { pushIf(y * w); pushIf(y * w + (w - 1)); }
+
+      while (head < tail) {
+        const idx = q[head++];
+        const x = idx % w, y = (idx - x) / w;
+        if (x > 0) pushIf(idx - 1);
+        if (x < w - 1) pushIf(idx + 1);
+        if (y > 0) pushIf(idx - w);
+        if (y < h - 1) pushIf(idx + w);
+      }
+
+      // Очищаем найденный внешний фон и мягко сглаживаем границу
+      for (let idx = 0; idx < total; idx++) {
+        if (visited[idx]) {
+          d[idx * 4 + 3] = 0;
+        } else {
+          const x = idx % w, y = (idx - x) / w;
+          const nearBg = (x > 0 && visited[idx - 1]) || (x < w - 1 && visited[idx + 1]) || (y > 0 && visited[idx - w]) || (y < h - 1 && visited[idx + w]);
+          if (nearBg) {
+            const p4 = idx * 4;
+            const mn = Math.min(d[p4], d[p4 + 1], d[p4 + 2]);
+            if (mn > 205) d[p4 + 3] = Math.max(0, Math.min(255, Math.round((255 - mn) * 5)));
+          }
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    } catch {}
+  }
+
   const CQ = [], RAWI = {}, SPR = {}, SPR_KEYS = [], GEO = {};
   let bgCache = null, bgKey = '';
   let garDrag = { on: false, id: -1, x0: 0, yaw0: 0 };
@@ -422,17 +474,17 @@
 
     for (let x = 0; x < w; x++) {
       for (let y = 0; y < h; y++) {
-        if (d[(y * w + x) * 4 + 3] > 220) { topY[x] = y; if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; break; }
+        if (d[(y * w + x) * 4 + 3] > 180) { topY[x] = y; if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; break; }
       }
       for (let y = h - 1; y >= 0; y--) {
-        if (d[(y * w + x) * 4 + 3] > 220) { botY[x] = y; if (y > maxY) maxY = y; break; }
+        if (d[(y * w + x) * 4 + 3] > 180) { botY[x] = y; if (y > maxY) maxY = y; break; }
       }
     }
     if (maxX <= minX) { minX = 10; maxX = w - 10; minY = 10; maxY = h - 10; }
     const bw = maxX - minX, bh = maxY - minY;
 
     const midBots = [];
-    for (let x = Math.round(minX + bw * 0.38); x <= Math.round(minX + bw * 0.62); x++) if (botY[x] > 0) midBots.push(botY[x]);
+    for (let x = Math.round(minX + bw * 0.40); x <= Math.round(minX + bw * 0.60); x++) if (botY[x] > 0) midBots.push(botY[x]);
     midBots.sort((a, b) => a - b);
     const sillY = midBots.length ? midBots[midBots.length >> 1] : maxY - bh * 0.12;
 
@@ -444,7 +496,7 @@
 
       const dropTotal = Math.max(4, locMaxY - sillY);
       const cxList = [], rList = [];
-      [locMaxY - 2, locMaxY - Math.max(3, Math.round(dropTotal * 0.3)), locMaxY - Math.max(4, Math.round(dropTotal * 0.55)), locMaxY - Math.max(5, Math.round(dropTotal * 0.78))].forEach(lvlY => {
+      [locMaxY - 2, locMaxY - Math.max(3, Math.round(dropTotal * 0.35)), locMaxY - Math.max(4, Math.round(dropTotal * 0.6))].forEach(lvlY => {
         let bestL = -1, bestR = -1, curL = -1;
         for (let x = x0; x <= x1; x++) {
           const hit = botY[x] >= lvlY;
@@ -459,28 +511,27 @@
           const cx = (bestL + bestR) * 0.5, halfW = (bestR - bestL) * 0.5, hSlice = Math.max(1.5, locMaxY - lvlY);
           cxList.push(cx);
           const rEst = (halfW * halfW + hSlice * hSlice) / (2 * hSlice);
-          const rLo = isBike ? bw * 0.09 : bw * 0.055;
-          const rHi = isBike ? bw * 0.19 : bw * 0.112;
+          const rLo = isBike ? bw * 0.10 : bw * 0.062;
+          const rHi = isBike ? bw * 0.18 : bw * 0.102;
           if (rEst > rLo && rEst < rHi) rList.push(rEst);
         }
       });
 
       cxList.sort((a, b) => a - b); rList.sort((a, b) => a - b);
       let cx = cxList.length ? cxList[cxList.length >> 1] : (minX + bw * fPref);
-      const rMin = isBike ? Math.max(bw * 0.11, bh * 0.18) : Math.max(bw * 0.066, bh * 0.165);
-      const rMax = isBike ? Math.min(bw * 0.17, bh * 0.27) : Math.min(bw * 0.092, bh * 0.242);
+      const rMin = isBike ? Math.max(bw * 0.115, bh * 0.18) : Math.max(bw * 0.068, bh * 0.165);
+      const rMax = isBike ? Math.min(bw * 0.165, bh * 0.26) : Math.min(bw * 0.088, bh * 0.232);
       let r = rList.length ? rList[rList.length >> 1] : (rMin + rMax) * 0.5;
       r = Math.max(rMin, Math.min(rMax, r));
-
-      return { cx, groundY: locMaxY, r, stockTone: 0.52 };
+      return { cx, groundY: locMaxY, r };
     };
 
-    const rw = findWheel(isBike ? 0.04 : 0.08, isBike ? 0.42 : 0.38, isBike ? 0.22 : 0.205);
-    const fw = findWheel(isBike ? 0.58 : 0.62, isBike ? 0.96 : 0.92, isBike ? 0.78 : 0.795);
-    const wr = Math.max(9, Math.min(bh * (isBike ? 0.27 : 0.242), (rw.r + fw.r) * 0.5));
+    const rw = findWheel(isBike ? 0.10 : 0.12, isBike ? 0.36 : 0.36, isBike ? 0.22 : 0.23);
+    const fw = findWheel(isBike ? 0.64 : 0.64, isBike ? 0.90 : 0.88, isBike ? 0.78 : 0.76);
+    const wr = Math.max(9, Math.min(bh * (isBike ? 0.26 : 0.232), (rw.r + fw.r) * 0.5));
     const groundY = Math.max(rw.groundY, fw.groundY), wy = groundY - wr;
-    const wx1 = Math.max(minX + bw * 0.10, Math.min(minX + bw * 0.36, rw.cx));
-    const wx2 = Math.max(minX + bw * 0.64, Math.min(minX + bw * 0.90, fw.cx));
+    const wx1 = Math.max(minX + bw * 0.12, Math.min(minX + bw * 0.36, rw.cx));
+    const wx2 = Math.max(minX + bw * 0.64, Math.min(minX + bw * 0.88, fw.cx));
 
     let roofL = minX + bw * 0.32, roofR = minX + bw * 0.62;
     const roofTol = minY + bh * 0.075;
@@ -606,6 +657,9 @@
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
     x.drawImage(im, pad, pad, cw, ch);
 
+    // Убираем белый/светлый фон вокруг кузова
+    stripWhiteBg(x, cn.width, cn.height);
+
     const M = analyzeSprite(cn, i);
     try {
       const imgD = x.getImageData(0, 0, cn.width, cn.height), a = imgD.data;
@@ -682,6 +736,89 @@
 
   const NEO_COLS = [null, '#4da6ff', '#d94c5b', '#a86bf5', '#42d68a', '#f2bd49'];
 
+  // Отрисовка пилота, вилли, амортизаторов и вращающихся колёс на мотоцикле
+  function drawMotoRiderAndWheels(c, sp, ox, oy, sc, w, spin, pitch) {
+    const wRadius = sp.M.wr * sc * 0.94;
+    const wDiam = wRadius * 2;
+    const rwX = ox + sp.M.wx1 * sc;
+    const fwX = ox + sp.M.wx2 * sc;
+    const wheelY = oy + sp.M.wy * sc;
+
+    const drawBikeWheel = (cx, cy) => {
+      m.save();
+      m.translate(cx, cy);
+      // Тормозной диск
+      m.fillStyle = '#5c667a';
+      m.beginPath(); m.arc(0, 0, wRadius * 0.56, 0, Math.PI * 2); m.fill();
+      m.fillStyle = '#12151e';
+      m.beginPath(); m.arc(0, 0, wRadius * 0.44, 0, Math.PI * 2); m.fill();
+      // Вращающийся обод/спицы
+      m.save();
+      m.rotate(spin);
+      m.imageSmoothingEnabled = true;
+      m.drawImage(getWheelSprite(c.ext?.mrim ?? 1, 0.55, c.i, true), -wRadius, -wRadius, wDiam, wDiam);
+      m.strokeStyle = 'rgba(235,240,250,.75)';
+      m.lineWidth = 1.6;
+      for (let k = 0; k < 4; k++) {
+        const ang = (k * Math.PI) / 4;
+        m.beginPath();
+        m.moveTo(Math.cos(ang) * wRadius * 0.15, Math.sin(ang) * wRadius * 0.15);
+        m.lineTo(Math.cos(ang) * wRadius * 0.78, Math.sin(ang) * wRadius * 0.78);
+        m.stroke();
+      }
+      m.restore();
+      m.restore();
+    };
+
+    // Заднее колесо (ось вилли)
+    drawBikeWheel(rwX, wheelY);
+
+    // Вилли: при резком старте / разгоне / вихре мотоцикл задирает переднее колесо вверх вокруг заднего
+    const wheelieAng = Math.max(-0.34, Math.min(0.08, pitch * 2.8 - ((c.v > 4 && c.v < 48 && Math.sin(RT.T * 6) > 0.2) ? 0.08 : 0)));
+    m.save();
+    m.translate(rwX, wheelY);
+    m.rotate(wheelieAng);
+    m.translate(-rwX, -wheelY);
+
+    // Переднее колесо и вилка подвески
+    drawBikeWheel(fwX, wheelY);
+    m.strokeStyle = '#c4cde0';
+    m.lineWidth = Math.max(2, w * 0.024);
+    m.beginPath();
+    m.moveTo(fwX, wheelY);
+    m.lineTo(fwX - w * 0.14, wheelY - w * 0.24);
+    m.stroke();
+
+    // Кузов мотоцикла
+    m.imageSmoothingEnabled = true;
+    m.drawImage(sp.body, ox, oy, sp.body.width * sc, sp.body.height * sc);
+
+    // Пилот в экипировке и шлеме (наклоняется при разгоне и вилли)
+    const lean = Math.max(-0.35, Math.min(0.32, (c.v || 0) * 0.003 - wheelieAng * 0.6));
+    const px = ox + (sp.M.wx1 + (sp.M.wx2 - sp.M.wx1) * 0.44) * sc;
+    const py = wheelY - wRadius * 1.15;
+    m.save();
+    m.translate(px, py);
+    m.rotate(lean);
+    // Ноги и ботинки на подножках
+    m.strokeStyle = '#1c212e'; m.lineWidth = Math.max(2.5, w * 0.032);
+    m.beginPath(); m.moveTo(0, 0); m.lineTo(w * 0.07, w * 0.07); m.lineTo(w * 0.05, w * 0.14); m.stroke();
+    // Куртка пилота
+    m.fillStyle = '#9e2634';
+    rrect(m, -w * 0.055, -w * 0.15, w * 0.11, w * 0.16, 4); m.fill();
+    // Руки на руле
+    m.strokeStyle = '#252b3b'; m.lineWidth = Math.max(2, w * 0.025);
+    m.beginPath(); m.moveTo(w * 0.02, -w * 0.12); m.lineTo(w * 0.15, -w * 0.10); m.stroke();
+    // Шлем и визор
+    m.fillStyle = '#eef2fa';
+    m.beginPath(); m.arc(w * 0.02, -w * 0.21, w * 0.068, 0, Math.PI * 2); m.fill();
+    m.fillStyle = '#111622';
+    m.fillRect(w * 0.025, -w * 0.235, w * 0.062, w * 0.038);
+    m.restore();
+
+    m.restore();
+  }
+
   function drawCars() {
     CQ.forEach(c => {
       const sp = sprite(c.i, c.col, c.ext, c.isPlayer, c.stickers);
@@ -694,7 +831,7 @@
       const ox = baseX - sp.pad * sc, oy = gy - (sp.M.wy + sp.M.wr) * sc - airPx + flatDrop;
       const lowDrop = sp.isBike ? 0 : (((c.ext?.low || 0) * 0.0075 + (c.susLv || 0) * 0.0012 + (c.rideH || 0) * 0.003) * w);
       const squatPx = (c.squat || 0) * (w / 180), bouncePx = (c.bounce || 0) * (w / 240);
-      const pitch = (c.pitch || 0) * (sp.isBike ? 1.65 : 1.0) + (c.punctured ? 0.022 : 0);
+      const pitch = (c.pitch || 0) * (sp.isBike ? 1.85 : 1.0) + (c.punctured ? 0.022 : 0);
       const yawScale = c.yaw != null ? Math.cos(c.yaw) : 1;
       const absYaw = Math.max(0.14, Math.abs(yawScale)), dir = yawScale >= 0 ? 1 : -1;
 
@@ -754,58 +891,58 @@
         m.fillStyle = fg; m.beginPath(); m.moveTo(fx, fy - 3.8); m.lineTo(fx - fl, fy); m.lineTo(fx, fy + 3.8); m.closePath(); m.fill();
       }
 
-      const rimIdx = sp.isBike ? (c.ext?.mrim ?? (/dirt|cross/i.test(CARS[c.i]?.n || '') ? 0 : 1)) : (c.ext?.rim || 0);
-      const wheelImg = getWheelSprite(rimIdx, sp.M.stockTone, c.i, sp.isBike);
-      const wRadius = sp.M.wr * sc * (sp.isBike ? 0.94 : 1.04);
-      const wDiam = wRadius * 2;
-      const spin = c.spin || 0;
-      const drive = CARS[c.i]?.drive || 'rwd';
-      const loadSquish = Math.min(0.055, Math.max(0, squatPx * 0.014));
+      if (sp.isBike) {
+        drawMotoRiderAndWheels(c, sp, ox, oy, sc, w, c.spin || 0, pitch);
+      } else {
+        const rimIdx = c.ext?.rim || 0;
+        const wheelImg = getWheelSprite(rimIdx, sp.M.stockTone, c.i, false);
+        const wRadius = sp.M.wr * sc * 1.04;
+        const wDiam = wRadius * 2;
+        const spin = c.spin || 0;
+        const drive = CARS[c.i]?.drive || 'rwd';
+        const loadSquish = Math.min(0.055, Math.max(0, squatPx * 0.014));
 
-      const drawWheelUnit = (wx, isRear) => {
-        const cx = ox + wx * sc;
-        const cy = oy + sp.M.wy * sc;
-        const isDriven = (drive === 'awd') || (drive === 'rwd' && isRear) || (drive === 'fwd' && !isRear);
-        const isFlat = c.punctured && !isRear;
-        const syScale = isFlat ? 0.84 : (isDriven ? (1 - loadSquish) : 1);
-        const sxScale = isFlat ? 1.06 : 1;
+        const drawWheelUnit = (wx, isRear) => {
+          const cx = ox + wx * sc;
+          const cy = oy + sp.M.wy * sc;
+          const isDriven = (drive === 'awd') || (drive === 'rwd' && isRear) || (drive === 'fwd' && !isRear);
+          const isFlat = c.punctured && !isRear;
+          const syScale = isFlat ? 0.84 : (isDriven ? (1 - loadSquish) : 1);
+          const sxScale = isFlat ? 1.06 : 1;
 
-        m.save();
-        m.translate(cx, cy + (1 - syScale) * wRadius * 0.65);
-        m.scale(sxScale, syScale);
+          m.save();
+          m.translate(cx, cy + (1 - syScale) * wRadius * 0.65);
+          m.scale(sxScale, syScale);
 
-        if ((c.brkLv || 0) > 0 && !sp.isBike) {
-          m.fillStyle = c.brkLv >= 4 ? '#d99a38' : '#b82838';
-          rrect(m, -wRadius * 0.45, -wRadius * 0.2, wRadius * 0.16, wRadius * 0.4, 2);
-          m.fill();
-        }
+          if ((c.brkLv || 0) > 0) {
+            m.fillStyle = c.brkLv >= 4 ? '#d99a38' : '#b82838';
+            rrect(m, -wRadius * 0.45, -wRadius * 0.2, wRadius * 0.16, wRadius * 0.4, 2);
+            m.fill();
+          }
 
-        m.save();
-        m.rotate(spin);
-        m.imageSmoothingEnabled = true;
-        m.imageSmoothingQuality = 'high';
-        m.drawImage(wheelImg, -wRadius, -wRadius, wDiam, wDiam);
-        m.restore();
-        m.restore();
-      };
+          m.save();
+          m.rotate(spin);
+          m.imageSmoothingEnabled = true;
+          m.imageSmoothingQuality = 'high';
+          m.drawImage(wheelImg, -wRadius, -wRadius, wDiam, wDiam);
+          m.restore();
+          m.restore();
+        };
 
-      if (sp.isBike && motoLoaded) {
         drawWheelUnit(sp.M.wx1, true);
         drawWheelUnit(sp.M.wx2, false);
-      }
 
-      m.imageSmoothingEnabled = true;
-      m.imageSmoothingQuality = 'high';
-      m.drawImage(sp.body, ox, oy, fullW, fullH);
+        m.imageSmoothingEnabled = true;
+        m.imageSmoothingQuality = 'high';
+        m.drawImage(sp.body, ox, oy, fullW, fullH);
 
-      if (c.brkOn || c.rev) {
-        const tx = ox + sp.M.minX * sc, ty = oy + (sp.M.rearTopY + sp.M.bh * 0.16) * sc;
-        const glow = m.createRadialGradient(tx, ty + 2, 1, tx, ty + 2, w * 0.06);
-        glow.addColorStop(0, c.rev ? 'rgba(255,255,255,.95)' : 'rgba(240,35,45,.95)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
-        m.fillStyle = glow; m.beginPath(); m.arc(tx, ty + 2, w * 0.06, 0, 7); m.fill();
-      }
+        if (c.brkOn || c.rev) {
+          const tx = ox + sp.M.minX * sc, ty = oy + (sp.M.rearTopY + sp.M.bh * 0.16) * sc;
+          const glow = m.createRadialGradient(tx, ty + 2, 1, tx, ty + 2, w * 0.06);
+          glow.addColorStop(0, c.rev ? 'rgba(255,255,255,.95)' : 'rgba(240,35,45,.95)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+          m.fillStyle = glow; m.beginPath(); m.arc(tx, ty + 2, w * 0.06, 0, 7); m.fill();
+        }
 
-      if (!sp.isBike) {
         drawWheelUnit(sp.M.wx1, true);
         drawWheelUnit(sp.M.wx2, false);
       }
@@ -1410,7 +1547,7 @@
     x.fillStyle = '#8b95a8'; x.textAlign = 'center'; x.fillText(`${Math.round(curR * mx)} RPM · ${CARS[S.cur].drive.toUpperCase()} · ${CARS[S.cur].g} MT`, w / 2, h - 4);
   }
 
-  // ===== ГОРОД В СТИЛЕ GTA + КООП ДО 4 ИГРОКОВ =====
+  // ===== ГОРОД: GTA-GPS МАРШРУТ, УМНАЯ ПОЛИЦИЯ, ДРУЗЬЯ И МИНИКАРТА =====
   const TS = 36, BLK = 16, RW = 4, BLK_PX = TS * BLK;
   const md = (a, n) => ((a % n) + n) % n;
   const JN = { delivery: 'ДОСТАВКА', checkpoints: 'ЧЕКПОИНТЫ', chase: 'ПОГОНЯ' };
@@ -1418,6 +1555,51 @@
   const curCityDk = () => (RT.cityLoc != null ? RT.cityLoc : 0);
 
   let koOutCD = 0, koHitCD = 0;
+  const tracers = [];
+
+  // Прокладка маршрута по улицам сетки города (как GPS в GTA 5)
+  function buildGpsRoute(c, tx, ty) {
+    if (!c || !Number.isFinite(tx) || !Number.isFinite(ty) || Math.abs(tx) > 1e7) return [];
+    const roadMid = RW * TS * 0.5;
+    const bx0 = Math.round((c.x - roadMid) / BLK_PX);
+    const by0 = Math.round((c.y - roadMid) / BLK_PX);
+    const bx1 = Math.round((tx - roadMid) / BLK_PX);
+    const by1 = Math.round((ty - roadMid) / BLK_PX);
+
+    const maxSteps = 10;
+    const clampedBx1 = Math.max(bx0 - maxSteps, Math.min(bx0 + maxSteps, bx1));
+    const clampedBy1 = Math.max(by0 - maxSteps, Math.min(by0 + maxSteps, by1));
+
+    const startKey = bx0 + ',' + by0;
+    const goalKey = clampedBx1 + ',' + clampedBy1;
+    const queue = [{ bx: bx0, by: by0, path: [{ bx: bx0, by: by0 }] }];
+    const seen = new Set([startKey]);
+    let bestPath = queue[0].path;
+    let bestDist = Math.hypot(bx1 - bx0, by1 - by0);
+
+    while (queue.length && queue.length < 260) {
+      const cur = queue.shift();
+      const dGoal = Math.hypot(bx1 - cur.bx, by1 - cur.by);
+      if (dGoal < bestDist) { bestDist = dGoal; bestPath = cur.path; }
+      if (cur.bx === clampedBx1 && cur.by === clampedBy1) { bestPath = cur.path; break; }
+      if (cur.path.length > maxSteps * 2) continue;
+
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nbx = cur.bx + dx, nby = cur.by + dy, nk = nbx + ',' + nby;
+        if (seen.has(nk)) continue;
+        seen.add(nk);
+        queue.push({ bx: nbx, by: nby, path: [...cur.path, { bx: nbx, by: nby }] });
+      }
+    }
+
+    const pts = [{ x: c.x, y: c.y }];
+    for (let i = 1; i < bestPath.length; i++) {
+      const nd = bestPath[i];
+      pts.push({ x: nd.bx * BLK_PX + roadMid, y: nd.by * BLK_PX + roadMid });
+    }
+    pts.push({ x: tx, y: ty });
+    return pts;
+  }
 
   function blockType(bx, by) {
     if (bx === 0 && by === 0) return 'roundabout';
@@ -1483,7 +1665,6 @@
     RT.cityLoc = dk;
     const D = DIST[dk] || DIST[0];
     const inCoop = window.NDOnline?.state?.room?.kind === 'city';
-    // В кооп-комнате всегда используем общую сетку города, чтобы все 4 друга видели одни и те же улицы
     RT.cityScene = (!inCoop && (D.id === 'street' || D.id === 'elite')) ? 'highway' : 'grid';
     const s = stats(S.cur), mv = Math.min(290, 145 + s.hp / s.w * 180);
     RT.C = {
@@ -1510,6 +1691,7 @@
     }
     RT.cam = { x: RT.C.x - innerWidth / 2, y: RT.C.y - innerHeight / 2 };
     RT.zoom = RT.zb; RT.COP = null; RT.nearSpot = null;
+    tracers.length = 0;
     window.NDOnline?.pushPresence(dk, 'city');
   }
 
@@ -1540,7 +1722,7 @@
   }
 
   function nextCheckpointPos(c) {
-    const an = Math.random() * Math.PI * 2, d = 260 + Math.random() * 240;
+    const an = Math.random() * Math.PI * 2, d = 220 + Math.random() * 190;
     const bx = Math.round((c.x + Math.cos(an) * d) / BLK_PX);
     const by = Math.round((c.y + Math.sin(an) * d) / BLK_PX);
     return { tx: bx * BLK_PX + RW * TS * 0.5 + 56, ty: by * BLK_PX + RW * TS * 0.5 };
@@ -1567,17 +1749,17 @@
       tx: 1e9, ty: 1e9
     };
     if (ord.kind === 'delivery') {
-      const an = Math.random() * 7, d = 620 + Math.random() * 480;
+      const an = Math.random() * 7, d = 380 + Math.random() * 260;
       RT.J.tx = Math.round((c.x + Math.cos(an) * d) / BLK_PX) * BLK_PX + RW * TS * 0.5 + 56;
       RT.J.ty = Math.round((c.y + Math.sin(an) * d) / BLK_PX) * BLK_PX + RW * TS * 0.5;
-      say('ДОСТАВКА: ЕДЬ К ЗЕЛЁНОЙ МЕТКЕ!', 2.0);
+      say('ДОСТАВКА: ЕДЬ ПО GPS-ЛИНИИ!', 2.0);
     } else if (ord.kind === 'checkpoints') {
       const nxt = nextCheckpointPos(c);
       RT.J.tx = nxt.tx; RT.J.ty = nxt.ty;
       say(`ЧЕКПОИНТЫ: ОСТАЛОСЬ ${RT.J.cpLeft}!`, 2.0);
     } else if (ord.kind === 'chase') {
-      RT.COP = { x: c.x, y: c.y + 210, a: -Math.PI / 2, caught: 0 };
-      say('УЙДИ ОТ ПОЛИЦИИ!', 2.0);
+      RT.COP = { x: c.x + 190, y: c.y + 160, a: -Math.PI / 2, caught: 0, shootCD: 1.2, flankSide: 1 };
+      say('УХОДИ ОТ ПОЛИЦИИ И ОГНЯ!', 2.0);
     }
   }
 
@@ -1690,7 +1872,6 @@
       });
     }
 
-    // ===== КООП-МЕХАНИКИ В ГОРОДЕ (ДОГОНЯЛКИ / ВЫШИБАЛЫ / КОПЫ) =====
     const ost = window.NDOnline?.state;
     const rm = ost?.room;
     if (rm && rm.kind === 'city') {
@@ -1730,7 +1911,7 @@
             }
           }
         } else if (rm.mode === 'cops') {
-          if (!RT.COP) RT.COP = { x: c.x + 210, y: c.y + 180, a: -Math.PI / 2, caught: 0 };
+          if (!RT.COP) RT.COP = { x: c.x + 220, y: c.y + 180, a: -Math.PI / 2, caught: 0, shootCD: 1.2, flankSide: 1 };
         }
       } else if (!RT.J && RT.COP) {
         RT.COP = null;
@@ -1755,30 +1936,71 @@
       slip: isSliding ? Math.min(1, slipAng / 45) : 0, wet, nit
     });
 
+    // ===== УМНАЯ СТРЕЛЯЮЩАЯ ПОЛИЦИЯ (БЕЗ ПРИЛИПАНИЯ ВПЛОТНУЮ СЗАДИ) =====
     if (RT.COP) {
-      const cop = RT.COP, distC = Math.hypot(c.x - cop.x, c.y - cop.y);
-      let da = Math.atan2(c.y - cop.y, c.x - cop.x) - cop.a; da = Math.atan2(Math.sin(da), Math.cos(da));
-      cop.a += Math.max(-3.2 * dt, Math.min(3.2 * dt, da));
-      const cSpd = Math.min(c.mv * 0.94, 175 + distC * 0.12);
-      cop.x += Math.cos(cop.a) * cSpd * dt; cop.y += Math.sin(cop.a) * cSpd * dt;
-      if (distC < 26) {
+      const cop = RT.COP;
+      const distC = Math.hypot(c.x - cop.x, c.y - cop.y);
+      const playerHeading = Math.atan2(c.vy || Math.sin(c.a), c.vx || Math.cos(c.a));
+      const side = cop.flankSide || 1;
+      // Цель полиции: заходить сбоку и чуть впереди/сзади под углом, чтобы пытаться подрезать, а не висеть на бампере
+      const tgtX = c.x + Math.cos(playerHeading) * (sp > 65 ? 58 : -32) + Math.cos(playerHeading + side * 1.15) * 86;
+      const tgtY = c.y + Math.sin(playerHeading) * (sp > 65 ? 58 : -32) + Math.sin(playerHeading + side * 1.15) * 86;
+
+      let da = Math.atan2(tgtY - cop.y, tgtX - cop.x) - cop.a;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      cop.a += Math.max(-3.6 * dt, Math.min(3.6 * dt, da));
+
+      // Скорость полиции адаптируется: если игрок уходит далеко — догоняет, если рядом — держит темп преследования
+      const desiredSpd = distC > 260 ? Math.min(c.mv * 1.05, 225) : Math.max(95, Math.min(c.mv * 0.96, sp * 0.94 + 28));
+      const cnx = cop.x + Math.cos(cop.a) * desiredSpd * dt;
+      const cny = cop.y + Math.sin(cop.a) * desiredSpd * dt;
+      if (!solidGrid(cnx, cny)) { cop.x = cnx; cop.y = cny; }
+      else { cop.flankSide = -side; cop.a += 1.1; }
+
+      // Стрельба полиции на средней дистанции
+      cop.shootCD = (cop.shootCD ?? 1.2) - dt;
+      if (distC > 48 && distC < 310 && cop.shootCD <= 0) {
+        cop.shootCD = 1.15 + Math.random() * 0.55;
+        const aimAng = Math.atan2(c.y - cop.y, c.x - cop.x) + (Math.random() - 0.5) * 0.14;
+        const hitDist = Math.min(distC, 310);
+        const hx = cop.x + Math.cos(aimAng) * hitDist;
+        const hy = cop.y + Math.sin(aimAng) * hitDist;
+        tracers.push({ x1: cop.x, y1: cop.y, x2: hx, y2: hy, l: 0.14 });
+        if (Math.hypot(hx - c.x, hy - c.y) < 22) {
+          c.vx *= 0.94; c.vy *= 0.94;
+          window.NDAudio?.bumpThump(0.35);
+          if (RT.J && RT.J.k === 'delivery') RT.J.int = Math.max(20, RT.J.int - 3.5);
+          say('ПОЛИЦИЯ ОТКРЫЛА ОГОНЬ!', 0.85);
+        }
+      }
+
+      // Арест происходит только если копы реально вплотную прижали и машина почти стоит
+      const isPinning = distC < 25 && sp < 34;
+      if (isPinning) {
         cop.caught += dt;
-        if (cop.caught > 1.2) {
+        if (cop.caught >= 1.65) {
           if (rm && rm.kind === 'city' && rm.mode === 'cops' && rm.active) {
             window.NDOnline.sendRoomEvent('busted');
             RT.COP = null;
           } else {
-            const fine = Math.min(S.cash, 900); S.cash -= fine; save(); endJob(false, 0); say(`ШТРАФ -${fmt$(fine)}`, 2.2);
+            const fine = Math.min(S.cash, 900); S.cash -= fine; save(); endJob(false, 0); say(`АРЕСТ! ШТРАФ -${fmt$(fine)}`, 2.2);
           }
         }
-      } else cop.caught = Math.max(0, cop.caught - dt);
+      } else {
+        cop.caught = Math.max(0, cop.caught - dt * 0.8);
+      }
+    }
+
+    for (let i = tracers.length - 1; i >= 0; i--) {
+      tracers[i].l -= dt;
+      if (tracers[i].l <= 0) tracers.splice(i, 1);
     }
 
     if (RT.J) {
       const J = RT.J; J.t -= dt;
-      if (J.k === 'delivery' && Math.hypot(c.x - J.tx, c.y - J.ty) < 54) endJob(true, Math.round(J.pay * J.int / 100));
+      if (J.k === 'delivery' && Math.hypot(c.x - J.tx, c.y - J.ty) < 58) endJob(true, Math.round(J.pay * J.int / 100));
       else if (J.k === 'checkpoints') {
-        if (Math.hypot(c.x - J.tx, c.y - J.ty) < 54) {
+        if (Math.hypot(c.x - J.tx, c.y - J.ty) < 58) {
           J.cpLeft--;
           window.NDAudio?.beep(860, 0.08);
           if (J.cpLeft <= 0) endJob(true, J.pay);
@@ -2054,10 +2276,43 @@
         }
       }
 
+      // GPS-линия по улицам города (как в GTA 5)
+      let gpsPts = [];
+      if (RT.J && RT.J.tx < 1e7) {
+        gpsPts = buildGpsRoute(c, RT.J.tx, RT.J.ty);
+        if (gpsPts.length > 1) {
+          m.save();
+          m.lineCap = 'round'; m.lineJoin = 'round';
+          // Тёмная обводка линии GPS
+          m.strokeStyle = 'rgba(10, 22, 38, 0.85)';
+          m.lineWidth = Math.max(5, 8.5 * z);
+          m.beginPath();
+          gpsPts.forEach((pt, idx) => { const [gx, gy] = P2(pt.x, pt.y); idx ? m.lineTo(gx, gy) : m.moveTo(gx, gy); });
+          m.stroke();
+          // Яркая бирюзово-зелёная линия маршрута GTA 5
+          m.strokeStyle = '#38e89b';
+          m.lineWidth = Math.max(3, 4.8 * z);
+          m.setLineDash([16 * z, 8 * z]);
+          m.lineDashOffset = -RT.T * 52;
+          m.beginPath();
+          gpsPts.forEach((pt, idx) => { const [gx, gy] = P2(pt.x, pt.y); idx ? m.lineTo(gx, gy) : m.moveTo(gx, gy); });
+          m.stroke();
+          m.setLineDash([]);
+          m.restore();
+        }
+      }
+
       drawCitySmoke(c, P2, z);
 
       RT.N.forEach(n => { const [wx, wy] = np(n), [p, q2] = P2(wx, wy); if (p > -60 && p < w + 60 && q2 > -60 && q2 < h + 60) carTop(p, q2, n.v ? (n.d > 0 ? Math.PI / 2 : -Math.PI / 2) : (n.d > 0 ? 0 : Math.PI), 44 * z, 20 * z, COL[n.c], n.p, 0, { hl: 1, isDay, wSpin: RT.T * 3, rimIdx: n.c % PACK_COUNT }); });
       if (RT.COP) { const [cp, cq] = P2(RT.COP.x, RT.COP.y); carTop(cp, cq, RT.COP.a, 46 * z, 21 * z, COL[0], CARS[Math.min(33, CARS.length - 1)].p, 0, { hl: 1, cop: 1, isDay, wSpin: RT.T * 5, rimIdx: 2 }); }
+
+      // Трассеры выстрелов полиции
+      for (const tr of tracers) {
+        const [x1, y1] = P2(tr.x1, tr.y1), [x2, y2] = P2(tr.x2, tr.y2);
+        m.strokeStyle = '#ffd452'; m.lineWidth = 2.2;
+        m.beginPath(); m.moveTo(x1, y1); m.lineTo(x2, y2); m.stroke();
+      }
 
       // Плавная отрисовка друзей в комнате (до 4 игроков)
       for (const pr of peers) {
@@ -2095,7 +2350,6 @@
         drawCity25DBuilding(b.x, b.y, b.w, b.h, b.hk, b.style, b.sign, b.sc, w, h, b.seed);
       }
 
-      // Сужающаяся зона режима «Вышибалы»
       if (rm?.active && rm.mode === 'knockout') {
         const zc = cityZoneCenter(dk);
         const [zx, zy] = P2(zc.x, zc.y);
@@ -2106,7 +2360,6 @@
         m.restore();
       }
 
-      // Никнеймы и полоски HP друзей поверх зданий
       for (const pl of peerLabels) {
         const isIt = rm?.active && rm.mode === 'tag' && rm.itId === pl.pr.id;
         m.fillStyle = isIt ? 'rgba(158,38,52,.92)' : 'rgba(10,12,18,.84)';
@@ -2119,6 +2372,59 @@
           m.fillStyle = hp > 45 ? '#3fb977' : '#e05252'; m.fillRect(pl.x - 24, pl.y - 17, 48 * (hp / 100), 3.5);
         }
       }
+
+      // Маркеры друзей за пределами экрана с дистанцией в метрах
+      for (const pr of peers) {
+        const [px, py] = P2(pr.x, pr.y);
+        if (px < 16 || px > w - 16 || py < 56 || py > h - 16) {
+          const ang = Math.atan2(pr.y - c.y, pr.x - c.x);
+          const bx = Math.max(24, Math.min(w - 24, px));
+          const by = Math.max(66, Math.min(h - 24, py));
+          const distM = Math.max(1, Math.round(Math.hypot(pr.x - c.x, pr.y - c.y) / 10));
+          m.save();
+          m.translate(bx, by);
+          m.rotate(ang);
+          m.fillStyle = '#52a5e0';
+          m.beginPath(); m.moveTo(10, 0); m.lineTo(-6, -7); m.lineTo(-6, 7); m.closePath(); m.fill();
+          m.restore();
+          m.fillStyle = 'rgba(10,12,18,.86)';
+          rrect(m, bx - 36, by + 10, 72, 13, 3); m.fill();
+          m.fillStyle = '#8ad2ff'; m.font = '700 8px "JetBrains Mono",monospace'; m.textAlign = 'center';
+          m.fillText(`${String(pr.nick).slice(0, 7)} ${distM}м`, bx, by + 19);
+        }
+      }
+
+      // Мини-радар GTA в правом верхнем углу города
+      const rSize = 86, rX = w - rSize - 10, rY = 52;
+      m.save();
+      m.fillStyle = 'rgba(9, 12, 18, 0.86)';
+      rrect(m, rX, rY, rSize, rSize, 10); m.fill();
+      m.strokeStyle = '#364059'; m.lineWidth = 1.4; m.stroke();
+      m.beginPath(); rrect(m, rX + 2, rY + 2, rSize - 4, rSize - 4, 8); m.clip();
+      const rScale = 0.045, rCx = rX + rSize * 0.5, rCy = rY + rSize * 0.5;
+      if (gpsPts.length > 1) {
+        m.strokeStyle = '#38e89b'; m.lineWidth = 2;
+        m.beginPath();
+        gpsPts.forEach((pt, idx) => {
+          const rx = rCx + (pt.x - c.x) * rScale, ry = rCy + (pt.y - c.y) * rScale;
+          idx ? m.lineTo(rx, ry) : m.moveTo(rx, ry);
+        });
+        m.stroke();
+      }
+      if (RT.J && RT.J.tx < 1e7) {
+        m.fillStyle = '#38e89b'; m.beginPath();
+        m.arc(Math.max(rX + 6, Math.min(rX + rSize - 6, rCx + (RT.J.tx - c.x) * rScale)), Math.max(rY + 6, Math.min(rY + rSize - 6, rCy + (RT.J.ty - c.y) * rScale)), 3.2, 0, 7); m.fill();
+      }
+      for (const pr of peers) {
+        m.fillStyle = '#52a5e0'; m.beginPath();
+        m.arc(Math.max(rX + 5, Math.min(rX + rSize - 5, rCx + (pr.x - c.x) * rScale)), Math.max(rY + 5, Math.min(rY + rSize - 5, rCy + (pr.y - c.y) * rScale)), 2.8, 0, 7); m.fill();
+      }
+      if (RT.COP) {
+        m.fillStyle = '#e05252'; m.beginPath();
+        m.arc(Math.max(rX + 5, Math.min(rX + rSize - 5, rCx + (RT.COP.x - c.x) * rScale)), Math.max(rY + 5, Math.min(rY + rSize - 5, rCy + (RT.COP.y - c.y) * rScale)), 3, 0, 7); m.fill();
+      }
+      m.fillStyle = '#fff'; m.beginPath(); m.arc(rCx, rCy, 3.2, 0, 7); m.fill();
+      m.restore();
     }
 
     if (RT.cityScene !== 'grid') {
@@ -2129,15 +2435,15 @@
       carTop(p0, q0, c.a, topL, topW, COL[q.c % COL.length], CARS[S.cur].p, q.ext.sp, { hl: 1, hlc, br: c.brake || RT.K.Space, ni: nit, isDay, steer: c.steerAng, wSpin: c.wheelSpin, neoCol: myNeo, rimIdx: myRim, isBike });
     }
 
-    if (RT.J && RT.J.tx < 1e8) {
+    // Фиксированный маркер цели (без ухода в бесконечную даль)
+    if (RT.J && RT.J.tx < 1e7) {
       const [p, q2] = P2(RT.J.tx, RT.J.ty), pu = 1 + Math.sin(RT.T * 6) * 0.22;
-      m.strokeStyle = '#3fb977'; m.lineWidth = 2.5; m.beginPath(); m.arc(p, q2, 28 * z * pu, 0, 7); m.stroke();
-      m.fillStyle = 'rgba(63,185,119,.24)'; m.beginPath(); m.arc(p, q2, 28 * z, 0, 7); m.fill();
-      if (p < 14 || p > w - 14 || q2 < 54 || q2 > h - 14) {
-        const an = Math.atan2(RT.J.ty - c.y, RT.J.tx - c.x); m.save(); m.translate(Math.max(18, Math.min(w - 18, p)), Math.max(66, Math.min(h - 18, q2))); m.rotate(an);
-        m.fillStyle = '#3fb977'; m.beginPath(); m.moveTo(11, 0); m.lineTo(-6, -8); m.lineTo(-6, 8); m.fill(); m.restore();
+      if (p > -80 && p < w + 80 && q2 > -80 && q2 < h + 80) {
+        m.strokeStyle = '#38e89b'; m.lineWidth = 2.5; m.beginPath(); m.arc(p, q2, 26 * z * pu, 0, 7); m.stroke();
+        m.fillStyle = 'rgba(56,232,155,.22)'; m.beginPath(); m.arc(p, q2, 26 * z, 0, 7); m.fill();
       }
     }
+
     if (D.wet && RT.cityScene === 'grid' && (lowQuality || !window.NDShaders?.isEnabled())) {
       m.strokeStyle = 'rgba(155,205,245,.34)'; m.lineWidth = 1;
       for (let k = 0; k < 30; k++) { const rx = (hs(k * 3) * w + RT.T * 70) % w, ry = (hs(k * 9) * h + RT.T * 420) % h; m.beginPath(); m.moveTo(rx, ry); m.lineTo(rx - 3, ry + 10); m.stroke(); }
@@ -2183,19 +2489,24 @@
     m.fillStyle = tire < 30 ? '#e05252' : '#cfd6e0'; m.font = '700 9px "JetBrains Mono",monospace'; m.fillText(`ШИНЫ ${tire}%`, 14, yHud + 12);
     m.fillStyle = '#232838'; m.fillRect(14, yHud + 17, 92, 5); m.fillStyle = '#52a5e0'; m.fillRect(14, yHud + 17, 92 * c.n2, 5);
 
+    if (RT.COP && RT.COP.caught > 0.05) {
+      const pArrest = Math.min(1, RT.COP.caught / 1.65);
+      m.fillStyle = 'rgba(158,38,52,.92)'; rrect(m, w * 0.5 - 78, 50, 156, 20, 5); m.fill();
+      m.fillStyle = '#fff'; m.font = '700 9.5px "JetBrains Mono",monospace'; m.textAlign = 'center';
+      m.fillText(`АРЕСТ ${Math.round(pArrest * 100)}% — ГАЗУЙ!`, w * 0.5, 63);
+    }
+
     if (rm && rm.kind === 'city') {
       const list = rm.members || [];
-      const boxW = 152, boxH = 26 + list.length * 15;
-      m.fillStyle = 'rgba(10,12,18,.86)'; rrect(m, w - boxW - 10, 50, boxW, boxH, 7); m.fill();
-      m.strokeStyle = rm.active ? '#c94552' : '#364059'; m.lineWidth = 1.2; m.stroke();
+      const boxW = 144, boxH = 24 + list.length * 14;
+      m.fillStyle = 'rgba(10,12,18,.84)'; rrect(m, 70, 50, boxW, boxH, 7); m.fill();
       m.fillStyle = '#d99a38'; m.font = '700 8.5px "JetBrains Mono",monospace'; m.textAlign = 'left';
-      const title = `${rm.code} · ${MODE_NAMES[rm.mode] || 'ГОРОД'}${rm.active ? ' ' + rm.timeLeft + 'с' : ''}`;
-      m.fillText(title.slice(0, 22), w - boxW - 4, 64);
+      m.fillText(`${rm.code} · ${MODE_NAMES[rm.mode] || 'ГОРОД'}${rm.active ? ' ' + rm.timeLeft + 'с' : ''}`.slice(0, 21), 76, 63);
       list.forEach((mem, k) => {
         const isMe = mem.id === window.NDOnline.state.myId;
-        const tag = rm.active && rm.mode === 'tag' && rm.itId === mem.id ? ' [ВОДА]' : (rm.active && rm.mode === 'knockout' ? ` ${mem.hp ?? 100}HP` : (rm.active && rm.mode === 'tag' ? ` ${mem.score || 0}` : ''));
+        const tag = rm.active && rm.mode === 'tag' && rm.itId === mem.id ? ' [ВОДА]' : (rm.active && rm.mode === 'knockout' ? ` ${mem.hp ?? 100}HP` : '');
         m.fillStyle = mem.alive === false ? '#6b7280' : (isMe ? '#6ee0a0' : '#dce2ed');
-        m.fillText(String(mem.nick || 'ИГРОК').slice(0, 10) + tag, w - boxW - 4, 80 + k * 15);
+        m.fillText(String(mem.nick || 'ИГРОК').slice(0, 10) + tag, 76, 78 + k * 14);
       });
     }
 
