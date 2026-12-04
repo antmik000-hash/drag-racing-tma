@@ -264,6 +264,52 @@
         pointer-events:none;transition:opacity .45s ease;white-space:nowrap;
       }
       .nd-walk-hint.fade{opacity:0}
+      .nd-home-photo-btn{
+        position:fixed;right:12px;top:calc(52px + env(safe-area-inset-top, 0px));z-index:84;
+        min-height:38px;padding:0 12px;border-radius:11px;
+        background:rgba(12,17,28,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+        border:1px solid rgba(255,255,255,.16);color:#f0f3fa;
+        font:600 12.5px/1 "Inter",-apple-system,sans-serif;cursor:pointer;
+      }
+      .nd-home-photo-btn:active{transform:scale(.95)}
+      .nd-home-stage.is-photo .nd-home-toptag,
+      .nd-home-stage.is-photo .nd-walk-hint,
+      .nd-home-stage.is-photo .nd-world-anchor,
+      .nd-home-stage.is-photo .nd-home-photo-btn{
+        opacity:0!important;pointer-events:none!important;
+      }
+      .nd-home-photo-bar{
+        position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom, 0px));
+        transform:translateX(-50%);z-index:92;
+        display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:14px;
+        background:rgba(10,14,22,.88);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.16);
+      }
+      .nd-home-photo-bar.hidden{display:none!important}
+      .nd-home-photo-bar button{
+        min-height:38px;padding:0 12px;border-radius:10px;border:1px solid #2c3650;
+        background:#1b2336;color:#f0f3fa;font:600 12.5px/1 "Inter",-apple-system,sans-serif;cursor:pointer;
+      }
+      .nd-home-photo-bar button.ok{background:#e5a443;border-color:#f2be6b;color:#140e05;font-weight:700}
+      .nd-home-modal{
+        position:fixed;inset:0;z-index:172;background:rgba(6,8,14,.84);
+        backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+        display:flex;align-items:center;justify-content:center;padding:18px;
+      }
+      .nd-home-modal.hidden{display:none!important}
+      .nd-home-mcard{
+        width:100%;max-width:400px;padding:16px;border-radius:16px;
+        background:#121724;border:1px solid #2b3650;color:#f0f3fa;
+        font:400 14px/1.45 "Inter",-apple-system,sans-serif;
+        display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 48px rgba(0,0,0,.72);
+      }
+      .nd-home-mcard b{font-size:16px;color:#fff}
+      .nd-home-mcard .hm-note{padding:10px 12px;border-radius:10px;background:#0c101a;border:1px solid #222c42;font-size:13.5px;color:#d6def0}
+      .nd-home-mcard .hm-btn{
+        min-height:44px;padding:8px 12px;border-radius:11px;border:1px solid #2c3752;
+        background:#1b2336;color:#f0f3fa;font:600 13.5px/1.2 "Inter",-apple-system,sans-serif;cursor:pointer;text-align:center;
+      }
+      .nd-home-mcard .hm-btn.primary{background:#e5a443;border-color:#f2be6b;color:#140e05;font-weight:700}
+      .nd-home-mcard .hm-btn.good{background:#183a29;border-color:#3cc47c;color:#c9f7de}
     `;
     document.head.appendChild(st);
   }
@@ -573,6 +619,7 @@
     // ---------- СВЕТОВАЯ СХЕМА (ТЁПЛАЯ ЛАМПА + ХОЛОДНОЕ НОЧНОЕ ОКНО + КОРИДОР) ----------
     const hemi = new THREE.HemisphereLight('#88a8d8', '#3c2e26', 1.15);
     scene.add(hemi);
+    ST.hemiLight = hemi;
 
     // Холодный свет ночного города из окна
     const winLight = new THREE.SpotLight('#6ca8ee', 9.5, 11, Math.PI * 0.34, 0.65, 1.4);
@@ -584,6 +631,7 @@
       winLight.shadow.bias = -0.0006;
     }
     scene.add(winLight, winLight.target);
+    ST.winLight = winLight;
 
     // Тёплая настольная лампа у рабочего стола
     const lampLight = new THREE.PointLight('#ffba6b', 7.2, 7.5, 1.7);
@@ -824,14 +872,47 @@
     [[-0.68, -0.30], [0.68, -0.30], [-0.68, 0.30], [0.68, 0.30]].forEach(([lx, lz]) => {
       addPart(deskGrp, new THREE.BoxGeometry(0.05, 0.74, 0.05), metalMat, lx, 0.37, lz);
     });
-    // Монитор со светящимся экраном
+    // Монитор со светящимся живым экраном (бегущая строка новостей города + телеметрия)
     addPart(deskGrp, new THREE.BoxGeometry(0.68, 0.42, 0.035), metalMat, -0.10, 1.06, -0.18);
+    const monCv = document.createElement('canvas'); monCv.width = 256; monCv.height = 148;
+    const monCtx = monCv.getContext('2d');
+    const monTex = new THREE.CanvasTexture(monCv);
+    monTex.colorSpace = THREE.SRGBColorSpace;
     const monScr = new THREE.Mesh(
       new THREE.PlaneGeometry(0.62, 0.36),
-      new THREE.MeshBasicMaterial({ color: '#6cb8ff' })
+      new THREE.MeshBasicMaterial({ map: monTex })
     );
     monScr.position.set(-0.10, 1.06, -0.16);
     deskGrp.add(monScr);
+
+    // Доп. боковые мониторы (включаются при апгрейде стола в «Интерьере»)
+    const sideMonL = new THREE.Group();
+    addPart(sideMonL, new THREE.BoxGeometry(0.42, 0.34, 0.03), metalMat, 0, 0, 0);
+    const sideScrL = new THREE.Mesh(new THREE.PlaneGeometry(0.37, 0.29), new THREE.MeshBasicMaterial({ color: '#1b3859' }));
+    sideScrL.position.set(0, 0, 0.017); sideMonL.add(sideScrL);
+    sideMonL.position.set(-0.62, 1.04, -0.09); sideMonL.rotation.y = 0.38; sideMonL.visible = false;
+    deskGrp.add(sideMonL);
+
+    const sideMonR = new THREE.Group();
+    addPart(sideMonR, new THREE.BoxGeometry(0.42, 0.34, 0.03), metalMat, 0, 0, 0);
+    const sideScrR = new THREE.Mesh(new THREE.PlaneGeometry(0.37, 0.29), new THREE.MeshBasicMaterial({ color: '#1c4234' }));
+    sideScrR.position.set(0, 0, 0.017); sideMonR.add(sideScrR);
+    sideMonR.position.set(0.42, 1.04, -0.09); sideMonR.rotation.y = -0.38; sideMonR.visible = false;
+    deskGrp.add(sideMonR);
+
+    // Ключи от тачки и кружка кофе на столе
+    const keysGrp = new THREE.Group();
+    addPart(keysGrp, new THREE.BoxGeometry(0.06, 0.012, 0.032), new THREE.MeshStandardMaterial({ color: '#181d28', roughness: 0.3 }), 0, 0, 0);
+    addPart(keysGrp, new THREE.TorusGeometry(0.018, 0.004, 8, 16), brassMat, 0.042, 0, 0, Math.PI / 2);
+    keysGrp.position.set(0.32, 0.795, 0.14);
+    deskGrp.add(keysGrp);
+
+    // Кофейная кружка на столе
+    addPart(deskGrp, new THREE.CylinderGeometry(0.04, 0.036, 0.085, 14), pillowMat, -0.52, 0.83, 0.14);
+    addPart(deskGrp, new THREE.CylinderGeometry(0.033, 0.033, 0.008, 12), new THREE.MeshStandardMaterial({ color: '#2b180e', roughness: 0.2 }), -0.52, 0.87, 0.14);
+
+    // Записка от Саньки на столе
+    addPart(deskGrp, new THREE.BoxGeometry(0.16, 0.006, 0.12), new THREE.MeshStandardMaterial({ color: '#f2e3b6', roughness: 0.85 }), 0.44, 0.792, -0.02, 0, -0.22);
     addPart(deskGrp, new THREE.BoxGeometry(0.08, 0.14, 0.04), metalMat, -0.10, 0.84, -0.18);
     addPart(deskGrp, new THREE.BoxGeometry(0.46, 0.02, 0.16), metalMat, -0.10, 0.80, 0.08); // клавиатура
     // Стул перед столом
@@ -848,7 +929,8 @@
     lampGrp.position.set(ROOM.lamp.x, ROOM.lamp.y, ROOM.lamp.z);
     addPart(lampGrp, new THREE.CylinderGeometry(0.08, 0.10, 0.03, 16), brassMat, 0, 0.02, 0);
     addPart(lampGrp, new THREE.CylinderGeometry(0.015, 0.015, 0.30, 10), brassMat, 0, 0.17, 0);
-    addPart(lampGrp, new THREE.ConeGeometry(0.15, 0.19, 18, 1, true), new THREE.MeshStandardMaterial({ color: '#ffcf86', emissive: '#e59a38', emissiveIntensity: 0.75, roughness: 0.4, side: THREE.DoubleSide }), 0, 0.34, 0);
+    const lampShadeMat = new THREE.MeshStandardMaterial({ color: '#ffcf86', emissive: '#e59a38', emissiveIntensity: 0.75, roughness: 0.4, side: THREE.DoubleSide });
+    addPart(lampGrp, new THREE.ConeGeometry(0.15, 0.19, 18, 1, true), lampShadeMat, 0, 0.34, 0);
     scene.add(lampGrp);
     builtInGroups.desk_lamp = lampGrp;
 
@@ -883,8 +965,38 @@
     addPart(kitGrp, new THREE.BoxGeometry(0.38, 0.58, 1.48), kitchenMat, -0.76, 1.82, 0); // верхние шкафы
     addPart(kitGrp, new THREE.BoxGeometry(0.46, 0.02, 0.52), metalMat, -0.56, 0.91, -0.35); // плита
     addPart(kitGrp, new THREE.BoxGeometry(0.42, 0.03, 0.44), new THREE.MeshStandardMaterial({ color: '#1b2029', roughness: 0.2, metalness: 0.7 }), -0.56, 0.90, 0.36); // мойка
+    // Кофеварка на кухонной столешнице (интерактивная точка бафа!)
+    addPart(kitGrp, new THREE.BoxGeometry(0.24, 0.32, 0.28), new THREE.MeshStandardMaterial({ color: '#1e2330', roughness: 0.35, metalness: 0.55 }), -0.54, 1.06, 0.02);
+    addPart(kitGrp, new THREE.BoxGeometry(0.14, 0.04, 0.16), brassMat, -0.46, 1.18, 0.02);
+    const cofLed = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.06), new THREE.MeshBasicMaterial({ color: '#3cc47c' }));
+    cofLed.position.set(-0.41, 1.13, 0.02); kitGrp.add(cofLed);
     scene.add(kitGrp);
     builtInGroups.kitchen_corner = kitGrp;
+
+    // 3B. СТЕНА ТРОФЕЕВ, КУБКОВ БОССОВ И КАРТОЧЕК АВТОПАРКА НАД КРОВАТЬЮ/СТОЛОМ
+    const trophyShelfGrp = new THREE.Group();
+    trophyShelfGrp.position.set(-1.35, 1.78, bz + 0.14);
+    addPart(trophyShelfGrp, new THREE.BoxGeometry(1.48, 0.045, 0.24), woodDarkMat, 0, 0, 0);
+    const trophyItemsGrp = new THREE.Group();
+    trophyShelfGrp.add(trophyItemsGrp);
+    scene.add(trophyShelfGrp);
+
+    // Неоновая / атмосферная полоса подсветки под потолком задней стены
+    const neonBarMat = new THREE.MeshBasicMaterial({ color: '#e5a443' });
+    const neonBar = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.032, 0.025), neonBarMat);
+    neonBar.position.set(0, ROOM.h - 0.11, bz + 0.04);
+    scene.add(neonBar);
+
+    // Слой дождя/тумана за окном (динамическая погода)
+    const rainCv = document.createElement('canvas'); rainCv.width = 256; rainCv.height = 192;
+    const rainCtx = rainCv.getContext('2d');
+    const rainTex = new THREE.CanvasTexture(rainCv);
+    const winWeatherMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(ROOM.window.w, ROOM.window.h),
+      new THREE.MeshBasicMaterial({ map: rainTex, transparent: true, opacity: 0.55, depthWrite: false })
+    );
+    winWeatherMesh.position.set(ROOM.window.x, ROOM.window.y, bz + 0.035);
+    scene.add(winWeatherMesh);
 
     // 4. КОВЁР С ТКАНЫМ УЗОРОМ В ЦЕНТРЕ
     const rugTex = makeCanvasTex(256, 256, (rx, rw, rh) => {
@@ -955,47 +1067,89 @@
     doorPivot.add(doorLeafGrp);
     builtInGroups.door_assembly = doorLeafGrp;
 
-    // 6. ВСТРОЕННЫЙ СТИЛИЗОВАННЫЙ ПЕРСОНАЖ С ТЕЛЕФОНОМ В РУКЕ И АНИМАЦИЕЙ ХОДЬБЫ (ЗАМЕНЯЕТСЯ НА .GLB ПРИ НАЛИЧИИ)
+    // 6. ВСТРОЕННЫЙ 2.5D/3D ПЕРСОНАЖ С БРЕНДОВЫМ ГАРДЕРОБОМ, АКСЕССУАРАМИ, КЛЮЧАМИ И СТОЙКАМИ
     const builtInChar = new THREE.Group();
-    const jacketMat = new THREE.MeshStandardMaterial({ color: '#2d3b59', roughness: 0.75 });
-    const hoodieMat = new THREE.MeshStandardMaterial({ color: '#1b2232', roughness: 0.85 });
-    const jeansMat  = new THREE.MeshStandardMaterial({ color: '#1d2538', roughness: 0.86 });
-    const shoeMat   = new THREE.MeshStandardMaterial({ color: '#dce2ee', roughness: 0.55 });
+    const jacketMat = new THREE.MeshStandardMaterial({ color: '#2d3b59', roughness: 0.72 });
+    const hoodieMat = new THREE.MeshStandardMaterial({ color: '#1b2232', roughness: 0.82 });
+    const jeansMat  = new THREE.MeshStandardMaterial({ color: '#1d2538', roughness: 0.85 });
+    const shoeMat   = new THREE.MeshStandardMaterial({ color: '#e8edf7', roughness: 0.50 });
+    const shoeSubMat= new THREE.MeshStandardMaterial({ color: '#c4ccd9', roughness: 0.55 });
     const skinMat   = new THREE.MeshStandardMaterial({ color: '#d8a684', roughness: 0.68 });
+    const handMat   = new THREE.MeshStandardMaterial({ color: '#d8a684', roughness: 0.68 });
     const hairMat   = new THREE.MeshStandardMaterial({ color: '#1a1514', roughness: 0.85 });
+    const headAccMat= new THREE.MeshStandardMaterial({ color: '#252d40', roughness: 0.65 });
+    const headSubMat= new THREE.MeshStandardMaterial({ color: '#e5a443', roughness: 0.45 });
+    const glassMat  = new THREE.MeshStandardMaterial({ color: '#111520', roughness: 0.15, metalness: 0.7 });
 
     const charBody = new THREE.Group();
     builtInChar.add(charBody);
 
-    // Ноги с шарниром в тазу для живой анимации шага
+    // Ноги (широкие карго/деним + кроссовки с контрастной подошвой)
     const legL = new THREE.Group(); legL.position.set(-0.11, 0.78, 0);
-    addPart(legL, new THREE.BoxGeometry(0.15, 0.72, 0.16), jeansMat, 0, -0.36, 0);
-    addPart(legL, new THREE.BoxGeometry(0.16, 0.10, 0.25), shoeMat, 0, -0.73, 0.04);
+    const pantL = addPart(legL, new THREE.BoxGeometry(0.16, 0.72, 0.17), jeansMat, 0, -0.36, 0);
+    const shoeL = addPart(legL, new THREE.BoxGeometry(0.17, 0.10, 0.27), shoeMat, 0, -0.73, 0.04);
+    const soleL = addPart(legL, new THREE.BoxGeometry(0.18, 0.04, 0.285), shoeSubMat, 0, -0.77, 0.045);
     const legR = new THREE.Group(); legR.position.set(0.11, 0.78, 0);
-    addPart(legR, new THREE.BoxGeometry(0.15, 0.72, 0.16), jeansMat, 0, -0.36, 0);
-    addPart(legR, new THREE.BoxGeometry(0.16, 0.10, 0.25), shoeMat, 0, -0.73, 0.04);
+    const pantR = addPart(legR, new THREE.BoxGeometry(0.16, 0.72, 0.17), jeansMat, 0, -0.36, 0);
+    const shoeR = addPart(legR, new THREE.BoxGeometry(0.17, 0.10, 0.27), shoeMat, 0, -0.73, 0.04);
+    const soleR = addPart(legR, new THREE.BoxGeometry(0.18, 0.04, 0.285), shoeSubMat, 0, -0.77, 0.045);
     charBody.add(legL, legR);
 
-    // Торс (куртка + худи)
-    addPart(charBody, new THREE.BoxGeometry(0.42, 0.56, 0.22), jacketMat, 0, 1.07, 0);
-    addPart(charBody, new THREE.BoxGeometry(0.18, 0.52, 0.23), hoodieMat, 0, 1.06, 0.005);
+    // Торс (худи / оверсайз-лонг / пуховик Canada Goose / гоночная куртка)
+    const torsoMain = addPart(charBody, new THREE.BoxGeometry(0.44, 0.56, 0.24), jacketMat, 0, 1.07, 0);
+    const torsoSub  = addPart(charBody, new THREE.BoxGeometry(0.18, 0.53, 0.252), hoodieMat, 0, 1.06, 0.006);
+    const pufferRibs = new THREE.Group();
+    [-0.14, 0.0, 0.14].forEach(ry => addPart(pufferRibs, new THREE.BoxGeometry(0.48, 0.11, 0.28), jacketMat, 0, 1.07 + ry, 0));
+    pufferRibs.visible = false;
+    charBody.add(pufferRibs);
+    const longHem = addPart(charBody, new THREE.BoxGeometry(0.44, 0.16, 0.23), jacketMat, 0, 0.76, 0);
+    longHem.visible = false;
 
-    // Шея и голова
+    // Шея, голова, волосы и сменные головные уборы / очки
     addPart(charBody, new THREE.CylinderGeometry(0.06, 0.065, 0.10, 12), skinMat, 0, 1.40, 0);
     addPart(charBody, new THREE.BoxGeometry(0.20, 0.23, 0.21), skinMat, 0, 1.54, 0.01);
-    addPart(charBody, new THREE.BoxGeometry(0.215, 0.10, 0.225), hairMat, 0, 1.63, -0.005);
+    const hairMesh = addPart(charBody, new THREE.BoxGeometry(0.215, 0.10, 0.225), hairMat, 0, 1.63, -0.005);
 
-    // Левая рука
-    const armL = new THREE.Group(); armL.position.set(-0.27, 1.30, 0);
-    addPart(armL, new THREE.BoxGeometry(0.11, 0.48, 0.12), jacketMat, 0, -0.22, 0);
-    addPart(armL, new THREE.BoxGeometry(0.08, 0.10, 0.09), skinMat, 0, -0.49, 0.01);
+    const capGrp = new THREE.Group();
+    addPart(capGrp, new THREE.BoxGeometry(0.22, 0.09, 0.23), headAccMat, 0, 1.65, 0.0);
+    addPart(capGrp, new THREE.BoxGeometry(0.21, 0.028, 0.12), headSubMat, 0, 1.61, 0.14);
+    capGrp.visible = false; charBody.add(capGrp);
+
+    const beanieGrp = new THREE.Group();
+    addPart(beanieGrp, new THREE.BoxGeometry(0.22, 0.13, 0.23), headAccMat, 0, 1.66, 0);
+    addPart(beanieGrp, new THREE.BoxGeometry(0.23, 0.045, 0.24), headSubMat, 0, 1.61, 0);
+    beanieGrp.visible = false; charBody.add(beanieGrp);
+
+    const maskGrp = new THREE.Group();
+    addPart(maskGrp, new THREE.BoxGeometry(0.215, 0.245, 0.225), headAccMat, 0, 1.55, 0.01);
+    addPart(maskGrp, new THREE.BoxGeometry(0.14, 0.055, 0.02), skinMat, 0, 1.56, 0.12);
+    maskGrp.visible = false; charBody.add(maskGrp);
+
+    const helmetGrp = new THREE.Group();
+    addPart(helmetGrp, new THREE.BoxGeometry(0.26, 0.26, 0.27), headAccMat, 0, 1.56, 0.01);
+    addPart(helmetGrp, new THREE.BoxGeometry(0.21, 0.085, 0.03), headSubMat, 0, 1.56, 0.145);
+    helmetGrp.visible = false; charBody.add(helmetGrp);
+
+    const glassesMesh = addPart(charBody, new THREE.BoxGeometry(0.18, 0.045, 0.04), glassMat, 0, 1.565, 0.122);
+    glassesMesh.visible = false;
+
+    // Левая рука + ключи от тачки (для стойки «Крутит ключи»)
+    const armL = new THREE.Group(); armL.position.set(-0.28, 1.30, 0);
+    addPart(armL, new THREE.BoxGeometry(0.12, 0.48, 0.13), jacketMat, 0, -0.22, 0);
+    addPart(armL, new THREE.BoxGeometry(0.085, 0.10, 0.095), handMat, 0, -0.49, 0.01);
+    const spinKeys = new THREE.Group();
+    addPart(spinKeys, new THREE.TorusGeometry(0.022, 0.005, 8, 14), brassMat, 0, 0, 0);
+    addPart(spinKeys, new THREE.BoxGeometry(0.024, 0.065, 0.012), metalMat, 0, -0.048, 0);
+    spinKeys.position.set(0, -0.52, 0.05);
+    spinKeys.visible = false;
+    armL.add(spinKeys);
     charBody.add(armL);
 
     // Правая рука со светящимся смартфоном
-    const armR = new THREE.Group(); armR.position.set(0.27, 1.30, 0);
-    armR.rotation.x = -0.58; // рука чуть приподнята с телефоном
-    addPart(armR, new THREE.BoxGeometry(0.11, 0.42, 0.12), jacketMat, 0, -0.19, 0);
-    addPart(armR, new THREE.BoxGeometry(0.08, 0.09, 0.09), skinMat, 0, -0.42, 0.03);
+    const armR = new THREE.Group(); armR.position.set(0.28, 1.30, 0);
+    armR.rotation.x = -0.58;
+    addPart(armR, new THREE.BoxGeometry(0.12, 0.42, 0.13), jacketMat, 0, -0.19, 0);
+    addPart(armR, new THREE.BoxGeometry(0.085, 0.09, 0.095), handMat, 0, -0.42, 0.03);
     const handPhone = new THREE.Mesh(
       new THREE.BoxGeometry(0.075, 0.145, 0.014),
       new THREE.MeshStandardMaterial({ color: '#111622', emissive: '#6ec4ff', emissiveIntensity: 0.9, roughness: 0.2 })
@@ -1005,7 +1159,18 @@
     armR.add(handPhone);
     charBody.add(armR);
 
-    ST.player.builtInRig = { root: builtInChar, body: charBody, legL, legR, armL, armR, handPhone };
+    ST.player.builtInRig = {
+      root: builtInChar, body: charBody, legL, legR, armL, armR, handPhone, spinKeys,
+      mats: { jacketMat, hoodieMat, jeansMat, shoeMat, shoeSubMat, skinMat, handMat, hairMat, headAccMat, headSubMat, glassMat },
+      parts: { pantL, pantR, shoeL, shoeR, soleL, soleR, torsoMain, torsoSub, pufferRibs, longHem, hairMesh, capGrp, beanieGrp, maskGrp, helmetGrp, glassesMesh }
+    };
+
+    ST.customRefs = {
+      woodDarkMat, woodWarmMat, fabricBedMat, lampShadeMat, neonBarMat,
+      bedGrp, deskGrp, sideMonL, sideMonR, rugMesh, posterMesh, trophyItemsGrp,
+      monCv, monCtx, monTex, rainCv, rainCtx, rainTex, winWeatherMesh, brassMat, metalMat,
+      makeCanvasTex, addPart
+    };
 
     // Загрузка glTF/GLB моделей мебели и мелочей
     loadGlbAsset('bed', ASSET_PATHS.models.bed, g => {
@@ -1117,8 +1282,200 @@
     ST.ready = true;
     ST.booting = false;
     if (ST.fbCanvas) ST.fbCanvas.style.display = 'none';
+    refreshCustomization();
     window.addEventListener('resize', onResize);
     if (ST.visible) startLoop();
+  }
+
+  function refreshCustomization() {
+    const ND = getND();
+    if (!ND?.S) return;
+
+    // 1. Обновляем 3D-гардероб персонажа
+    const rig = ST.player?.builtInRig;
+    const outfit = window.NDData?.getEquippedOutfit?.(ND.S);
+    if (rig && outfit) {
+      const { mats, parts } = rig;
+      if (outfit.top?.col) mats.jacketMat.color.set(outfit.top.col);
+      if (outfit.top?.sub) mats.hoodieMat.color.set(outfit.top.sub);
+      parts.pufferRibs.visible = outfit.top?.kind === 'puffer';
+      parts.longHem.visible = outfit.top?.kind === 'long';
+
+      if (outfit.bottom?.col) mats.jeansMat.color.set(outfit.bottom.col);
+      const isBaggy = outfit.bottom?.kind === 'denim' || outfit.bottom?.id === 'bot_rick_cargo';
+      parts.pantL.scale.set(isBaggy ? 1.18 : 1, 1, isBaggy ? 1.18 : 1);
+      parts.pantR.scale.set(isBaggy ? 1.18 : 1, 1, isBaggy ? 1.18 : 1);
+
+      if (outfit.shoes?.col) mats.shoeMat.color.set(outfit.shoes.col);
+      if (outfit.shoes?.sub) mats.shoeSubMat.color.set(outfit.shoes.sub);
+      const isChunky = ['track', 'curb', 'b22', 'b30', 'geo'].includes(outfit.shoes?.kind);
+      parts.shoeL.scale.set(isChunky ? 1.15 : 1, isChunky ? 1.25 : 1, isChunky ? 1.12 : 1);
+      parts.shoeR.scale.set(isChunky ? 1.15 : 1, isChunky ? 1.25 : 1, isChunky ? 1.12 : 1);
+      parts.soleL.scale.set(isChunky ? 1.18 : 1, isChunky ? 1.45 : 1, isChunky ? 1.14 : 1);
+      parts.soleR.scale.set(isChunky ? 1.18 : 1, isChunky ? 1.45 : 1, isChunky ? 1.14 : 1);
+
+      const hk = outfit.head?.kind || 'none';
+      if (outfit.head?.col) mats.headAccMat.color.set(outfit.head.col);
+      if (outfit.head?.sub) mats.headSubMat.color.set(outfit.head.sub);
+      parts.capGrp.visible = hk === 'cap';
+      parts.beanieGrp.visible = hk === 'beanie';
+      parts.maskGrp.visible = hk === 'mask';
+      parts.helmetGrp.visible = hk === 'helmet';
+      parts.hairMesh.visible = hk === 'none';
+
+      if (outfit.hair?.col) mats.hairMat.color.set(outfit.hair.col);
+      parts.hairMesh.scale.y = outfit.hair?.kind === 'wave' ? 1.35 : (outfit.hair?.kind === 'crop' ? 1.12 : 1);
+
+      const gk = outfit.glasses?.kind || 'none';
+      parts.glassesMesh.visible = gk !== 'none' && hk !== 'helmet';
+      if (outfit.glasses?.col) mats.glassMat.color.set(outfit.glasses.col);
+
+      const gvk = outfit.gloves?.kind || 'none';
+      mats.handMat.color.set(gvk === 'none' ? '#d8a684' : (outfit.gloves?.col || '#1b1d24'));
+
+      rig.spinKeys.visible = outfit.pose?.id === 'ps_keys';
+    }
+
+    // 2. Обновляем 2.5D/3D интерьер квартиры
+    const cr = ST.customRefs;
+    const intr = window.NDData?.getEquippedInterior?.(ND.S);
+    if (cr && intr && ST.THREE) {
+      const THREE = ST.THREE;
+      if (intr.bed?.col) cr.fabricBedMat.color.set(intr.bed.col);
+      if (intr.bed?.frame) cr.woodDarkMat.color.set(intr.bed.frame);
+      if (cr.bedGrp) cr.bedGrp.scale.set(intr.bed?.style === 'king' ? 1.08 : 1, intr.bed?.style === 'sofa' ? 0.92 : 1, 1);
+
+      if (intr.desk?.wood) cr.woodWarmMat.color.set(intr.desk.wood);
+      const mons = Number(intr.desk?.monitors) || 1;
+      cr.sideMonL.visible = mons >= 2;
+      cr.sideMonR.visible = mons >= 3;
+
+      if (intr.light?.lampCol && ST.lampLight) ST.lampLight.color.set(intr.light.lampCol);
+      if (intr.light?.lampCol) { cr.lampShadeMat.color.set(intr.light.lampCol); cr.lampShadeMat.emissive.set(intr.light.lampCol); }
+      if (intr.light?.hemiTop && ST.hemiLight) ST.hemiLight.color.set(intr.light.hemiTop);
+      if (intr.light?.accent) cr.neonBarMat.color.set(intr.light.accent);
+
+      // Ковёр
+      if (cr.rugMesh && intr.rug) {
+        const nt = cr.makeCanvasTex(256, 256, (rx, rw, rh) => {
+          rx.fillStyle = intr.rug.c1 || '#472531'; rx.fillRect(0, 0, rw, rh);
+          rx.strokeStyle = intr.rug.c2 || '#8b4e60'; rx.lineWidth = 10; rx.strokeRect(18, 18, rw - 36, rh - 36);
+          rx.strokeStyle = intr.rug.c3 || '#d4a35e'; rx.lineWidth = 3; rx.strokeRect(32, 32, rw - 64, rh - 64);
+          rx.strokeStyle = 'rgba(255,255,255,0.06)'; rx.lineWidth = 2;
+          for (let y = 8; y < rh; y += 8) { rx.beginPath(); rx.moveTo(0, y); rx.lineTo(rw, y); rx.stroke(); }
+        });
+        cr.rugMesh.material.map?.dispose?.();
+        cr.rugMesh.material.map = nt;
+        cr.rugMesh.material.needsUpdate = true;
+      }
+
+      // Постер на стене
+      if (cr.posterMesh && intr.poster) {
+        const curCar = window.NDData?.CARS?.[ND.S.cur] || { n: 'STREET', hp: 150 };
+        const pt = cr.makeCanvasTex(256, 320, (gx, pw, ph) => {
+          gx.fillStyle = '#121722'; gx.fillRect(0, 0, pw, ph);
+          const pg = gx.createLinearGradient(0, 0, pw, ph);
+          if (intr.poster.kind === 'mycar') { pg.addColorStop(0, '#172742'); pg.addColorStop(1, '#261422'); }
+          else if (intr.poster.kind === 'map') { pg.addColorStop(0, '#0f2620'); pg.addColorStop(1, '#101b2e'); }
+          else { pg.addColorStop(0, '#2a1829'); pg.addColorStop(1, '#10243d'); }
+          gx.fillStyle = pg; gx.fillRect(14, 14, pw - 28, ph - 28);
+          if (intr.poster.kind === 'map') {
+            gx.strokeStyle = 'rgba(60,196,124,0.55)'; gx.lineWidth = 3;
+            gx.beginPath(); gx.moveTo(32, 70); gx.lineTo(120, 125); gx.lineTo(210, 95); gx.lineTo(190, 210); gx.stroke();
+            gx.fillStyle = '#e5a443';
+            [[32, 70], [120, 125], [210, 95], [190, 210]].forEach(([mx, my]) => { gx.beginPath(); gx.arc(mx, my, 6, 0, Math.PI * 2); gx.fill(); });
+          } else if (intr.poster.kind === 'mycar') {
+            gx.fillStyle = '#e5a443'; gx.fillRect(36, 152, pw - 72, 26);
+            gx.fillStyle = '#141926'; gx.beginPath(); gx.arc(76, 180, 16, 0, Math.PI * 2); gx.arc(pw - 76, 180, 16, 0, Math.PI * 2); gx.fill();
+            gx.fillStyle = '#f5d593'; gx.font = '700 18px "JetBrains Mono",monospace'; gx.textAlign = 'center';
+            gx.fillText(String(curCar.n || 'CAR').slice(0, 16), pw / 2, 118);
+          }
+          gx.fillStyle = '#e5a443'; gx.fillRect(28, ph - 78, pw - 56, 4);
+          gx.fillStyle = '#f0f3fa'; gx.font = '700 22px "JetBrains Mono",monospace'; gx.textAlign = 'center';
+          gx.fillText(intr.poster.kind === 'mycar' ? `${ND.stats?.(ND.S.cur)?.hp || curCar.hp} HP` : (intr.poster.kind === 'map' ? 'NIGHT MAP' : 'STREET'), pw / 2, ph - 46);
+        });
+        cr.posterMesh.material.map?.dispose?.();
+        cr.posterMesh.material.map = pt;
+        cr.posterMesh.material.needsUpdate = true;
+      }
+
+      // 3D-полка трофеев (кубки за боссов + рамки редких авто из кейсов)
+      if (cr.trophyItemsGrp) {
+        while (cr.trophyItemsGrp.children.length) cr.trophyItemsGrp.remove(cr.trophyItemsGrp.children[0]);
+        const defeated = Object.keys(ND.S?.exp?.story?.defeatedBosses || {}).filter(k => ND.S.exp.story.defeatedBosses[k]);
+        const cupCount = Math.min(5, defeated.length);
+        for (let i = 0; i < cupCount; i++) {
+          const cx = -0.58 + i * 0.22;
+          const cupMat = i === 4 ? new THREE.MeshStandardMaterial({ color: '#ffd56b', roughness: 0.2, metalness: 0.92 }) : cr.brassMat;
+          cr.addPart(cr.trophyItemsGrp, new THREE.CylinderGeometry(0.055, 0.032, 0.11, 12), cupMat, cx, 0.11, 0);
+          cr.addPart(cr.trophyItemsGrp, new THREE.CylinderGeometry(0.042, 0.05, 0.03, 12), cr.metalMat, cx, 0.04, 0);
+        }
+        const hist = (ND.S?.exp?.caseHistory || []).slice(0, 3);
+        hist.forEach((h, idx) => {
+          const mx = 0.24 + idx * 0.20;
+          const cardMat = new THREE.MeshStandardMaterial({ color: h.col || '#4da3ff', emissive: h.col || '#4da3ff', emissiveIntensity: 0.25, roughness: 0.4 });
+          cr.addPart(cr.trophyItemsGrp, new THREE.BoxGeometry(0.14, 0.18, 0.02), cardMat, mx, 0.12, -0.04);
+        });
+      }
+    }
+  }
+
+  let _lastMonDraw = 0, _newsTick = 0;
+  function stepRoomLiveDetails(nowSec) {
+    const cr = ST.customRefs;
+    if (!cr || nowSec - _lastMonDraw < 0.18) return;
+    _lastMonDraw = nowSec;
+    _newsTick += 6;
+
+    const ND = getND();
+    const g = cr.monCtx;
+    if (g && ND?.S) {
+      g.fillStyle = '#0a1222'; g.fillRect(0, 0, 256, 148);
+      g.fillStyle = '#152542'; g.fillRect(0, 0, 256, 26);
+      g.fillStyle = '#7dd3fc'; g.font = '700 13px "JetBrains Mono",monospace'; g.textAlign = 'left';
+      g.fillText('DRAG NEWS · LIVE', 10, 18);
+
+      const car = window.NDData?.CARS?.[ND.S.cur] || { n: 'Авто' };
+      const st = ND.stats?.(ND.S.cur) || { hp: 120, pi: 100 };
+      const noto = window.NDData?.getCarNotoriety?.(ND.S, ND.S.cur) || 0;
+      const buff = window.NDData?.getCoffeeBuff?.(ND.S);
+
+      g.fillStyle = '#f0f4fc'; g.font = '700 14px "JetBrains Mono",monospace';
+      g.fillText(String(car.n || '').slice(0, 20), 10, 52);
+      g.fillStyle = '#e5a443'; g.font = '600 12px "JetBrains Mono",monospace';
+      g.fillText(`${st.hp} л.с. · PI ${st.pi} · Слух ${noto}%`, 10, 74);
+      g.fillStyle = buff ? '#3cc47c' : '#8e9bb5';
+      g.fillText(buff ? `БАФ: ${buff.label} (${buff.racesLeft})` : 'Кофеварка на кухне готова', 10, 98);
+
+      g.fillStyle = '#111b30'; g.fillRect(0, 118, 256, 30);
+      const ticker = 'НОЧНЫЕ СТАРТЫ В ЦЕНТРЕ · НОВЫЕ ЛОТЫ У ПЕРЕКУПОВ · В ПРОМЗОНЕ ВЛАЖНЫЙ АСФАЛЬТ · САНЬКА ЖДЁТ НА СВЯЗИ · ';
+      g.fillStyle = '#f5d593'; g.font = '600 12px "JetBrains Mono",monospace';
+      const off = -(_newsTick % 620);
+      g.fillText(ticker + ticker, off, 138);
+      cr.monTex.needsUpdate = true;
+    }
+
+    const rg = cr.rainCtx;
+    if (rg) {
+      const mode = Math.floor(Date.now() / 120000) % 3;
+      rg.clearRect(0, 0, 256, 192);
+      if (mode === 0) {
+        rg.strokeStyle = 'rgba(175,215,255,0.48)'; rg.lineWidth = 1.4;
+        rg.beginPath();
+        for (let k = 0; k < 24; k++) {
+          const rx = ((k * 37 + nowSec * 18) % 256);
+          const ry = ((k * 53 + nowSec * 190) % 192);
+          rg.moveTo(rx, ry); rg.lineTo(rx - 4, ry + 14);
+        }
+        rg.stroke();
+      } else if (mode === 1) {
+        const fg = rg.createLinearGradient(0, 80, 0, 192);
+        fg.addColorStop(0, 'rgba(165,188,215,0)');
+        fg.addColorStop(1, 'rgba(165,188,215,0.38)');
+        rg.fillStyle = fg; rg.fillRect(0, 80, 256, 112);
+      }
+      cr.rainTex.needsUpdate = true;
+    }
   }
 
   function switchPlayerClip(name, fade = 0.22) {
@@ -1393,6 +1750,25 @@
             <svg viewBox="0 0 24 24"><path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z"/></svg>
           </button>
         </div>
+      </div>
+
+      <button class="nd-home-photo-btn" id="ndHomePhotoBtn">Фоторежим</button>
+      <div class="nd-home-photo-bar hidden" id="ndHomePhotoBar">
+        <button id="ndHpZoomOut">Зум −</button>
+        <button id="ndHpZoomIn">Зум +</button>
+        <button id="ndHpAngle">Ракурс</button>
+        <button class="ok" id="ndHpExit">Выход</button>
+      </div>
+
+      <div class="nd-world-anchor is-hidden" id="ndWorldCoffee">
+        <button class="nd-world-chip" id="ndWorldCoffeeBtn"><span>Кофеварка · Баф</span></button>
+      </div>
+      <div class="nd-world-anchor is-hidden" id="ndWorldNotes">
+        <button class="nd-world-chip" id="ndWorldNotesBtn"><span>Записки Саньки</span></button>
+      </div>
+
+      <div class="nd-home-modal hidden" id="ndHomeModal">
+        <div class="nd-home-mcard" id="ndHomeMCard"></div>
       </div>`;
     document.body.appendChild(el);
 
@@ -1415,6 +1791,74 @@
       window.NDAudio?.init?.();
       handleDoorChoice(b.dataset.door);
     });
+
+    ST.promptCoffee = el.querySelector('#ndWorldCoffee');
+    ST.promptNotes = el.querySelector('#ndWorldNotes');
+    ST.homeModal = el.querySelector('#ndHomeModal');
+    ST.homeMCard = el.querySelector('#ndHomeMCard');
+    ST.photo = { active: false, zoom: 1.0, angleIdx: 0 };
+
+    const closeHomeModal = () => ST.homeModal?.classList.add('hidden');
+    ST.homeModal.addEventListener('click', e => { if (e.target === ST.homeModal) closeHomeModal(); });
+
+    const openCoffeeModal = () => {
+      const ND = getND(); if (!ND?.S) return;
+      const curB = window.NDData?.getCoffeeBuff?.(ND.S);
+      ST.homeMCard.innerHTML = `
+        <b>Кофеварка и холодильник</b>
+        <div class="hm-note">${curB ? `Активен баф: <b>${curB.label}</b> (осталось заездов: ${curB.racesLeft}).` : 'Выпей кофе или энергетик перед выездом, чтобы получить временный бонус на 3 заезда.'}</div>
+        <button class="hm-btn primary" id="hmCofGrip">Двойной эспрессо · +5% к старту (3 заезда)</button>
+        <button class="hm-btn good" id="hmCofRep">Ночной энергетик · +10% к репутации (3 заезда)</button>
+        <button class="hm-btn" id="hmModalClose">Закрыть</button>`;
+      ST.homeModal.classList.remove('hidden');
+      ST.homeMCard.querySelector('#hmCofGrip').onclick = () => {
+        window.NDData?.setCoffeeBuff?.(ND.S, 'grip'); ND.save?.();
+        window.NDAudio?.beep?.(760, 0.1, 'triangle', 0.06);
+        ND.say('Баф активен: +5% зацеп на старте (3 заезда)', 2.0);
+        closeHomeModal();
+      };
+      ST.homeMCard.querySelector('#hmCofRep').onclick = () => {
+        window.NDData?.setCoffeeBuff?.(ND.S, 'rep'); ND.save?.();
+        window.NDAudio?.beep?.(820, 0.1, 'triangle', 0.06);
+        ND.say('Баф активен: +10% к репутации (3 заезда)', 2.0);
+        closeHomeModal();
+      };
+      ST.homeMCard.querySelector('#hmModalClose').onclick = closeHomeModal;
+    };
+
+    const openNotesModal = () => {
+      const ND = getND(); if (!ND?.S) return;
+      const nxt = window.NDStory?.getNextStep?.();
+      const noto = window.NDData?.getCarNotoriety?.(ND.S, ND.S.cur) || 0;
+      const def = window.NDData?.getCarDefect?.(ND.S, ND.S.cur);
+      const carN = window.NDData?.CARS?.[ND.S.cur]?.n || 'текущая тачка';
+      ST.homeMCard.innerHTML = `
+        <b>Записки от Саньки и связных</b>
+        <div class="hm-note"><b>Санька:</b> «${nxt?.allDone ? 'Весь город уже знает твоё имя — держи планку и собирай редкие тачки.' : `Следующая цель по сюжету: ${nxt?.step?.title || 'Ночной старт'}. Не перекручивай старт на влажных секторах.`}»</div>
+        <div class="hm-note"><b>Слух по городу (${carN}):</b> ${noto}% — ${noto >= 60 ? 'копы активно ищут эту машину! Заедь в Подполье или смени цвет в Гараже, чтобы сбросить ориентировку.' : 'пока тихо, полиция не выделяет тебя в потоке.'}</div>
+        ${def ? `<div class="hm-note" style="border-color:rgba(209,59,76,.5)"><b>Заметка механика:</b> ${def.revealed ? `Найден дефект — ${def.name}. Почини в Гараже.` : 'С б/у тачкой что-то нечисто — проверь её в Гараже или на первом заезде.'}</div>` : ''}
+        <button class="hm-btn primary" id="hmGoStyle">Открыть Гардероб / Стиль</button>
+        <button class="hm-btn" id="hmNotesClose">Закрыть</button>`;
+      ST.homeModal.classList.remove('hidden');
+      ST.homeMCard.querySelector('#hmGoStyle').onclick = () => { closeHomeModal(); window.NDPhone?.open?.('wardrobe'); };
+      ST.homeMCard.querySelector('#hmNotesClose').onclick = closeHomeModal;
+    };
+
+    el.querySelector('#ndWorldCoffeeBtn').onclick = e => { e.stopPropagation(); window.NDAudio?.init?.(); openCoffeeModal(); };
+    el.querySelector('#ndWorldNotesBtn').onclick = e => { e.stopPropagation(); window.NDAudio?.init?.(); openNotesModal(); };
+
+    const setPhotoMode = on => {
+      ST.photo.active = !!on;
+      el.classList.toggle('is-photo', ST.photo.active);
+      el.querySelector('#ndHomePhotoBar')?.classList.toggle('hidden', !ST.photo.active);
+      const edge = document.getElementById('ndPhoneEdge');
+      if (edge) edge.style.visibility = ST.photo.active ? 'hidden' : '';
+    };
+    el.querySelector('#ndHomePhotoBtn').onclick = e => { e.stopPropagation(); setPhotoMode(true); };
+    el.querySelector('#ndHpExit').onclick = e => { e.stopPropagation(); ST.photo.zoom = 1.0; ST.photo.angleIdx = 0; setPhotoMode(false); };
+    el.querySelector('#ndHpZoomIn').onclick = e => { e.stopPropagation(); ST.photo.zoom = Math.max(0.55, +(ST.photo.zoom - 0.15).toFixed(2)); };
+    el.querySelector('#ndHpZoomOut').onclick = e => { e.stopPropagation(); ST.photo.zoom = Math.min(1.35, +(ST.photo.zoom + 0.15).toFixed(2)); };
+    el.querySelector('#ndHpAngle').onclick = e => { e.stopPropagation(); ST.photo.angleIdx = (ST.photo.angleIdx + 1) % 3; };
 
     bindTouchWalkControls(el);
     ST.mounted = true;
@@ -1512,11 +1956,24 @@
         rig.armR.rotation.x = -0.45 + sw * 0.25;
         rig.body.position.y = Math.abs(Math.cos(p.stepPhase)) * 0.045;
       } else {
+        const poseId = window.NDData?.getEquippedOutfit?.(getND()?.S)?.pose?.id || 'ps_chill';
+        const nowMs = performance.now();
         rig.legL.rotation.x *= 0.82;
         rig.legR.rotation.x *= 0.82;
-        rig.armL.rotation.x *= 0.82;
-        rig.armR.rotation.x += (-0.58 - rig.armR.rotation.x) * Math.min(1, dt * 8);
-        rig.body.position.y = Math.sin(performance.now() * 0.0025) * 0.014;
+        if (poseId === 'ps_keys') {
+          rig.armL.rotation.x += (-0.65 - rig.armL.rotation.x) * Math.min(1, dt * 8);
+          rig.armR.rotation.x += (-0.52 - rig.armR.rotation.x) * Math.min(1, dt * 8);
+          if (rig.spinKeys) rig.spinKeys.rotation.z = nowMs * 0.009;
+          rig.body.position.y = Math.sin(nowMs * 0.0028) * 0.016;
+        } else if (poseId === 'ps_ready') {
+          rig.armL.rotation.x += (-0.18 - rig.armL.rotation.x) * Math.min(1, dt * 8);
+          rig.armR.rotation.x += (-0.42 - rig.armR.rotation.x) * Math.min(1, dt * 8);
+          rig.body.position.y = Math.sin(nowMs * 0.0042) * 0.022;
+        } else {
+          rig.armL.rotation.x *= 0.82;
+          rig.armR.rotation.x += (-0.58 - rig.armR.rotation.x) * Math.min(1, dt * 8);
+          rig.body.position.y = Math.sin(nowMs * 0.0025) * 0.014;
+        }
       }
     }
 
@@ -1536,23 +1993,26 @@
     if (ST.door.pivot) ST.door.pivot.rotation.y = -ST.door.openVal * 1.32;
     if (ST.door.hallLight) ST.door.hallLight.intensity = ST.door.openVal * 8.5;
 
-    // Мягкий живой свет лампы + параллакс ночного города за окном
+    // Мягкий живой свет лампы + живой монитор и погода за окном
     const t = performance.now() * 0.001;
     if (ST.lampLight) ST.lampLight.intensity = 7.0 + Math.sin(t * 2.3) * 0.22;
+    stepRoomLiveDetails(t);
 
-    // Плавное 2.5D-сопровождение камеры за персонажем + мягкий зум к телефону при открытии
+    // Плавное 2.5D-сопровождение камеры за персонажем + фоторежим / зум к телефону
     if (ST.camera && ST.THREE) {
       const f = p.phoneFocus;
-      const baseCamX = p.x * 0.34;
-      const baseCamY = 3.52 - f * 1.15;
-      const baseCamZ = 6.25 - f * 1.75;
+      const pz = ST.photo?.active ? ST.photo.zoom : 1.0;
+      const angOff = ST.photo?.active ? [0, -1.65, 1.65][ST.photo.angleIdx || 0] : 0;
+      const baseCamX = p.x * 0.34 + angOff;
+      const baseCamY = (3.52 - f * 1.15) * (ST.photo?.active ? Math.max(0.55, pz * 0.82) : 1);
+      const baseCamZ = (6.25 - f * 1.75) * pz;
       ST.camera.position.x += (baseCamX - ST.camera.position.x) * Math.min(1, dt * 4.5);
       ST.camera.position.y += (baseCamY - ST.camera.position.y) * Math.min(1, dt * 5.0);
       ST.camera.position.z += (baseCamZ - ST.camera.position.z) * Math.min(1, dt * 5.0);
 
-      const lookX = p.x * (0.35 + f * 0.55);
-      const lookY = 0.88 + f * 0.28;
-      const lookZ = -0.55 + f * (p.z + 0.55);
+      const lookX = ST.photo?.active ? p.x * 0.72 : p.x * (0.35 + f * 0.55);
+      const lookY = ST.photo?.active ? 1.05 : (0.88 + f * 0.28);
+      const lookZ = ST.photo?.active ? p.z * 0.55 : (-0.55 + f * (p.z + 0.55));
       ST.camera.lookAt(lookX, lookY, lookZ);
 
       if (ST.cityParallaxMesh) {
@@ -1586,6 +2046,28 @@
         const clampedX = Math.max(122, Math.min(window.innerWidth - 122, sc.x));
         const clampedY = Math.max(176, Math.min(window.innerHeight - 108, sc.y));
         ST.promptDoor.style.transform = `translate(${Math.round(clampedX)}px, ${Math.round(clampedY)}px) translate(-50%, -100%)`;
+      }
+
+      if (ST.promptCoffee) {
+        const nearCof = !phoneOpen && !ST.door.busy && !ST.photo?.active && Math.hypot(p.x - (ROOM.kitchen.x + 0.35), p.z - ROOM.kitchen.z) < 1.35;
+        ST.promptCoffee.classList.toggle('is-hidden', !nearCof);
+        if (nearCof) {
+          const sc = (ST.ready && ST.THREE)
+            ? worldToScreen(new ST.THREE.Vector3(ROOM.kitchen.x - 0.35, 1.38, ROOM.kitchen.z))
+            : fallbackWorldToScreen(ROOM.kitchen.x, 1.35, ROOM.kitchen.z);
+          ST.promptCoffee.style.transform = `translate(${Math.round(Math.max(82, Math.min(window.innerWidth - 82, sc.x)))}px, ${Math.round(Math.max(86, Math.min(window.innerHeight - 92, sc.y)))}px) translate(-50%, -100%)`;
+        }
+      }
+
+      if (ST.promptNotes) {
+        const nearNotes = !phoneOpen && !ST.door.busy && !ST.photo?.active && !ST.door.near && Math.hypot(p.x - ROOM.desk.x, p.z - (ROOM.desk.z + 0.55)) < 1.25;
+        ST.promptNotes.classList.toggle('is-hidden', !nearNotes);
+        if (nearNotes) {
+          const sc = (ST.ready && ST.THREE)
+            ? worldToScreen(new ST.THREE.Vector3(ROOM.desk.x + 0.25, 1.22, ROOM.desk.z))
+            : fallbackWorldToScreen(ROOM.desk.x, 1.22, ROOM.desk.z);
+          ST.promptNotes.style.transform = `translate(${Math.round(Math.max(82, Math.min(window.innerWidth - 82, sc.x)))}px, ${Math.round(Math.max(86, Math.min(window.innerHeight - 92, sc.y)))}px) translate(-50%, -100%)`;
+        }
       }
     }
   }
@@ -1633,7 +2115,7 @@
     window.NDPhone?.setHandPhoneMounted?.(false);
     startLoop();
     bootThreeScene();
-    if (ST.ready) onResize();
+    if (ST.ready) { onResize(); refreshCustomization(); }
     setTimeout(() => window.NDStory?.maybeStartPrologue?.(), 360);
   }
 
@@ -1663,17 +2145,17 @@
     setTimeout(syncWithGameMode, 120);
     if (!window.NDDoorFlow && !document.querySelector('script[src*="door_exit.js"]')) {
       const sc = document.createElement('script');
-      sc.src = './door_exit.js?v=41';
+      sc.src = './door_exit.js?v=43';
       document.body.appendChild(sc);
     }
     if (!window.NDWorldMap && !document.querySelector('script[src*="world_map.js"]')) {
       const sc2 = document.createElement('script');
-      sc2.src = './world_map.js?v=41';
+      sc2.src = './world_map.js?v=43';
       document.body.appendChild(sc2);
     }
     if (!window.NDStory && !document.querySelector('script[src*="story_system.js"]')) {
       const sc3 = document.createElement('script');
-      sc3.src = './story_system.js?v=41';
+      sc3.src = './story_system.js?v=43';
       document.body.appendChild(sc3);
     }
 
@@ -1684,6 +2166,7 @@
       isVisible: () => ST.visible,
       openPhoneFromHand,
       onPhoneClosed,
+      refreshCustomization,
       getQuality: () => ST.quality,
       setQuality: applyQuality,
       getMissingAssets: () => [...new Set(ST.missingAssets)],
