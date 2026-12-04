@@ -382,6 +382,16 @@
 
       for (let x = 0; x < w; x++) { pushIf(x); pushIf((h - 1) * w + x); }
       for (let y = 0; y < h; y++) { pushIf(y * w); pushIf(y * w + (w - 1)); }
+      // Пробиваем замкнутый белый фон под днищем (запертый чёрной линией тени на JPG)
+      const yLow0 = Math.floor(h * 0.68);
+      for (let y = yLow0; y < h; y++) {
+        for (let x = Math.floor(w * 0.14); x < Math.floor(w * 0.86); x++) {
+          const idx = y * w + x, p4 = idx * 4;
+          if (d[p4 + 3] > 20 && d[p4] > 236 && d[p4 + 1] > 236 && d[p4 + 2] > 236) {
+            pushIf(idx);
+          }
+        }
+      }
 
       while (head < tail) {
         const idx = q[head++];
@@ -402,6 +412,20 @@
             const p4 = idx * 4;
             const mn = Math.min(d[p4], d[p4 + 1], d[p4 + 2]);
             if (mn > 202) d[p4 + 3] = Math.max(0, Math.min(255, Math.round((255 - mn) * 4.8)));
+          }
+        }
+      }
+      // Убираем тонкую чёрную полосу-тень на полу у JPG-рендеров (если выше и ниже неё пустота)
+      const yBar0 = Math.floor(h * 0.72);
+      for (let y = yBar0; y < h - 3; y++) {
+        for (let x = 2; x < w - 2; x++) {
+          const idx = y * w + x, p4 = idx * 4;
+          if (d[p4 + 3] === 0) continue;
+          const upEmpty = (y >= 4 && d[((y - 4) * w + x) * 4 + 3] === 0) || (y >= 3 && d[((y - 3) * w + x) * 4 + 3] === 0);
+          const dnEmpty = (y + 4 < h && d[((y + 4) * w + x) * 4 + 3] === 0) || (y + 3 < h && d[((y + 3) * w + x) * 4 + 3] === 0);
+          if (upEmpty && dnEmpty) {
+            const mx = Math.max(d[p4], d[p4 + 1], d[p4 + 2]), mn = Math.min(d[p4], d[p4 + 1], d[p4 + 2]);
+            if (mx - mn < 26) d[p4 + 3] = 0;
           }
         }
       }
@@ -724,7 +748,7 @@
     if (SPR[k]) return SPR[k];
     if (SPR_KEYS.length >= 16) { const old = SPR_KEYS.shift(); delete SPR[old]; }
 
-    const cw = 512, ch = Math.max(48, Math.round(cw * im.naturalHeight / im.naturalWidth)), pad = Math.round(cw * 0.1);
+    const cw = lowQuality ? 560 : 768, ch = Math.max(48, Math.round(cw * im.naturalHeight / im.naturalWidth)), pad = Math.round(cw * 0.1);
     const cn = document.createElement('canvas'); cn.width = cw + pad * 2; cn.height = ch + pad * 2;
     const x = cn.getContext('2d', { willReadFrequently: true });
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
@@ -733,14 +757,14 @@
     stripWhiteBg(x, cn.width, cn.height);
     const M = analyzeSprite(cn, i);
     const _wf = window.NDData?.getWheelFix?.(i);
-    if (_wf && _wf.lockAxle && !M._wfApplied) {
+    if (_wf && _wf.lockAxle) {
       const _lx = M.minX ?? pad;
       const _bw = M.bw ?? ((M.maxX != null && M.minX != null) ? (M.maxX - M.minX) : cw);
       const _by = M.maxY ?? ((M.minY != null && M.bh != null) ? (M.minY + M.bh) : (M.wy + M.wr));
       M.wx1 = _lx + _bw * _wf.rx;
       M.wx2 = _lx + _bw * _wf.fx;
       M.wr = _bw * _wf.r;
-      M.wy = _by - M.wr * 1.04;
+      M.wy = _by - M.wr * 1.02;
       M._wfApplied = true;
     }
 
