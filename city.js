@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const WORLD_HALF_X = 2400, WORLD_HALF_Y = 2000;
+  const WORLD_HALF_X = 3000, WORLD_HALF_Y = 2500;
   const CELL = 240;
 
   const JN = {
@@ -1552,21 +1552,52 @@
       m.restore();
     }
 
-    // 4. Хабы (Гараж и АЗС)
+    // 4. Реалистичные 2.5D здания Гаража и АЗС вместо кружков
     for (const sp of SPECIAL_SPOTS) {
       const [sx, sy] = P2(sp.x, sp.y);
-      if (sx < -120 || sx > w + 120 || sy < -120 || sy > h + 120) continue;
+      if (sx < -180 || sx > w + 180 || sy < -180 || sy > h + 180) continue;
       m.save();
-      m.fillStyle = sp.col + '26';
-      m.beginPath(); m.arc(sx, sy, sp.r * z, 0, Math.PI * 2); m.fill();
-      m.strokeStyle = sp.col; m.lineWidth = 2; m.setLineDash([8 * z, 6 * z]);
-      m.beginPath(); m.arc(sx, sy, sp.r * z, 0, Math.PI * 2); m.stroke();
-      m.setLineDash([]);
-      m.fillStyle = '#0d1018'; rrect(m, sx - 38 * z, sy - 10 * z, 76 * z, 20 * z, 4); m.fill();
-      m.strokeStyle = sp.col; m.lineWidth = 1.4; m.stroke();
-      m.fillStyle = '#fff'; m.font = `700 ${Math.max(8, Math.round(9.5 * z))}px "JetBrains Mono",monospace`;
-      m.textAlign = 'center'; m.textBaseline = 'middle';
-      m.fillText(sp.tag, sx, sy + 1);
+      if (sp.id === 'garage') {
+        const bw = 112 * z, bh = 74 * z;
+        // Бетонная площадка въезда и разметка парковки
+        m.fillStyle = '#181d27'; rrect(m, sx - bw * 0.62, sy - bh * 0.65, bw * 1.24, bh * 1.38, 6 * z); m.fill();
+        m.strokeStyle = 'rgba(201,52,70,0.55)'; m.lineWidth = 1.5; m.strokeRect(sx - bw * 0.56, sy + bh * 0.08, bw * 1.12, bh * 0.54);
+        // Тёплый свет из ворот гаража
+        const glow = m.createLinearGradient(sx, sy + bh * 0.05, sx, sy + bh * 0.62);
+        glow.addColorStop(0, 'rgba(235, 175, 70, 0.42)'); glow.addColorStop(1, 'rgba(235, 175, 70, 0)');
+        m.fillStyle = glow; m.fillRect(sx - bw * 0.34, sy + bh * 0.06, bw * 0.68, bh * 0.52);
+        // Тень и 2.5D корпус бокса
+        m.fillStyle = 'rgba(0,0,0,0.5)'; m.fillRect(sx - bw * 0.5 + 5 * z, sy - bh * 0.62 + 6 * z, bw, bh * 0.72);
+        m.fillStyle = '#252c3b'; m.fillRect(sx - bw * 0.5, sy - bh * 0.62, bw, bh * 0.72);
+        m.fillStyle = '#323c50'; m.fillRect(sx - bw * 0.5, sy - bh * 0.62, bw, bh * 0.32);
+        m.fillStyle = '#c93446'; m.fillRect(sx - bw * 0.5, sy - bh * 0.30, bw, 4 * z);
+        m.strokeStyle = '#4e5b78'; m.lineWidth = 1.5; m.strokeRect(sx - bw * 0.5, sy - bh * 0.62, bw, bh * 0.72);
+        // Вывеска GARAGE
+        m.fillStyle = '#0d1018'; rrect(m, sx - 36 * z, sy - bh * 0.48, 72 * z, 18 * z, 4); m.fill();
+        m.strokeStyle = '#c93446'; m.lineWidth = 1.4; m.stroke();
+        m.fillStyle = '#fff'; m.font = `700 ${Math.max(8, Math.round(9.5 * z))}px "JetBrains Mono",monospace`;
+        m.textAlign = 'center'; m.textBaseline = 'middle'; m.fillText('GARAGE', sx, sy - bh * 0.48 + 9.5 * z);
+      } else {
+        const bw = 116 * z, bh = 72 * z;
+        // Площадка АЗС с колонками
+        m.fillStyle = '#171c26'; rrect(m, sx - bw * 0.62, sy - bh * 0.58, bw * 1.24, bh * 1.24, 6 * z); m.fill();
+        m.strokeStyle = 'rgba(217,154,56,0.45)'; m.lineWidth = 1.4; m.strokeRect(sx - bw * 0.54, sy - bh * 0.48, bw * 1.08, bh * 1.04);
+        // Островки колонок
+        m.fillStyle = '#cfd6e4';
+        m.fillRect(sx - 28 * z, sy + 12 * z, 14 * z, 7 * z);
+        m.fillRect(sx + 14 * z, sy + 12 * z, 14 * z, 7 * z);
+        // 2.5D навес АЗС
+        m.fillStyle = 'rgba(0,0,0,0.48)'; m.fillRect(sx - bw * 0.5 + 5 * z, sy - bh * 0.52 + 6 * z, bw, bh * 0.58);
+        m.fillStyle = '#232a38'; m.fillRect(sx - bw * 0.5, sy - bh * 0.52, bw, bh * 0.58);
+        m.fillStyle = '#d99a38'; m.fillRect(sx - bw * 0.5, sy - bh * 0.52, bw, 5 * z);
+        m.fillStyle = '#c93446'; m.fillRect(sx - bw * 0.5, sy - bh * 0.52 + 5 * z, bw, 3 * z);
+        m.strokeStyle = '#4c5770'; m.lineWidth = 1.4; m.strokeRect(sx - bw * 0.5, sy - bh * 0.52, bw, bh * 0.58);
+        // Вывеска GAS / PIT
+        m.fillStyle = '#0d1018'; rrect(m, sx - 38 * z, sy - bh * 0.30, 76 * z, 18 * z, 4); m.fill();
+        m.strokeStyle = '#d99a38'; m.lineWidth = 1.4; m.stroke();
+        m.fillStyle = '#fff'; m.font = `700 ${Math.max(8, Math.round(9.2 * z))}px "JetBrains Mono",monospace`;
+        m.textAlign = 'center'; m.textBaseline = 'middle'; m.fillText('GAS / PIT', sx, sy - bh * 0.30 + 9.5 * z);
+      }
       m.restore();
     }
 
@@ -1604,12 +1635,16 @@
       m.beginPath(); m.arc(bx - 2 * z, by - 2 * z, bs.r * 0.56 * z, 0, Math.PI * 2); m.fill();
     }
 
-    if (snow) {
-      for (const sm of SNOWMEN) {
-        const [sx, sy] = P2(sm.x, sm.y);
-        if (sx < -40 || sx > w + 40 || sy < -40 || sy > h + 40) continue;
-        drawSnowman(m, sx, sy, sm.sc, z);
-      }
+    for (const sm of SNOWMEN) {
+      const [sx, sy] = P2(sm.x, sm.y);
+      if (sx < -40 || sx > w + 40 || sy < -40 || sy > h + 40) continue;
+      // Реалистичные бетонные блоки и уличные ящики вместо пластилиновых снеговиков
+      m.save(); m.translate(sx, sy);
+      m.fillStyle = 'rgba(0,0,0,0.42)'; m.fillRect(-10 * z + 2, -5 * z + 3, 20 * z, 10 * z);
+      m.fillStyle = '#394152'; m.fillRect(-10 * z, -5 * z, 20 * z, 10 * z);
+      m.fillStyle = '#d99a38'; m.fillRect(-10 * z, -5 * z, 5 * z, 3 * z); m.fillRect(5 * z, -5 * z, 5 * z, 3 * z);
+      m.strokeStyle = '#1b202b'; m.lineWidth = 1; m.strokeRect(-10 * z, -5 * z, 20 * z, 10 * z);
+      m.restore();
     }
 
     if (!isDay && !lowQ) {
