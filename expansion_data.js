@@ -32,10 +32,51 @@
       return false;
     };
 
+    function computeTruePlayerShowcase() {
+      const ND = window.ND;
+      const cars = window.NDData?.CARS || [];
+      if (!ND?.S || !cars.length) return null;
+      const S = ND.S;
+      const owned = Object.keys(S.o || {}).filter(k => S.o[k]).map(Number).filter(i => i >= 0 && i < cars.length);
+      if (!owned.length) owned.push(Math.max(0, Math.min(cars.length - 1, Number(S.cur) || 0)));
+
+      let bestCi = Math.max(0, Math.min(cars.length - 1, Number(S.cur) || 0));
+      let bestHp = Math.round(Number(ND.stats?.(bestCi)?.hp) || Number(cars[bestCi]?.hp) || 100);
+      let carsVal = 0;
+
+      for (const ci of owned) {
+        const hp = Math.round(Number(ND.stats?.(ci)?.hp) || Number(cars[ci]?.hp) || 100);
+        carsVal += Number(cars[ci]?.pr) || 0;
+        if (hp > bestHp) {
+          bestHp = hp;
+          bestCi = ci;
+        }
+      }
+      const bestCol = Number(ND.st?.(bestCi)?.c) || 0;
+      const curCi = Math.max(0, Math.min(cars.length - 1, Number(S.cur) || 0));
+      const curHp = Math.round(Number(ND.stats?.(curCi)?.hp) || Number(cars[curCi]?.hp) || 100);
+      const netWorth = Math.max(0, Math.round((Number(S.cash) || 0) + carsVal));
+      return { car: curCi, hp: curHp, bestCar: bestCi, bestCarHp: bestHp, maxHp: bestHp, bestCarCol: bestCol, carsCount: owned.length, netWorth };
+    }
+
     function WrappedWS(url, protocols) {
       const ws = protocols !== undefined ? new OrigWS(url, protocols) : new OrigWS(url);
       if (typeof url === 'string' && (!window.ND_WS_URL || url.includes('onrender.com') || url === window.ND_WS_URL)) {
         window.__ND_WS = ws;
+        const origSend = ws.send.bind(ws);
+        ws.send = data => {
+          if (typeof data === 'string' && (data.includes('"hello"') || data.includes('"upd"'))) {
+            try {
+              const obj = JSON.parse(data);
+              if (obj && (obj.t === 'hello' || obj.t === 'upd')) {
+                const sc = computeTruePlayerShowcase();
+                if (sc) Object.assign(obj, sc);
+                return origSend(JSON.stringify(obj));
+              }
+            } catch {}
+          }
+          return origSend(data);
+        };
         ws.addEventListener('open', () => {
           while (window.__ND_WS_QUEUE.length && ws.readyState === 1) {
             try { ws.send(window.__ND_WS_QUEUE.shift()); } catch { break; }
