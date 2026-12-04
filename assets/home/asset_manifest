@@ -37,6 +37,22 @@
       "source": "Poly Haven — tiled_floor_001 (https://polyhaven.com/a/tiled_floor_001)",
       "license": "CC0",
       "size": "1024x1024 WebP (<=160 KB each)"
+    },
+    "wet_asphalt": {
+      "albedo": "assets/home/textures/asphalt_02_diff_1k.webp",
+      "normal": "assets/home/textures/asphalt_02_nor_gl_1k.webp",
+      "roughness": "assets/home/textures/asphalt_02_rough_1k.webp",
+      "source": "Poly Haven — asphalt_02 (https://polyhaven.com/a/asphalt_02)",
+      "license": "CC0",
+      "size": "1024x1024 WebP (<=180 KB each)"
+    },
+    "courtyard_paving": {
+      "albedo": "assets/home/textures/concrete_pavers_diff_1k.webp",
+      "normal": "assets/home/textures/concrete_pavers_nor_gl_1k.webp",
+      "roughness": "assets/home/textures/concrete_pavers_rough_1k.webp",
+      "source": "Poly Haven — concrete_pavers (https://polyhaven.com/a/concrete_pavers)",
+      "license": "CC0",
+      "size": "1024x1024 WebP (<=180 KB each)"
     }
   },
   "models": {
@@ -101,6 +117,30 @@
       "source": "Poly Haven / Quaternius CC0 wooden apartment door",
       "license": "CC0",
       "budget": "GLB Draco, 1.5k-3k tris, 1024px PBR, <= 700 KB"
+    },
+    "courtyard_facade": {
+      "path": "assets/home/courtyard_facade.glb",
+      "source": "Quaternius Ultimate Modular Buildings (https://quaternius.com) / Poly Haven",
+      "license": "CC0",
+      "budget": "GLB Draco, 6k-12k tris, 1024px PBR, <= 2.2 MB"
+    },
+    "garage_gate": {
+      "path": "assets/home/garage_gate.glb",
+      "source": "Quaternius / Poly Haven CC0 sectional roll-up garage door",
+      "license": "CC0",
+      "budget": "GLB Draco, 2k-4k tris, 1024px PBR, <= 900 KB"
+    },
+    "street_lamp": {
+      "path": "assets/home/street_lamp.glb",
+      "source": "Poly Haven — street_lamp_01 (https://polyhaven.com/models)",
+      "license": "CC0",
+      "budget": "GLB Draco, 1.5k-3k tris, 512px PBR, <= 600 KB"
+    },
+    "courtyard_trees": {
+      "path": "assets/home/courtyard_trees.glb",
+      "source": "Quaternius Ultimate Stylized/Realistic Nature Pack (CC0)",
+      "license": "CC0",
+      "budget": "GLB Draco, 4k-8k tris, 1024px alpha leaf atlas, <= 1.5 MB"
     }
   }
 }
