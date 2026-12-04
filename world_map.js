@@ -1,8 +1,41 @@
 (() => {
   'use strict';
 
-  const THREE_VER = '0.164.1';
-  const CDN_BASE = `https://cdn.jsdelivr.net/npm/three@${THREE_VER}`;
+  const ESM_THREE = 'https://esm.sh/three@0.164.1';
+  async function loadThreeBundle() {
+    let THREE = null;
+    try {
+      THREE = await import(ESM_THREE);
+    } catch {
+      try {
+        THREE = await import('https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js');
+      } catch {
+        return null;
+      }
+    }
+    const opt = async path => {
+      try { return await import(`${ESM_THREE}/${path}`); } catch { return {}; }
+    };
+    const [gl, dr, rg, ec, rp, ub, op] = await Promise.all([
+      opt('examples/jsm/loaders/GLTFLoader.js'),
+      opt('examples/jsm/loaders/DRACOLoader.js'),
+      opt('examples/jsm/loaders/RGBELoader.js'),
+      opt('examples/jsm/postprocessing/EffectComposer.js'),
+      opt('examples/jsm/postprocessing/RenderPass.js'),
+      opt('examples/jsm/postprocessing/UnrealBloomPass.js'),
+      opt('examples/jsm/postprocessing/OutputPass.js')
+    ]);
+    return {
+      THREE,
+      GLTFLoader: gl.GLTFLoader || null,
+      DRACOLoader: dr.DRACOLoader || null,
+      RGBELoader: rg.RGBELoader || null,
+      EffectComposer: ec.EffectComposer || null,
+      RenderPass: rp.RenderPass || null,
+      UnrealBloomPass: ub.UnrealBloomPass || null,
+      OutputPass: op.OutputPass || null
+    };
+  }
   const DRACO_CDN = 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/';
 
   const ASSETS = {
@@ -45,12 +78,15 @@
     raf: 0,
     container: null,
     canvas: null,
+    fbCanvas: null,
+    fbCtx: null,
+    usingFallback: false,
     missingAssets: [],
     templates: {},
 
     // Автомобиль игрока на глобальной карте (управление строго пальцем)
     car: {
-      x: -74, z: 54, yaw: 0,
+      x: -60, z: 54, yaw: 0,
       vx: 0, vz: 0, speed: 0,
       maxSpeed: 36, steer: 0,
       root: null,
@@ -397,6 +433,7 @@
     el.className = 'nd-wmap hidden';
     el.innerHTML = `
       <canvas id="ndWorldMapCv"></canvas>
+      <canvas id="ndWorldMapFb" style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none"></canvas>
       <div class="nd-wmap-vig"></div>
       <div class="nd-wmap-hud">
         <div class="nd-wmap-spd" id="ndWmSpd">0 км/ч</div>
@@ -411,6 +448,8 @@
 
     ST.container = el;
     ST.canvas = el.querySelector('#ndWorldMapCv');
+    ST.fbCanvas = el.querySelector('#ndWorldMapFb');
+    ST.fbCtx = ST.fbCanvas ? ST.fbCanvas.getContext('2d') : null;
     ST.hudSpeedEl = el.querySelector('#ndWmSpd');
     ST.hudZoneEl = el.querySelector('#ndWmZone');
     ST.hudHomeArrowEl = el.querySelector('#ndWmHomeHint');
@@ -436,20 +475,15 @@
     const isLow = ST.quality === 'low';
     const isHigh = ST.quality === 'high';
 
-    let THREE, GLTFLoader, DRACOLoader, RGBELoader, EffectComposer, RenderPass, UnrealBloomPass, OutputPass;
-    try {
-      THREE = await import(`${CDN_BASE}/build/three.module.js`);
-      ({ GLTFLoader }      = await import(`${CDN_BASE}/examples/jsm/loaders/GLTFLoader.js`));
-      ({ DRACOLoader }     = await import(`${CDN_BASE}/examples/jsm/loaders/DRACOLoader.js`));
-      ({ RGBELoader }      = await import(`${CDN_BASE}/examples/jsm/loaders/RGBELoader.js`));
-      ({ EffectComposer }  = await import(`${CDN_BASE}/examples/jsm/postprocessing/EffectComposer.js`));
-      ({ RenderPass }      = await import(`${CDN_BASE}/examples/jsm/postprocessing/RenderPass.js`));
-      ({ UnrealBloomPass } = await import(`${CDN_BASE}/examples/jsm/postprocessing/UnrealBloomPass.js`));
-      ({ OutputPass }      = await import(`${CDN_BASE}/examples/jsm/postprocessing/OutputPass.js`));
-    } catch {
+    const bundle = await loadThreeBundle();
+    if (!bundle || !bundle.THREE) {
+      ST.usingFallback = true;
       ST.booting = false;
+      initFallbackPlotsAndMarkers();
+      if (ST.visible) startLoop();
       return;
     }
+    const { THREE, GLTFLoader, DRACOLoader, RGBELoader, EffectComposer, RenderPass, UnrealBloomPass, OutputPass } = bundle;
 
     ST.THREE = THREE;
     ST.clock = new THREE.Clock();
@@ -477,7 +511,7 @@
     camera.lookAt(ST.car.x, 0, ST.car.z);
     ST.camera = camera;
 
-    if (!isLow) {
+    if (!isLow && RGBELoader) {
       const pmrem = new THREE.PMREMGenerator(renderer);
       new RGBELoader().load(ASSETS.hdri, t => {
         t.mapping = THREE.EquirectangularReflectionMapping;
@@ -486,11 +520,13 @@
         t.dispose(); pmrem.dispose();
       }, undefined, () => { ST.missingAssets.push(ASSETS.hdri); pmrem.dispose(); });
 
+      if (EffectComposer && RenderPass && UnrealBloomPass && OutputPass) {
       const composer = new EffectComposer(renderer);
       composer.addPass(new RenderPass(scene, camera));
       composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.45, 0.65, 0.72));
       composer.addPass(new OutputPass());
       ST.composer = composer;
+      }
     }
 
     // Ночное освещение карты (холодная луна + тёплая дымка)
@@ -675,12 +711,11 @@
     }
 
     // ---------- ЗАГРУЗКА GLTF/GLB МОДЕЛЕЙ ДОМОВ, ДЕРЕВЬЕВ И АВТО (DRACO) ----------
-    const draco = new DRACOLoader();
-    draco.setDecoderPath(DRACO_CDN);
-    const gltf = new GLTFLoader();
-    gltf.setDRACOLoader(draco);
+    const gltf = GLTFLoader ? new GLTFLoader() : null;
+    if (gltf && DRACOLoader) { const draco = new DRACOLoader(); draco.setDecoderPath(DRACO_CDN); gltf.setDRACOLoader(draco); }
 
     const loadTemplate = (key, url, onReady) => {
+      if (!gltf) return;
       gltf.load(url, g => {
         g.scene.traverse(o => { if (o.isMesh) { o.castShadow = !isLow; o.receiveShadow = !isLow; } });
         ST.templates[key] = g.scene;
@@ -705,7 +740,9 @@
     });
 
     ST.ready = true;
+    ST.usingFallback = false;
     ST.booting = false;
+    if (ST.fbCanvas) ST.fbCanvas.style.display = 'none';
     window.addEventListener('resize', onResize);
     if (ST.visible) startLoop();
   }
@@ -770,7 +807,7 @@
     const pos = getActiveHomeWorldPos();
     ST.homeMarkerObj.x = pos.x;
     ST.homeMarkerObj.z = pos.z;
-    ST.homeMarkerObj.group.position.set(pos.x, 0, pos.z);
+    if (ST.homeMarkerObj.group) ST.homeMarkerObj.group.position.set(pos.x, 0, pos.z);
   }
 
   // =========================================================================
@@ -879,10 +916,17 @@
     ST.buyCardEl.classList.remove('is-hidden');
 
     // Проецируем карточку рядом с домом в 3D-мире (не к низу экрана)
-    const anchor = new ST.THREE.Vector3(plot.x, 3.6, plot.z);
-    anchor.project(ST.camera);
-    const sx = (anchor.x * 0.5 + 0.5) * window.innerWidth;
-    const sy = (-anchor.y * 0.5 + 0.5) * window.innerHeight;
+    let sx, sy;
+    if (ST.ready && ST.THREE && ST.camera) {
+      const anchor = new ST.THREE.Vector3(plot.x, 3.6, plot.z);
+      anchor.project(ST.camera);
+      sx = (anchor.x * 0.5 + 0.5) * window.innerWidth;
+      sy = (-anchor.y * 0.5 + 0.5) * window.innerHeight;
+    } else {
+      const sc = Math.min(window.innerWidth, window.innerHeight) / 76;
+      sx = window.innerWidth * 0.5 + (plot.x - ST.car.x) * sc;
+      sy = window.innerHeight * 0.56 + (plot.z - ST.car.z) * sc - 26;
+    }
     const cx = Math.max(134, Math.min(window.innerWidth - 134, sx));
     const cy = Math.max(185, Math.min(window.innerHeight - 86, sy));
     ST.buyCardEl.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px) translate(-50%, -100%)`;
@@ -937,11 +981,143 @@
   // 7. УПРАВЛЕНИЕ МАШИНОЙ ПАЛЬЦЕМ (БЕЗ КНОПОК И ДЖОЙСТИКОВ)
   // =========================================================================
   function projectFingerToGround(clientX, clientY) {
-    if (!ST.THREE || !ST.camera || !ST.raycaster) return null;
-    const ndc = new ST.THREE.Vector2((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
-    ST.raycaster.setFromCamera(ndc, ST.camera);
-    const hit = new ST.THREE.Vector3();
-    return ST.raycaster.ray.intersectPlane(ST.groundPlane, hit) ? hit : null;
+    if (ST.ready && ST.THREE && ST.camera && ST.raycaster) {
+      const ndc = new ST.THREE.Vector2((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
+      ST.raycaster.setFromCamera(ndc, ST.camera);
+      const hit = new ST.THREE.Vector3();
+      return ST.raycaster.ray.intersectPlane(ST.groundPlane, hit) ? hit : null;
+    }
+    // Точная 2.5D проекция в fallback-режиме (до загрузки WebGL)
+    const scale = Math.min(window.innerWidth, window.innerHeight) / 76;
+    return {
+      x: ST.car.x + (clientX - window.innerWidth * 0.5) / Math.max(2.5, scale),
+      z: ST.car.z + (clientY - window.innerHeight * 0.56) / Math.max(2.5, scale)
+    };
+  }
+
+  function initFallbackPlotsAndMarkers() {
+    if (!ST.plots.length) {
+      ST.plots = (getExp().DISTRICT_PLOTS || []).map(def => ({ def, ...computePlotCoords(def), group: null, stateKey: '' }));
+    }
+    if (!ST.worldMarkers.length) {
+      const homePos = getActiveHomeWorldPos();
+      const curBoss = window.NDStory?.getCurrentBoss?.() || (getExp().BOSSES_EXT || [])[0] || { name: 'Коршун', chapterId: 0, dist: 402 };
+      ST.worldMarkers = [
+        { id: 'home',     title: 'МОЙ ДОМ',                                     sub: 'Заехать домой',                                            x: homePos.x, z: homePos.z, col: '#3cc47c', r: 6.2 },
+        { id: 'boss',     title: `БОСС: ${String(curBoss.name).toUpperCase()}`, sub: `Глава ${(curBoss.chapterId || 0) + 1} · ${curBoss.dist || 402} м`, x: -118, z: -28, col: '#d13b4c', r: 6.8 },
+        { id: 'race',     title: 'НОЧНОЙ ЗАЕЗД',                                sub: 'Драг 402 м',                                               x: -102, z: 96,  col: '#e5a443', r: 6.8 },
+        { id: 'order',    title: 'ЗАКАЗ ГОРОДА',                                sub: 'Спецоперация',                                             x: -146, z: 168, col: '#4da3ff', r: 6.8 },
+        { id: 'workshop', title: 'МАСТЕРСКАЯ',                                  sub: 'Тюнинг · Промзона',                                        x: -168, z: -120, col: '#e5a443', r: 7.0 }
+      ];
+      ST.homeMarkerObj = ST.worldMarkers[0];
+    }
+  }
+
+  function drawFallbackMap() {
+    const cv = ST.fbCanvas, g = ST.fbCtx;
+    if (!cv || !g) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const w = window.innerWidth, h = window.innerHeight;
+    const tw = Math.round(w * dpr), th = Math.round(h * dpr);
+    if (cv.width !== tw || cv.height !== th) { cv.width = tw; cv.height = th; }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Ночная подложка города
+    const bg = g.createRadialGradient(w * 0.5, h * 0.5, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+    bg.addColorStop(0, '#0f1c28'); bg.addColorStop(1, '#070b14');
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+
+    const sc = Math.min(w, h) / 76;
+    const toSx = wx => w * 0.5 + (wx - ST.car.x) * sc;
+    const toSy = wz => h * 0.56 + (wz - ST.car.z) * sc;
+
+    // Парковый бульвар в Районе домов
+    g.fillStyle = '#12271e';
+    g.fillRect(toSx(20), toSy(-9), 420 * sc, 14 * sc);
+
+    // Магистрали и улицы
+    const drawRd = (x, z, rw, rl, yellow) => {
+      g.fillStyle = '#19202e';
+      g.fillRect(toSx(x - rw * 0.5), toSy(z - rl * 0.5), rw * sc, rl * sc);
+      g.strokeStyle = '#2d3952'; g.lineWidth = 1.2;
+      g.strokeRect(toSx(x - rw * 0.5), toSy(z - rl * 0.5), rw * sc, rl * sc);
+      if (yellow) {
+        g.strokeStyle = 'rgba(229,164,67,0.65)'; g.lineWidth = 1.6; g.setLineDash([8, 8]);
+        g.beginPath();
+        if (rw > rl) { g.moveTo(toSx(x - rw * 0.5), toSy(z)); g.lineTo(toSx(x + rw * 0.5), toSy(z)); }
+        else { g.moveTo(toSx(x), toSy(z - rl * 0.5)); g.lineTo(toSx(x), toSy(z + rl * 0.5)); }
+        g.stroke(); g.setLineDash([]);
+      }
+    };
+    drawRd(-110, 40, 260, 16, true);
+    drawRd(-110, -120, 220, 14, true);
+    drawRd(-110, 170, 220, 14, true);
+    drawRd(-170, 25, 16, 330, true);
+    drawRd(-45, 25, 16, 350, true);
+    drawRd(230, 0, 18, 390, true);
+    for (let row = 0; row < 10; row += 2) {
+      const streetZ = -168 + row * 34 + (row >= 5 ? 24 : 0) + 17;
+      drawRd(235, streetZ, 430, 11, false);
+    }
+
+    // Участки Района домов (только видимые в экране)
+    for (const pl of ST.plots) {
+      const sx = toSx(pl.x), sy = toSy(pl.z);
+      if (sx < -120 || sx > w + 120 || sy < -120 || sy > h + 120) continue;
+      const own = getPlotOwnership(pl.def);
+      const pw = (pl.def.cls === 'mansion' ? 18 : (pl.def.cls === 'house' ? 15 : 12)) * sc;
+      const pd = 12 * sc;
+      g.fillStyle = own.state === 'mine' ? '#173828' : (own.state === 'owned' ? '#1c263b' : '#1b202d');
+      g.fillRect(sx - pw * 0.5, sy - pd * 0.5, pw, pd);
+      g.strokeStyle = own.state === 'mine' ? '#3cc47c' : (own.state === 'owned' ? (own.ownerClanCol || '#4da3ff') : '#e5a443');
+      g.lineWidth = 1.6;
+      g.strokeRect(sx - pw * 0.5, sy - pd * 0.5, pw, pd);
+      if (own.state !== 'free') {
+        g.fillStyle = 'rgba(255,212,130,0.85)';
+        g.fillRect(sx - pw * 0.28, sy - pd * 0.12, pw * 0.18, pd * 0.24);
+        g.fillRect(sx + pw * 0.10, sy - pd * 0.12, pw * 0.18, pd * 0.24);
+      }
+      g.fillStyle = '#f0f3fa'; g.font = '700 10px "Inter",sans-serif'; g.textAlign = 'center';
+      const lbl = own.state === 'free' ? `№${pl.def.plotNo} · ${fmtCash(pl.def.cost)}` : `№${pl.def.plotNo} · ${own.ownerClan ? '[' + own.ownerClan + '] ' : ''}${own.ownerNick}`;
+      g.fillText(lbl, sx, sy - pd * 0.5 - 5);
+    }
+
+    // Световые столбы маркеров (Босс, Заезд, Заказ, Мастерская, Мой дом)
+    const t = performance.now() * 0.001;
+    for (const mk of ST.worldMarkers) {
+      const sx = toSx(mk.x), sy = toSy(mk.z);
+      if (sx < -100 || sx > w + 100 || sy < -100 || sy > h + 100) continue;
+      const pulse = 1 + Math.sin(t * 3.2) * 0.14;
+      g.strokeStyle = mk.col; g.lineWidth = 2.2;
+      g.beginPath(); g.ellipse(sx, sy, 3.8 * sc * pulse, 2.2 * sc * pulse, 0, 0, Math.PI * 2); g.stroke();
+      const pg = g.createLinearGradient(sx, sy - 64, sx, sy);
+      pg.addColorStop(0, mk.col + '00'); pg.addColorStop(1, mk.col + 'cc');
+      g.fillStyle = pg; g.fillRect(sx - 4, sy - 64, 8, 64);
+      g.fillStyle = 'rgba(10,14,22,0.92)'; g.fillRect(sx - 56, sy - 86, 112, 22);
+      g.strokeStyle = mk.col; g.lineWidth = 1.3; g.strokeRect(sx - 56, sy - 86, 112, 22);
+      g.fillStyle = '#f2f5fc'; g.font = '700 10px "JetBrains Mono",monospace'; g.textAlign = 'center';
+      g.fillText(mk.title, sx, sy - 71);
+    }
+
+    // Машина игрока (фары + неон + силуэт)
+    const cx = toSx(ST.car.x), cy = toSy(ST.car.z);
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(-ST.car.yaw);
+    const hlG = g.createLinearGradient(12, 0, 96, 0);
+    hlG.addColorStop(0, 'rgba(255,238,185,0.52)'); hlG.addColorStop(1, 'rgba(255,238,185,0)');
+    g.fillStyle = hlG;
+    g.beginPath(); g.moveTo(12, -7); g.lineTo(96, -32); g.lineTo(96, 32); g.lineTo(12, 7); g.closePath(); g.fill();
+    const neoG = g.createRadialGradient(0, 0, 4, 0, 0, 26);
+    neoG.addColorStop(0, 'rgba(77,163,255,0.45)'); neoG.addColorStop(1, 'rgba(77,163,255,0)');
+    g.fillStyle = neoG; g.beginPath(); g.arc(0, 0, 26, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#d13b4c';
+    g.beginPath(); g.roundRect(-16, -8, 32, 16, 5); g.fill();
+    g.fillStyle = '#0e172a';
+    g.beginPath(); g.roundRect(-6, -6, 14, 12, 3); g.fill();
+    g.fillStyle = '#fff5cf'; g.fillRect(14, -7, 3, 4); g.fillRect(14, 3, 3, 4);
+    g.fillStyle = '#ff2a3d'; g.fillRect(-17, -7, 2.5, 4); g.fillRect(-17, 3, 2.5, 4);
+    g.restore();
   }
 
   function bindFingerDriving(el) {
@@ -1090,9 +1266,9 @@
     for (const pl of ST.plots) {
       const d = Math.hypot(pl.x - c.x, pl.z - c.z);
       const vis = d < cullR;
-      pl.group.visible = vis;
+      if (pl.group) pl.group.visible = vis;
       if (!vis) continue;
-      syncPlotVisual(pl);
+      if (pl.group) syncPlotVisual(pl);
       const dd = Math.hypot(pl.driveX - c.x, pl.driveZ - c.z);
       if (dd < bestFreeD) {
         const own = getPlotOwnership(pl.def);
@@ -1105,7 +1281,7 @@
     const t = performance.now() * 0.001;
     for (const mk of ST.worldMarkers) {
       const pulse = 1 + Math.sin(t * 3.2) * 0.12;
-      mk.ring.scale.set(pulse, pulse, 1);
+      if (mk.ring) mk.ring.scale.set(pulse, pulse, 1);
       if (ST.markerTriggerCD <= 0 && Math.hypot(mk.x - c.x, mk.z - c.z) < mk.r) {
         triggerWorldMarker(mk);
         return;
@@ -1156,20 +1332,28 @@
     if (ST.composer) ST.composer.setSize(w, h);
   }
 
-  function frame() {
+  let lastFbT = performance.now();
+  function frame(now) {
     if (!ST.visible) { ST.raf = 0; return; }
     ST.raf = requestAnimationFrame(frame);
-    if (document.hidden || !ST.ready) return;
-    const dt = Math.min(0.05, ST.clock.getDelta());
-    stepFpsGuard(dt);
-    updateSimulation(dt);
-    if (ST.composer) ST.composer.render();
-    else ST.renderer.render(ST.scene, ST.camera);
+    if (document.hidden) { lastFbT = now; return; }
+    const dt = ST.ready && ST.clock ? Math.min(0.05, ST.clock.getDelta()) : Math.min(0.05, (now - lastFbT) / 1000);
+    lastFbT = now;
+    if (ST.ready) {
+      stepFpsGuard(dt);
+      updateSimulation(dt);
+      if (ST.composer) ST.composer.render();
+      else ST.renderer.render(ST.scene, ST.camera);
+    } else {
+      updateSimulation(dt);
+      drawFallbackMap();
+    }
   }
 
   function startLoop() {
-    if (ST.raf || !ST.ready) return;
-    ST.clock.start();
+    if (ST.raf) return;
+    lastFbT = performance.now();
+    if (ST.clock) ST.clock.start();
     ST.raf = requestAnimationFrame(frame);
   }
 
@@ -1190,9 +1374,11 @@
       ST.car.z = hp.z;
       ST.car.vx = 0; ST.car.vz = 0;
     }
+    initFallbackPlotsAndMarkers();
     refreshHomeMarkerPosition();
+    startLoop();
     bootWorldThree();
-    if (ST.ready) { onResize(); startLoop(); }
+    if (ST.ready) onResize();
   }
 
   function hide() {
