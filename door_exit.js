@@ -523,7 +523,7 @@
           document.body.classList.remove('gar-open', 'sheet-open');
           if (ND?.RT) { ND.RT.garOpen = false; ND.RT.mode = 'map'; ND.RT.sheet = ''; }
           updateGarageBar();
-          trigger('map');
+          trigger('global');
         }
       });
       document.body.appendChild(gb);
@@ -847,11 +847,10 @@
     if (choice === 'garage') {
       ND?.enterGarage?.();
       setTimeout(updateGarageBar, 80);
+    } else if (choice === 'district') {
+      window.NDPhone?.setLocation?.('district');
     } else {
-      window.NDPhone?.setAtHome?.(false);
-      if (ND?.RT) { ND.RT.garOpen = false; ND.RT.mode = 'map'; }
-      if (window.NDWorldMap?.show) window.NDWorldMap.show(true);
-      else window.NDMap?.setActive?.(true);
+      window.NDPhone?.setLocation?.('global');
     }
 
     if (typeof ST.onFinishCb === 'function') {
@@ -866,7 +865,7 @@
     ensureDom();
     ST.running = true;
     ST.aborted = false;
-    ST.mode = choice === 'garage' ? 'garage' : 'map';
+    ST.mode = choice === 'garage' ? 'garage' : (choice === 'district' ? 'district' : 'global');
     ST.onFinishCb = onDone || null;
 
     const skipBtn = document.getElementById('ndExitSkip');
