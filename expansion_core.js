@@ -3,9 +3,10 @@
 
   const EXP_RT = {
     obHeld: false, obHeat: 0, obBlown: false, obWarnT: 0,
+    bogT: 0, aiObActive: false, aiObDone: false, aiObLeft: 0, aiTier: 'УЛИЧНЫЙ', aiPace: 1.0,
     raceRef: null, tele: null, lastGear: 1,
     weatherIdx: 0, weatherNextAt: 0, stealthOff: false, duelCooldown: 0,
-    cityOp: null, fxCv: null, fxCtx: null, rainDrops: []
+    fxCv: null, fxCtx: null, rainDrops: []
   };
 
   function getExp() { return window.NDData?.EXP || {}; }
@@ -47,13 +48,10 @@
       .exp-tele-tip{font-size:10px;line-height:1.35;color:#c4cde0;border-top:1px solid #20283a;padding-top:4px}
       .exp-city-side{position:fixed;left:8px;top:292px;z-index:26;display:flex;flex-direction:column;gap:6px}
       .exp-city-side.hidden{display:none!important}
-      .exp-city-side button{width:58px;padding:7px 3px;border-radius:10px;background:rgba(14,18,28,.92);border:1px solid #2c354c;color:#dbe2f0;font-family:"JetBrains Mono",monospace;font-size:8.5px;font-weight:700;cursor:pointer;text-align:center;line-height:1.15}
+      .exp-city-side button{width:58px;padding:6px 3px;border-radius:10px;background:rgba(14,18,28,.92);border:1px solid #2c354c;color:#dbe2f0;font-family:"JetBrains Mono",monospace;font-size:8.2px;font-weight:700;cursor:pointer;text-align:center;line-height:1.15}
       .exp-city-side button.on{border-color:#d99a38;color:#ebb434;background:rgba(36,26,14,.94)}
       .exp-city-side button.crim{border-color:#9e2634;color:#ffb8bf;background:rgba(38,14,19,.94)}
-      .exp-city-op{position:fixed;left:74px;right:116px;top:96px;z-index:26;padding:5px 8px;border-radius:8px;background:rgba(18,13,20,.92);border:1px solid #b83242;display:flex;align-items:center;justify-content:space-between;gap:6px;pointer-events:auto}
-      .exp-city-op.hidden{display:none!important}
-      .exp-city-op b{display:block;font-size:9.5px;color:#ebb434}
-      .exp-city-op span{display:block;font-size:9px;color:#e8ecf4;font-family:"JetBrains Mono",monospace}
+      .exp-city-side button.ws{border-color:#f59e0b;color:#fde68a;background:rgba(34,24,10,.94)}
     `;
     document.head.appendChild(st);
   }
@@ -102,7 +100,27 @@
     EXP_RT.obHeat = 0;
     EXP_RT.obBlown = false;
     EXP_RT.obWarnT = 0;
+    EXP_RT.bogT = 0;
+    EXP_RT.aiObActive = false;
+    EXP_RT.aiObDone = false;
+    EXP_RT.aiObLeft = 0;
     EXP_RT.lastGear = R.me?.gear || 1;
+
+    // Определяем жёсткость ИИ соперника (чтобы драг перестал быть халявой!)
+    const nm = String(R.nm || '');
+    const isBoss = !!R.boss || /босс|трон|турнир|охот|гран-при/i.test(nm);
+    const isPro = /сходк|война|эстафет|стрим|клан/i.test(nm) || (R.pr || 0) >= 40000;
+    if (isBoss) {
+      EXP_RT.aiTier = 'БОСС / ЭЛИТА';
+      EXP_RT.aiPace = 1.055 + Math.random() * 0.035;
+    } else if (isPro) {
+      EXP_RT.aiTier = 'ПРОФИ';
+      EXP_RT.aiPace = 1.015 + Math.random() * 0.035;
+    } else {
+      EXP_RT.aiTier = 'УЛИЧНЫЙ';
+      EXP_RT.aiPace = 0.975 + Math.random() * 0.04;
+    }
+
     EXP_RT.tele = {
       reactTime: null, t60ft: 0, t100: 0, t200: 0, trapKmh: 0, peakKmh: 0,
       slipSec: 0, shifts: [], meta: evalSurfaceMeta(R.dk, ND.S.cur), obBlown: false
@@ -123,7 +141,7 @@
     if (R.dk > maxDk) R.dk = R.dk % (maxDk + 1);
 
     if (EXP_RT.raceRef !== R) resetRaceTracking(R);
-    const tele = EXP_RT.tele, me = R.me;
+    const tele = EXP_RT.tele, me = R.me, ai = R.ai;
     const car = window.NDData?.CARS?.[ND.S.cur];
     const obCfg = getExp().OVERBOOST_CFG || { powerMul: 1.24, heatRate: 0.46, coolRate: 0.36, dangerThreshold: 0.8, blowThreshold: 1, blowSpeedCut: 0.65, blowTurboDmg: 40 };
 
@@ -133,19 +151,38 @@
     }
 
     if (R.ph === 'go') {
-      if (tele.reactTime === null && me.gas) tele.reactTime = Math.max(0.01, R.clock);
-
-      if (me.gas && me.gear >= 1 && !me.lock && me.z <= 0.03) {
-        if (tele.meta.mult > 1) me.v += (tele.meta.mult - 1) * 14 * dt;
-        if (car?.isSpeedKing && me.v > 42) me.v += ((car.topSpeedMul || 1.34) - 1) * 24 * dt;
-        const q = ND.st(ND.S.cur);
-        if (q.chipped === 1) me.v += 1.45 * dt;
-        else if (q.chipped === -1) me.v = Math.max(0, me.v - 2.6 * dt);
+      // 1. Фиксация реакции старта и провала на перегазовке
+      if (tele.reactTime === null && me.gas) {
+        tele.reactTime = Math.max(0.01, R.clock);
+        const launchR = (me.launch || me.rpm) / Math.max(1, me.max);
+        if (launchR > 0.91) {
+          EXP_RT.bogT = Math.max(EXP_RT.bogT, 0.35);
+          ND.say('ПЕРЕГАЗОВКА НА СТАРТЕ! БУКС!', 1.0);
+        }
       }
 
+      // 2. Штраф за ошибки: турбояма при раннем шифте и отсечка при перекруте
+      if (EXP_RT.bogT > 0) {
+        EXP_RT.bogT = Math.max(0, EXP_RT.bogT - dt);
+        me.v = Math.max(0, me.v - 6.8 * dt);
+      }
+      if (me.gas && me.gear >= 1 && me.rpm / Math.max(1, me.max) > 0.985) {
+        me.v = Math.max(0, me.v - 5.2 * dt);
+        EXP_RT.obHeat = Math.min(1.02, EXP_RT.obHeat + 0.16 * dt);
+      }
+
+      if (me.gas && me.gear >= 1 && !me.lock && me.z <= 0.03) {
+        if (tele.meta.mult > 1) me.v += (tele.meta.mult - 1) * 11 * dt;
+        if (car?.isSpeedKing && me.v > 42) me.v += ((car.topSpeedMul || 1.34) - 1) * 18 * dt;
+        const q = ND.st(ND.S.cur);
+        if (q.chipped === 1) me.v += 1.3 * dt;
+        else if (q.chipped === -1) me.v = Math.max(0, me.v - 2.8 * dt);
+      }
+
+      // 3. Овербуст игрока
       if (EXP_RT.obHeld && !EXP_RT.obBlown && me.gas && me.gear >= 1) {
         EXP_RT.obHeat = Math.min(1.05, EXP_RT.obHeat + obCfg.heatRate * dt);
-        me.v += Math.min(16 * dt, ((obCfg.powerMul - 1) * (me.hp / Math.max(700, me.w)) * 18) * dt);
+        me.v += Math.min(15 * dt, ((obCfg.powerMul - 1) * (me.hp / Math.max(700, me.w)) * 16.5) * dt);
         if (Math.random() < 0.8) {
           ND.addPart(me.x - (car?.len || 4.4) * 0.96, -3, -36, (Math.random() - 0.5) * 16, 0.16,
             EXP_RT.obHeat >= obCfg.dangerThreshold ? '#ff3b3b' : '#4cc3ff', 5, 'dot', 0);
@@ -167,13 +204,60 @@
         EXP_RT.obHeat = Math.max(0, EXP_RT.obHeat - obCfg.coolRate * dt);
       }
 
+      // 4. ЖЁСТКИЙ КОНКУРЕНТНЫЙ ИИ СОПЕРНИКА (НЕ ДАЁТ ПРОЕХАТЬ НА ХАЛЯВУ!)
+      if (!R.ta && !R.live && !R.online && ai && ai.x < R.D) {
+        // Базовая калибровка темпа ИИ по реальной энерговооружённости игрока (включая свапы и Phantom)
+        const myPwr = (me.hp || 150) / Math.max(650, me.w || 1200);
+        const aiPwr = (ai.hp || 150) / Math.max(650, ai.w || 1200);
+        const pwrGap = Math.max(0, myPwr * EXP_RT.aiPace - aiPwr);
+        const targetAccel = (11.5 + Math.min(42, myPwr * 34)) * EXP_RT.aiPace;
+
+        // Уверенный старт и ровный разгон без провалов ИИ
+        if (R.clock > 0.11) {
+          const desiredV = Math.min(148, targetAccel * Math.pow(R.clock, 0.72) * (car?.isSpeedKing ? 1.18 : 1.0));
+          if (ai.v < desiredV) {
+            const catchRate = pwrGap > 0.05 ? 18 : 11;
+            ai.v += Math.min(catchRate * dt, (desiredV - ai.v) * 2.6 * dt);
+          }
+        }
+
+        // ИИ-Овербуст на 44–84% дистанции (давит тебя к финишу!)
+        const progAi = ai.x / Math.max(100, R.D);
+        if (!EXP_RT.aiObDone && progAi >= 0.44 && progAi <= 0.78) {
+          EXP_RT.aiObActive = true;
+          EXP_RT.aiObDone = true;
+          EXP_RT.aiObLeft = EXP_RT.aiTier === 'БОСС / ЭЛИТА' ? 2.4 : 1.75;
+          ND.say('! СОПЕРНИК ВКЛЮЧИЛ ОВЕРБУСТ!', 1.2);
+        }
+        if (EXP_RT.aiObActive && EXP_RT.aiObLeft > 0) {
+          EXP_RT.aiObLeft -= dt;
+          ai.v += (EXP_RT.aiTier === 'БОСС / ЭЛИТА' ? 11.5 : 8.2) * dt;
+          ai.nit = true;
+          if (Math.random() < 0.75) {
+            ND.addPart(ai.x - 4.2, -33, -34, (Math.random() - 0.5) * 14, 0.15, '#ff4a5a', 4.6, 'dot', 0);
+          }
+          if (EXP_RT.aiObLeft <= 0) EXP_RT.aiObActive = false;
+        }
+      }
+
+      // 5. Фиксация шифтов и наказание за раннее/позднее переключение
       if (me.gear !== EXP_RT.lastGear) {
         if (me.gear > EXP_RT.lastGear && EXP_RT.lastGear >= 1) {
           const ratio = Math.min(1.05, me.rpm / Math.max(1, me.max));
           const tCfg = getExp().TELEMETRY_CFG || { idealShiftLow: 0.84, idealShiftHigh: 0.97 };
           let quality = 'ИДЕАЛ', lossMs = 0;
-          if (ratio < tCfg.idealShiftLow) { quality = 'РАНО'; lossMs = Math.round((tCfg.idealShiftLow - ratio) * 420); }
-          else if (ratio > tCfg.idealShiftHigh) { quality = 'ПЕРЕКРУТ'; lossMs = Math.round((ratio - tCfg.idealShiftHigh) * 580 + 45); }
+          if (ratio < tCfg.idealShiftLow) {
+            quality = 'РАНО';
+            lossMs = Math.round((tCfg.idealShiftLow - ratio) * 480);
+            if (ratio < 0.79) EXP_RT.bogT = Math.max(EXP_RT.bogT, 0.45);
+          } else if (ratio > tCfg.idealShiftHigh) {
+            quality = 'ПЕРЕКРУТ';
+            lossMs = Math.round((ratio - tCfg.idealShiftHigh) * 620 + 60);
+            EXP_RT.bogT = Math.max(EXP_RT.bogT, 0.32);
+          } else {
+            // Награда за идеальный шифт
+            me.v += 1.25;
+          }
           tele.shifts.push({ from: EXP_RT.lastGear, to: me.gear, quality, lossMs });
         }
         EXP_RT.lastGear = me.gear;
@@ -212,9 +296,8 @@
       <div class="exp-stat-strip">
         <span><b>${kmh}</b> км/ч</span>
         <span>0-100: <b>${t100Str}</b></span>
-        <span>ОСТ: <b>${remM}м</b></span>
-        <span style="color:${gapM >= 0 ? '#6ee0a0' : '#ff6b78'}">${gapStr}</span>
-        <span>${tele.meta.match ? '<b style="color:#6ee0a0">МЕТА ✓</b>' : 'СТОК'}</span>
+        <span style="color:${gapM >= 0 ? '#6ee0a0' : '#ff6b78'}"><b>${gapStr}</b></span>
+        <span style="color:${EXP_RT.aiObActive ? '#ff5268' : '#d99a38'}">${EXP_RT.aiObActive ? 'ИИ BOOST!' : EXP_RT.aiTier}</span>
       </div>
       <div class="exp-ob-row">
         <span class="mono" style="font-size:9px;color:${EXP_RT.obBlown ? '#e05252' : '#cfd6e4'}">${EXP_RT.obBlown ? 'ТУРБИНА ПРОБИТА' : 'ОВЕРБУСТ ' + heatPct + '%'}</span>
@@ -316,24 +399,13 @@
       side.className = 'exp-city-side hidden';
       side.innerHTML = `
         <button id="expBtnStealth" data-ca="stealth">СТЕЛС<br>МОТОР</button>
-        <button id="expBtnDuel" class="crim" data-ca="duel">ДУЭЛЬ<br>280м</button>`;
+        <button id="expBtnDuel" class="crim" data-ca="sprint">СПРИНТ<br>ГОРОД</button>
+        <button id="expBtnWsGps" class="ws" data-ca="wsgps">МАСТЕР.<br>GPS</button>`;
       side.addEventListener('click', e => {
         const b = e.target.closest('[data-ca]');
         if (b && !b.disabled) handleCityAction(b.dataset.ca);
       });
       document.body.appendChild(side);
-    }
-    if (!document.getElementById('expCityOp')) {
-      const op = document.createElement('div');
-      op.id = 'expCityOp';
-      op.className = 'exp-city-op hidden';
-      document.body.appendChild(op);
-      op.addEventListener('click', e => {
-        if (e.target.closest('[data-ca="cancelop"]')) {
-          EXP_RT.cityOp = null;
-          renderCityUi();
-        }
-      });
     }
     if (!EXP_RT.fxCv) {
       const c = document.createElement('canvas');
@@ -355,52 +427,17 @@
       window.NDAudio?.beep?.(EXP_RT.stealthOff ? 220 : 520, 0.08);
       ND.say(EXP_RT.stealthOff ? 'МОТОР OFF · РОЗЫСК СПАДАЕТ ×3' : 'МОТОР ЗАПУЩЕН', 1.4);
       renderCityUi();
-    } else if (code === 'duel') {
+    } else if (code === 'sprint') {
       if (EXP_RT.duelCooldown > 0) { ND.say(`ЖДИ ${Math.ceil(EXP_RT.duelCooldown)}С`, 1.0); return; }
-      const dCfg = getExp().STREET_DUEL_CFG || { dist: 280, minBet: 2500 };
-      const bet = Math.max(dCfg.minBet, Math.min(75000, Math.round(ND.streetBasePrize(ND.RT.cityLoc || 0) * 0.9)));
-      const s = ND.stats(ND.S.cur), cars = window.NDData?.CARS || [];
-      let bestCi = 0, bestDiff = 1e9;
-      cars.forEach((c, idx) => {
-        const diff = Math.abs((c.hp / Math.max(600, c.w)) * 1000 - s.pi * 0.96);
-        if (diff < bestDiff) { bestDiff = diff; bestCi = idx; }
-      });
-      EXP_RT.duelCooldown = dCfg.cooldownSec || 20;
-      ND.startRace(null, {
-        name: 'Спринт со светофора', car: bestCi,
-        hp: Math.max(70, Math.round((s.pi * 0.96 * (cars[bestCi]?.w || 1200)) / 1000)),
-        prize: bet, dist: dCfg.dist, wet: EXP_RT.weatherIdx === 1 ? 1 : 0, dk: ND.RT.cityLoc || 0
-      });
+      EXP_RT.duelCooldown = 12;
+      window.NDCity?.startSpecialOp?.('sprint');
+    } else if (code === 'wsgps') {
+      window.NDCity?.setGpsToNearest?.('workshop');
     }
   }
 
   function startCityOperation(type) {
-    const ND = window.ND, exp = getExp();
-    if (!ND) return;
-
-    if (type === 'heist') {
-      const list = exp.HEIST_TARGETS || [];
-      const t = list[Math.floor(Math.random() * list.length)] || { name: 'Заказной Nissan GT-R', dk: 3, time: 75, jammerPulse: 16, pay: 95000 };
-      window.NDR?.startCityJob?.({ kind: 'black_cargo', title: `УГОН: ${t.name}`, pay: t.pay, dk: t.dk, time: t.time, stars: 2 });
-      EXP_RT.cityOp = { type: 'heist', title: `УГОН: ${t.name}`, jammerT: t.jammerPulse, jammerPeriod: t.jammerPulse };
-      ND.say('GPS ПРОЛОЖЕН! ДОВЕЗИ ПО ЖЁЛТОЙ ЛИНИИ, ГЛУШИЛКА СБОИТ!', 2.4);
-    } else if (type === 'vip') {
-      const list = exp.VIP_ESCORTS || [];
-      const v = list[Math.floor(Math.random() * list.length)] || { title: 'VIP-Эскорт', dk: 0, armor: 100, pay: 85000 };
-      window.NDR?.startCityJob?.({ kind: 'delivery', title: v.title, pay: Math.round(v.pay * 1.8), dk: v.dk, cityTime: 85 });
-      EXP_RT.cityOp = { type: 'vip', title: v.title, armor: v.armor, ambushT: 18 };
-      ND.say('VIP-ЭСКОРТ ЗАПУЩЕН! СЛЕДУЙ ПО GPS И БЕРЕГИ БРОНЮ!', 2.2);
-    } else if (type === 'convoy') {
-      const cfg = exp.CONVOY_CFG || { cashLoot: 140000 };
-      window.NDR?.startCityJob?.({ kind: 'checkpoints', title: 'ПЕРЕХВАТ КАРАВАНА', pay: cfg.cashLoot, dk: 1, checkpoints: 5, cityTime: 90 });
-      EXP_RT.cityOp = { type: 'convoy', title: 'КАРАВАН СИНДИКАТА (ПО GPS)' };
-      ND.say('GPS НАВЕДЁН НА КАРАВАН! ПРОЙДИ 5 ТОЧЕК ПЕРЕХВАТА!', 2.4);
-    } else if (type === 'purge') {
-      window.NDR?.startCityJob?.({ kind: 'checkpoints', title: 'СУДНАЯ НОЧЬ (ЯЩИКИ)', pay: 110000, dk: 0, checkpoints: 5, cityTime: 110 });
-      EXP_RT.cityOp = { type: 'purge', title: 'СУДНАЯ НОЧЬ · СБОР ПО GPS' };
-      ND.say('СУДНАЯ НОЧЬ: КОПОВ НЕТ! СОБИРАЙ ТОЧКИ ПО GPS!', 2.4);
-    }
-    renderCityUi();
+    window.NDCity?.startSpecialOp?.(type);
   }
 
   function renderCityUi() {
@@ -408,29 +445,15 @@
     const ND = window.ND;
     const inCity = !!(ND && ND.RT?.mode === 'city');
     const side = document.getElementById('expCitySide');
-    const opEl = document.getElementById('expCityOp');
     if (!inCity) {
       side.classList.add('hidden');
-      opEl.classList.add('hidden');
       return;
     }
     side.classList.remove('hidden');
     const stBtn = document.getElementById('expBtnStealth');
     const duBtn = document.getElementById('expBtnDuel');
     if (stBtn) { stBtn.classList.toggle('on', EXP_RT.stealthOff); stBtn.innerHTML = EXP_RT.stealthOff ? 'МОТОР<br>OFF' : 'СТЕЛС<br>МОТОР'; }
-    if (duBtn) duBtn.innerHTML = EXP_RT.duelCooldown > 0 ? `ДУЭЛЬ<br>${Math.ceil(EXP_RT.duelCooldown)}с` : 'ДУЭЛЬ<br>280м';
-
-    if (EXP_RT.cityOp && !ND.RT.J) EXP_RT.cityOp = null;
-
-    if (EXP_RT.cityOp) {
-      opEl.classList.remove('hidden');
-      let sub = 'Следуй по GPS-линии';
-      if (EXP_RT.cityOp.type === 'heist') sub = `Глушилка: ${Math.ceil(EXP_RT.cityOp.jammerT)}с · GPS активен`;
-      if (EXP_RT.cityOp.type === 'vip') sub = `Броня: ${Math.round(EXP_RT.cityOp.armor)}% · GPS активен`;
-      opEl.innerHTML = `<div><b>${EXP_RT.cityOp.title}</b><span>${sub}</span></div><button class="b crim" style="padding:3px 6px;font-size:9px" data-ca="cancelop">✕</button>`;
-    } else {
-      opEl.classList.add('hidden');
-    }
+    if (duBtn) duBtn.innerHTML = EXP_RT.duelCooldown > 0 ? `СПРИНТ<br>${Math.ceil(EXP_RT.duelCooldown)}с` : 'СПРИНТ<br>ГОРОД';
   }
 
   let lastCityTick = 0;
@@ -441,7 +464,6 @@
       if (EXP_RT.fxCv) EXP_RT.fxCv.style.display = 'none';
       EXP_RT.stealthOff = false;
       document.getElementById('expCitySide')?.classList.add('hidden');
-      document.getElementById('expCityOp')?.classList.add('hidden');
       return;
     }
     if (EXP_RT.fxCv) EXP_RT.fxCv.style.display = 'block';
@@ -451,38 +473,10 @@
     if (now > EXP_RT.weatherNextAt) { EXP_RT.weatherNextAt = now + 180000; EXP_RT.weatherIdx = Math.floor(Date.now() / 180000) % wList.length; }
     const wObj = wList[EXP_RT.weatherIdx % wList.length] || wList[0];
 
-    const C = ND.RT.C, cop = ND.RT.COP;
+    const C = ND.RT.C;
     if (C && EXP_RT.stealthOff) {
       C.gasB = false; C.nit = false;
-      if (typeof C.v === 'number') C.v *= Math.exp(-3.5 * dt);
       if (typeof C.vx === 'number') { C.vx *= Math.exp(-3.5 * dt); C.vy *= Math.exp(-3.5 * dt); }
-    }
-    if ((isPurgeNow() || EXP_RT.cityOp?.type === 'purge') && cop) {
-      if (typeof cop.stars === 'number') cop.stars = 0;
-      if (typeof cop.heat === 'number') cop.heat = 0;
-    } else if (EXP_RT.stealthOff && cop) {
-      if (typeof cop.cool === 'number') cop.cool += dt * 1.8;
-      if (typeof cop.heat === 'number' && cop.heat > 0) cop.heat = Math.max(0, cop.heat - dt * 6.5);
-    }
-
-    if (EXP_RT.cityOp && ND.RT.J) {
-      if (EXP_RT.cityOp.type === 'heist') {
-        EXP_RT.cityOp.jammerT -= dt;
-        if (EXP_RT.cityOp.jammerT <= 0) {
-          EXP_RT.cityOp.jammerT = EXP_RT.cityOp.jammerPeriod;
-          window.NDAudio?.beep?.(880, 0.12, 'sawtooth', 0.06);
-          ND.say('СБОЙ ГЛУШИЛКИ! МАЯЧОК ЗАСВЕТИЛСЯ!', 1.5);
-          if (cop && typeof cop.stars === 'number') cop.stars = Math.min(5, Math.max(2, cop.stars + 1));
-        }
-      } else if (EXP_RT.cityOp.type === 'vip') {
-        EXP_RT.cityOp.ambushT -= dt;
-        if (EXP_RT.cityOp.ambushT <= 0) {
-          EXP_RT.cityOp.ambushT = 20;
-          EXP_RT.cityOp.armor = Math.max(20, EXP_RT.cityOp.armor - 12);
-          window.NDAudio?.bumpThump?.(0.8);
-          ND.say('ЗАСАДА НА МАРШРУТЕ! (-12% БРОНИ)', 1.5);
-        }
-      }
     }
 
     const cv = EXP_RT.fxCv, g = EXP_RT.fxCtx;
