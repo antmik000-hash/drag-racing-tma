@@ -18,7 +18,7 @@
     const st = document.createElement('style');
     st.id = 'ndExpHubCss';
     st.textContent = `
-      .hub-fab{position:fixed;left:10px;bottom:74px;z-index:24;display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:10px;cursor:pointer;background:linear-gradient(180deg,#24151c,#141017);border:1.5px solid #b83242;color:#f5e6e8;box-shadow:0 6px 18px rgba(0,0,0,.6);font-family:"JetBrains Mono",monospace;font-size:10px;font-weight:800}
+      .hub-fab{position:fixed;left:10px;right:auto!important;bottom:76px;width:auto!important;max-width:128px!important;z-index:24;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 12px;border-radius:10px;cursor:pointer;background:linear-gradient(180deg,#24151c,#141017);border:1.5px solid #b83242;color:#f5e6e8;box-shadow:0 6px 18px rgba(0,0,0,.6);font-family:"JetBrains Mono",monospace;font-size:10px;font-weight:800}
       .hub-fab span{color:#d99a38}
       .hub-fab.hidden{display:none!important}
       .hub-inline-card{padding:9px;border-radius:9px;background:linear-gradient(180deg,#181c2a,#121622);border:1px solid #b83242;display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
@@ -121,7 +121,14 @@
     };
 
     try { localStorage.setItem(LB_CACHE_KEY, JSON.stringify(cache)); } catch {}
-    const all = Object.values(cache).map(r => ({ ...r, online: onlineSet.has(String(r.nick || '').toLowerCase()) }));
+    const all = Object.values(cache)
+      .filter(r => {
+        const key = String(r.nick || '').toLowerCase();
+        const isOnline = onlineSet.has(key);
+        const isDummyBot = /^racer(_\d+)?$/i.test(String(r.nick || '').trim()) && (r.netWorth || 0) === 0 && (r.maxHp || 0) <= 130;
+        return isOnline || !isDummyBot;
+      })
+      .map(r => ({ ...r, online: onlineSet.has(String(r.nick || '').toLowerCase()) }));
     ost.leaderboard = {
       byWealth: [...all].sort((a, b) => (b.netWorth || 0) - (a.netWorth || 0)).slice(0, 50),
       byHp: [...all].sort((a, b) => (b.maxHp || 0) - (a.maxHp || 0)).slice(0, 50)
