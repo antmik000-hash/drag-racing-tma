@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "compression": {
+    "geometry": "Draco (KHR_draco_mesh_compression) or Meshopt",
+    "textures": "WebP / KTX2 (512px low/med, 1024px high)",
+    "dracoDecoderPath": "https://www.gstatic.com/draco/versioned/decoders/1.5.7/"
+  },
+  "environment": {
+    "hdri": {
+      "path": "assets/home/env/dikhololo_night_1k.hdr",
+      "source": "Poly Haven (https://polyhaven.com/a/dikhololo_night)",
+      "license": "CC0",
+      "size": "1K HDR (~1.4 MB)"
+    }
+  },
+  "textures": {
+    "wood_floor": {
+      "albedo": "assets/home/textures/wood_floor_diff_1k.webp",
+      "normal": "assets/home/textures/wood_floor_nor_gl_1k.webp",
+      "roughness": "assets/home/textures/wood_floor_rough_1k.webp",
+      "source": "Poly Haven — wood_floor_deck (https://polyhaven.com/a/wood_floor_deck)",
+      "license": "CC0",
+      "size": "1024x1024 WebP (<=180 KB each)"
+    },
+    "wall_plaster": {
+      "albedo": "assets/home/textures/plaster_grey_diff_1k.webp",
+      "normal": "assets/home/textures/plaster_grey_nor_gl_1k.webp",
+      "roughness": "assets/home/textures/plaster_grey_rough_1k.webp",
+      "source": "Poly Haven — plaster_grey_04 (https://polyhaven.com/a/plaster_grey_04)",
+      "license": "CC0",
+      "size": "1024x1024 WebP (<=160 KB each)"
+    },
+    "kitchen_tile": {
+      "albedo": "assets/home/textures/ceramic_tile_diff_1k.webp",
+      "normal": "assets/home/textures/ceramic_tile_nor_gl_1k.webp",
+      "roughness": "assets/home/textures/ceramic_tile_rough_1k.webp",
+      "source": "Poly Haven — tiled_floor_001 (https://polyhaven.com/a/tiled_floor_001)",
+      "license": "CC0",
+      "size": "1024x1024 WebP (<=160 KB each)"
+    }
+  },
+  "models": {
+    "character_player": {
+      "path": "assets/home/character_player.glb",
+      "requiredClips": [
+        "Idle",
+        "Walk",
+        "Phone",
+        "OpenDoor",
+        "EnterCar"
+      ],
+      "handBone": "mixamorigRightHand",
+      "source": "Mixamo Humanoid Rig (https://www.mixamo.com) + Quaternius/Sketchfab CC-BY streetwear character",
+      "license": "Mixamo Royalty-Free / CC-BY 4.0",
+      "budget": "GLB Draco, 8k-14k tris, 1024px PBR atlas, <= 2.5 MB"
+    },
+    "smartphone": {
+      "path": "assets/home/smartphone.glb",
+      "source": "Sketchfab CC-BY / Kenney Asset Pack",
+      "license": "CC-BY 4.0 / CC0",
+      "budget": "GLB Draco, <= 1.2k tris, 512px PBR, <= 250 KB"
+    },
+    "bed": {
+      "path": "assets/home/bed.glb",
+      "source": "Quaternius Ultimate Interior Pack (https://quaternius.com) / Poly Haven",
+      "license": "CC0",
+      "budget": "GLB Draco, 3k-6k tris, 1024px PBR, <= 1.2 MB"
+    },
+    "desk_set": {
+      "path": "assets/home/desk_set.glb",
+      "source": "Quaternius Ultimate Interior Pack (https://quaternius.com)",
+      "license": "CC0",
+      "budget": "GLB Draco, 3k-5k tris, 1024px PBR, <= 1.0 MB"
+    },
+    "kitchen_corner": {
+      "path": "assets/home/kitchen_corner.glb",
+      "source": "Quaternius Ultimate Modular Interior (https://quaternius.com)",
+      "license": "CC0",
+      "budget": "GLB Draco, 4k-7k tris, 1024px PBR, <= 1.4 MB"
+    },
+    "rug": {
+      "path": "assets/home/rug.glb",
+      "source": "Poly Haven — woven rug / Quaternius CC0",
+      "license": "CC0",
+      "budget": "GLB Draco, <= 1k tris, 1024px normal+albedo, <= 600 KB"
+    },
+    "desk_lamp": {
+      "path": "assets/home/desk_lamp.glb",
+      "source": "Poly Haven — vintage_oil_lamp / modern_desk_lamp (https://polyhaven.com/models)",
+      "license": "CC0",
+      "budget": "GLB Draco, 2k-4k tris, 512px PBR, <= 600 KB"
+    },
+    "props_clutter": {
+      "path": "assets/home/props_clutter.glb",
+      "source": "Poly Haven (glass_bottles, cardboard_boxes) + Quaternius CC0 (clothes, packs, mug)",
+      "license": "CC0",
+      "budget": "GLB Draco, 3k-5k tris, 1024px PBR atlas, <= 1.1 MB"
+    },
+    "door_assembly": {
+      "path": "assets/home/door_assembly.glb",
+      "source": "Poly Haven / Quaternius CC0 wooden apartment door",
+      "license": "CC0",
+      "budget": "GLB Draco, 1.5k-3k tris, 1024px PBR, <= 700 KB"
+    }
+  }
+}
