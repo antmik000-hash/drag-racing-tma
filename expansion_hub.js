@@ -62,6 +62,12 @@
       .ug-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 10px;background:#100c10;border-bottom:1px solid #2b1820;flex-shrink:0}
       .ug-tabs .b{padding:7px 4px;font-size:9.5px}
       .ug-body{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:12px;background:linear-gradient(180deg,#0d0a0f,#08080c)}
+      .mc-res-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+      .mc-drop{padding:8px;border-radius:8px;background:#141926;border:1.5px solid #334155;display:flex;flex-direction:column;gap:3px}
+      .mc-drop b{font-size:10.5px;color:#f8fafc}
+      .mc-drop span{font-size:9px;font-family:"JetBrains Mono",monospace}
+      .mc-qty-row{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+      .mc-qty-row .b{padding:5px 2px;font-size:9.5px}
     `;
     document.head.appendChild(st);
   }
@@ -104,6 +110,15 @@
         E.taxBanks[dk].lastTick = now;
       }
     });
+    // Применяем сохранённый подпольный форсаж (+500 л.с.) на все машины при загрузке
+    if (S.st && typeof S.st === 'object') {
+      for (const k in S.st) {
+        const q = S.st[k];
+        if (q && q.u && q.ugBonusHp) {
+          try { Object.defineProperty(q.u, '_ugBonusHp', { value: Number(q.ugBonusHp) || 0, writable: true, enumerable: false, configurable: true }); } catch {}
+        }
+      }
+    }
     S.districtKings = mapKings;
     return E;
   }
@@ -146,7 +161,14 @@
       }
       if (msg.t === 'terr_sync' || msg.t === 'world' || msg.t === 'clan_lb') {
         if (msg.territories && typeof msg.territories === 'object') {
-          GLOBAL.territories = msg.territories;
+          const merged = {};
+          for (const dk in msg.territories) {
+            const inc = msg.territories[dk];
+            const prev = GLOBAL.territories[dk];
+            const keepGhost = (!inc.ghost && prev && prev.ownerNick === inc.ownerNick && prev.bestTime === inc.bestTime && Array.isArray(prev.ghost)) ? prev.ghost : inc.ghost;
+            merged[dk] = keepGhost ? { ...inc, ghost: keepGhost } : { ...inc };
+          }
+          GLOBAL.territories = merged;
           try { localStorage.setItem(TERR_CACHE_KEY, JSON.stringify(GLOBAL.territories)); } catch {}
           ensureExpState();
           window.NDMap?.refreshPOIs?.();
@@ -313,6 +335,18 @@
         <div class="m">Угон, Караван (таран-бой), VIP-засады, Судная ночь, Уличный спринт и общий PvP-захват 8 районов.</div>`;
       box.querySelector('[data-openhub]').onclick = () => openHub('streets');
       body.insertBefore(box, body.firstChild);
+    } else if (sh === 'shop') {
+      const box = document.createElement('div');
+      box.className = 'hub-inline-card';
+      box.innerHTML = buildMultiCaseSectionHtml();
+      box.addEventListener('click', e => {
+        const b = e.target.closest('[data-ha="opencase"]');
+        if (!b || b.disabled) return;
+        window.NDAudio?.init?.();
+        openMultipleCases(Number(b.dataset.ci), Number(b.dataset.qty));
+        box.innerHTML = buildMultiCaseSectionHtml();
+      });
+      body.insertBefore(box, body.firstChild);
     } else if (sh === 'online') {
       syncOfflineLeaderboard();
       requestGlobalSync();
@@ -435,11 +469,10 @@
     const cv = document.getElementById('ugStage');
     if (!cv) return;
     const w = cv.clientWidth || window.innerWidth;
-    const h = cv.clientHeight || 220;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
-      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    }
+    const h = cv.clientHeight || 210;
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    const tw = Math.round(w * dpr), th = Math.round(h * dpr);
+    if (cv.width !== tw || cv.height !== th) { cv.width = tw; cv.height = th; }
     const ctx = cv.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     window.NDR?.drawUndergroundStage?.(ctx, w, h);
@@ -450,16 +483,23 @@
     closeHub();
     if (tabName) UG.tab = tabName;
     UG.open = true;
+    window.__ND_UG_OPEN = true;
+    // Полностью ставим на паузу фон карты и WebGL-шейдеры — убирает любые лаги в Подполье!
+    window.NDMap?.setActive?.(false);
+    const ND = getND();
+    if (ND?.cv) window.NDShaders?.hide?.(ND.cv);
     document.getElementById('ugOverlay').classList.remove('hidden');
     updateFabVisibility();
     renderUnderground();
-    setTimeout(drawUgCanvas, 40);
-    setTimeout(drawUgCanvas, 260);
+    requestAnimationFrame(drawUgCanvas);
   }
 
   function closeUnderground() {
     UG.open = false;
+    window.__ND_UG_OPEN = false;
     document.getElementById('ugOverlay')?.classList.add('hidden');
+    const ND = getND();
+    if (ND?.RT?.mode === 'map' && !ND.RT.garOpen) window.NDMap?.setActive?.(true);
     updateFabVisibility();
   }
 
@@ -490,6 +530,161 @@
     return true;
   }
 
+
+  // =========================================================================
+  // ОТКРЫТИЕ НЕСКОЛЬКИХ КЕЙСОВ СРАЗУ (ДО 5 ЗА РАЗ)
+  // =========================================================================
+  function getCaseDefs() {
+    const raw = window.NDData?.CASES;
+    if (Array.isArray(raw) && raw.length) {
+      return raw.map((c, idx) => ({
+        idx,
+        name: c.n || c.name || ('Кейс #' + (idx + 1)),
+        pr: Number(c.pr ?? c.price ?? (15000 * Math.pow(3, idx))) || 15000,
+        col: c.col || ['#60a5fa', '#a855f7', '#f59e0b', '#ef4444'][idx % 4]
+      }));
+    }
+    return [
+      { idx: 0, name: 'Уличный кейс',   pr: 15000,  col: '#60a5fa' },
+      { idx: 1, name: 'Про-кейс',       pr: 55000,  col: '#a855f7' },
+      { idx: 2, name: 'Кейс Синдиката', pr: 185000, col: '#f59e0b' },
+      { idx: 3, name: 'Легендарный',    pr: 520000, col: '#ef4444' }
+    ];
+  }
+
+  function rollSingleCaseReward(caseIdx, caseDef) {
+    const ND = getND(), S = ND.S, cars = getCars(), fmt = ND.fmt$;
+    const basePr = Math.max(10000, caseDef.pr || 25000);
+    const tier = Math.max(0, caseIdx);
+    const r = Math.random();
+
+    // 1. Редкая машина (шанс 12%..22% в зависимости от тира кейса)
+    if (r < 0.12 + Math.min(0.10, tier * 0.03) && cars.length) {
+      const minPr = tier === 0 ? 15000 : (tier === 1 ? 85000 : (tier === 2 ? 320000 : 1200000));
+      const maxPr = tier === 0 ? 160000 : (tier === 1 ? 680000 : (tier === 2 ? 3200000 : 9500000));
+      const pool = cars.map((c, i) => ({ c, i })).filter(x => x.c && !x.c.isSpeedKing && (x.c.pr || 0) >= minPr && (x.c.pr || 0) <= maxPr);
+      const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : { c: cars[Math.floor(Math.random() * Math.min(cars.length - 1, 30))], i: 0 };
+      if (S.o[pick.i]) {
+        const comp = Math.round((pick.c.pr || basePr) * 0.55);
+        S.cash += comp;
+        return { rarity: 'ЭПИК', col: '#a855f7', title: pick.c.n + ' (ДУБЛЬ)', sub: '+' + fmt(comp, true) };
+      }
+      S.o[pick.i] = 1;
+      return { rarity: 'ЛЕГЕНДА', col: '#f59e0b', title: pick.c.n, sub: 'НОВОЕ АВТО В ГАРАЖ!' };
+    }
+
+    // 2. Деталь тюнинга на склад S.inv (шанс 42%)
+    if (r < 0.56) {
+      const uNames = ['Блок цилиндров', 'Турбокомпрессор', 'Спортивные слики', 'Облегчённый кузов', 'Система N2O', 'Карбон-тормоза', 'Спорт-КПП', 'Винтовая подвеска'];
+      const u = Math.floor(Math.random() * uNames.length);
+      const partTier = Math.min(3, tier + (Math.random() < 0.3 ? 1 : 0));
+      const rarNames = ['ОБЫЧНАЯ', 'РЕДКАЯ', 'ЭПИК', 'ЛЕГЕНДА'];
+      const rarCols = ['#94a3b8', '#38bdf8', '#a855f7', '#f59e0b'];
+      const sell = Math.round(basePr * (0.28 + partTier * 0.24));
+      const pName = `${uNames[u]} [${rarNames[partTier]}]`;
+      if (!Array.isArray(S.inv)) S.inv = [];
+      S.inv.push({ kind: 'part', id: Date.now() + Math.random(), u, tier: partTier, name: pName, sell });
+      return { rarity: rarNames[partTier], col: rarCols[partTier], title: uNames[u], sub: `На склад (цена ${fmt(sell, true)})` };
+    }
+
+    // 3. Крупный кэш + репутация
+    const cashMul = r > 0.90 ? (1.8 + Math.random() * 1.4) : (0.55 + Math.random() * 0.95);
+    const cashGain = Math.round(basePr * cashMul);
+    const repGain = Math.round(6 + tier * 8 + Math.random() * 10);
+    S.cash += cashGain;
+    S.rep = (S.rep || 0) + repGain;
+    const isJackpot = cashMul >= 1.8;
+    return {
+      rarity: isJackpot ? 'ДЖЕКПОТ' : 'КЭШ',
+      col: isJackpot ? '#38e89b' : '#60a5fa',
+      title: '+' + fmt(cashGain, true),
+      sub: `+★${repGain} репутации`
+    };
+  }
+
+  function openMultipleCases(caseIdx, count) {
+    const ND = getND(); if (!ND?.S) return;
+    const S = ND.S;
+    const qty = Math.max(1, Math.min(5, Number(count) || 1));
+    const defs = getCaseDefs();
+    const def = defs[caseIdx] || defs[0];
+    if (!S.cases || typeof S.cases !== 'object') S.cases = {};
+    const have = Math.max(0, Number(S.cases[caseIdx]) || 0);
+    const needBuy = Math.max(0, qty - have);
+    const buyCost = needBuy * def.pr;
+
+    if (needBuy > 0 && S.cash < buyCost) {
+      ND.say(`НЕ ХВАТАЕТ НА ×${qty}: НУЖНО ${ND.fmt$(buyCost, true)}`, 1.8);
+      return;
+    }
+    if (needBuy > 0) S.cash -= buyCost;
+    S.cases[caseIdx] = Math.max(0, have - qty);
+
+    const drops = [];
+    for (let k = 0; k < qty; k++) {
+      drops.push(rollSingleCaseReward(caseIdx, def));
+    }
+    ND.save();
+    window.NDAudio?.beep?.(920, 0.16, 'triangle', 0.09);
+    showMultiCaseResultModal(def, qty, drops, buyCost);
+    rerenderActive();
+    ND.ui?.();
+  }
+
+  function showMultiCaseResultModal(def, qty, drops, spent) {
+    let ov = document.getElementById('mcResOverlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'mcResOverlay';
+      ov.className = 'hub-overlay';
+      ov.style.zIndex = '110';
+      document.body.appendChild(ov);
+    }
+    const fmt = getND()?.fmt$ || (v => '$' + v);
+    ov.classList.remove('hidden');
+    ov.innerHTML = `
+      <div class="hub-modal" style="max-width:440px">
+        <div class="hub-head">
+          <div><h2>ОТКРЫТО: ${def.name} ×${qty}</h2><div class="m mono">${spent > 0 ? 'Докуплено на ' + fmt(spent, true) : 'Из твоего инвентаря'}</div></div>
+          <button class="b" id="mcResClose" style="padding:5px 10px">✕</button>
+        </div>
+        <div class="hub-body">
+          <div class="mc-res-grid">
+            ${drops.map((dr, i) => `<div class="mc-drop" style="border-color:${dr.col}">
+              <span style="color:${dr.col};font-weight:800">#${i + 1} · ${dr.rarity}</span>
+              <b>${dr.title}</b>
+              <span class="m">${dr.sub}</span>
+            </div>`).join('')}
+          </div>
+          <button class="b go" id="mcResOk">ЗАБРАТЬ ВСЁ ✓</button>
+        </div>
+      </div>`;
+    const close = () => ov.classList.add('hidden');
+    ov.querySelector('#mcResClose').onclick = close;
+    ov.querySelector('#mcResOk').onclick = close;
+    ov.onclick = e => { if (e.target === ov) close(); };
+  }
+
+  function buildMultiCaseSectionHtml() {
+    const ND = getND(), S = ND?.S, fmt = ND?.fmt$ || (v => '$' + v);
+    if (!S) return '';
+    const defs = getCaseDefs();
+    return `<div class="hub-sec"><h3>📦 МУЛЬТИ-ОТКРЫТИЕ КЕЙСОВ (ДО ×5 ЗА РАЗ)</h3>` +
+      defs.map(c => {
+        const have = Math.max(0, Number(S.cases?.[c.idx]) || 0);
+        return `<div class="hub-card" style="border-color:${c.col}55">
+          <div class="row"><b style="color:${c.col}">${c.name}</b><span class="badge mono">ЕСТЬ: ${have} · ${fmt(c.pr, true)}</span></div>
+          <div class="mc-qty-row">
+            ${[1, 2, 3, 4, 5].map(q => {
+              const need = Math.max(0, q - have), cost = need * c.pr;
+              const dis = need > 0 && S.cash < cost;
+              return `<button class="b ${have >= q ? 'go' : 'on'}" data-ha="opencase" data-ci="${c.idx}" data-qty="${q}" ${dis ? 'disabled' : ''}>×${q}</button>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }).join('') + `</div>`;
+  }
+
   // ===== ОТРИСОВКА ЛОКАЦИИ «ПОДПОЛЬНАЯ МАСТЕРСКАЯ И СВАЛКА» =====
   function renderUnderground() {
     const ND = getND(), E = ensureExpState(), exp = getExp(), body = document.getElementById('ugBody');
@@ -513,7 +708,18 @@
 
     if (UG.tab === 'mechanic') {
       const tt = exp.TRUST_TUNE || { cost: 45000, successChance: 0.65, rebuildCost: 65000 }, chip = q.chipped || 0;
-      h += `<div class="hub-sec"><h3>ПОДПОЛЬНЫЙ ТЮНИНГ НА ДОВЕРИИ (${curCar.n})</h3>
+      const hyp = exp.UG_HYPER_UPGRADE || { cost: 4500000000, addHp: 500 };
+      const curUgHp = Number(q.ugBonusHp) || 0;
+      const hasHyper = curUgHp >= hyp.addHp;
+      const curTotalHp = ND.stats(S.cur).hp;
+      h += `<div class="hub-sec"><h3>⚡ ПОДПОЛЬНЫЙ ФОРСАЖ +${hyp.addHp} Л.С. (ЛЮБОЕ АВТО)</h3>
+        <div class="hub-card" style="border-color:${hasHyper ? '#3fb977' : '#f59e0b'};background:linear-gradient(180deg,#1c1614,#121016)">
+          <div class="row"><b style="color:#fde68a">${curCar.n} · Сейчас ${curTotalHp} л.с.</b><span class="badge mono" style="color:${hasHyper ? '#6ee0a0' : '#f59e0b'}">${hasHyper ? '+' + curUgHp + ' Л.С. ✓' : '$4.50B'}</span></div>
+          <div class="m">Секретная доработка мотора на любую машину в гараже — навсегда даёт <b>+${hyp.addHp} л.с.</b> поверх всех лимитов класса.</div>
+          <button class="b ${hasHyper ? 'on' : 'go'}" data-ha="ughyper" ${hasHyper || S.cash < hyp.cost ? 'disabled' : ''}>${hasHyper ? 'ФОРСАЖ +500 Л.С. УСТАНОВЛЕН ✓' : 'УСТАНОВИТЬ +500 Л.С. · ' + fmt(hyp.cost, true)}</button>
+        </div>
+      </div>
+      <div class="hub-sec"><h3>ПОДПОЛЬНЫЙ ТЮНИНГ НА ДОВЕРИИ (${curCar.n})</h3>
         <div class="hub-card" style="border-color:${chip === 1 ? '#3fb977' : (chip === -1 ? '#c93446' : '#3d242e')}">
           <div class="row"><b>Прошивка мозгов без стенда</b><span class="badge mono">${chip === 1 ? 'CHIPPED +6%' : (chip === -1 ? 'МОТОР УЛОЖЕН -20%' : 'СТОК')}</span></div>
           <div class="m">65% шанс выжать +6% сверх лимита класса. 35% шанс положить мотор до капиталки.</div>
@@ -537,7 +743,7 @@
     if (UG.tab === 'market') {
       const curLoan = Math.round((curCar.pr || 0) * 0.6), ownedCnt = Object.keys(S.o || {}).filter(k => S.o[k]).length;
       const cdMin = Math.max(0, Math.ceil((E.sabotageLast + 3600000 - Date.now()) / 60000));
-      h += `<div class="hub-sec"><h3>ЧЁРНЫЙ РЫНОК (НОМЕРНЫЕ ДЕТАЛИ)</h3>` + (exp.SERIAL_PARTS || []).map(sp => {
+      h += buildMultiCaseSectionHtml() + `<div class="hub-sec"><h3>ЧЁРНЫЙ РЫНОК (НОМЕРНЫЕ ДЕТАЛИ)</h3>` + (exp.SERIAL_PARTS || []).map(sp => {
         const sold = E.serialOwned.filter(x => x.id === sp.id).length;
         return `<div class="hub-card"><div class="row"><b style="color:${sp.col}">${sp.name}</b><span class="badge mono">#${sold + 1}/${sp.maxEdition}</span></div><button class="b go" data-ha="buyserial" data-v="${sp.id}" ${sold >= sp.maxEdition || S.cash < sp.pr ? 'disabled' : ''}>${sold >= sp.maxEdition ? 'РАСПРОДАНО' : fmt(sp.pr, true)}</button></div>`;
       }).join('') + `</div>
@@ -589,7 +795,8 @@
           const t = GLOBAL.territories[dk];
           const isMe = t && String(t.ownerNick || '').toLowerCase() === String(S.nick || '').toLowerCase();
           const holderLbl = t ? `${t.ownerClan ? '[' + t.ownerClan + '] ' : ''}${t.ownerNick}` : 'СВОБОДЕН';
-          const subCar = t ? `${(cars[t.car]?.n || 'Авто').slice(0, 12)} · ${t.hp || 200}л.с.` : 'Займи первым!';
+          const hasGh = !!(t && (t.hasGhost || (Array.isArray(t.ghost) && t.ghost.length >= 2)));
+          const subCar = t ? `${(cars[t.car]?.n || 'Авто').slice(0, 11)} · ${t.bestTime ? Number(t.bestTime).toFixed(2) + 'с' : (t.hp + 'л.с.')}${hasGh ? ' 🎬' : ''}` : 'Пусто · Запиши заезд!';
           return `<div class="hub-card" style="padding:7px;border-color:${isMe ? '#ebb434' : (t ? '#3b2430' : '#252e42')}">
             <div class="row"><b style="font-size:10px">${d.n}</b><span class="mono" style="font-size:8px;color:${isMe ? '#ebb434' : (t ? '#ff8a96' : '#6ee0a0')}">${t ? '👑 ' + holderLbl.slice(0, 11) : 'ПУСТО'}</span></div>
             <div class="m mono" style="font-size:8.5px">${subCar}</div>
@@ -727,18 +934,59 @@
       });
       if (tot > 0) { S.cash += tot; ND.save(); ND.say('+' + ND.fmt$(tot, true), 1.8); rerenderActive(); } return;
     }
+    if (code === 'ughyper') {
+      const hyp = exp.UG_HYPER_UPGRADE || { cost: 4500000000, addHp: 500 };
+      if ((Number(q.ugBonusHp) || 0) >= hyp.addHp || S.cash < hyp.cost) return;
+      S.cash -= hyp.cost;
+      q.ugBonusHp = hyp.addHp;
+      if (q.u) {
+        try { Object.defineProperty(q.u, '_ugBonusHp', { value: hyp.addHp, writable: true, enumerable: false, configurable: true }); } catch {}
+      }
+      ND.save();
+      window.NDAudio?.beep?.(980, 0.22, 'triangle', 0.1);
+      ND.say(`ПОДПОЛЬНЫЙ ФОРСАЖ! ${cars[S.cur]?.n || 'АВТО'} +${hyp.addHp} Л.С.!`, 2.6);
+      rerenderActive();
+      ND.ui?.();
+      return;
+    }
+    if (code === 'opencase') {
+      openMultipleCases(Number(btn.dataset.ci), Number(btn.dataset.qty));
+      return;
+    }
     if (code === 'kingchal') {
       const dk = Number(btn.dataset.v);
       const holder = GLOBAL.territories[dk];
       closeHub(); closeUnderground();
-      launchTrackedRace({
-        tag: 'king', dk,
-        name: holder ? `Трон ${getDist(dk).n}: ${holder.ownerNick}` : `Захват: ${getDist(dk).n}`,
-        oppCar: holder ? holder.car : undefined,
-        oppCol: holder ? holder.col : undefined,
-        oppHp: holder ? Math.max(holder.hp || 200, Math.round(ND.stats(S.cur).hp * 0.96)) : undefined,
-        hpMul: 1.05, prize: Math.round(ND.streetBasePrize(dk) * 2.0), dist: 402
-      });
+      if (!holder) {
+        // ПУСТАЯ ТЕРРИТОРИЯ: соло-заезд с записью призрака (проехал 402м — район твой!)
+        window.NDExpCore?.setActiveGhost?.(null);
+        pendingSpecial = { tag: 'king_empty', dk };
+        const maxDk = Math.max(0, (window.NDData?.DIST?.length || 8) - 1);
+        ND.say(`ЗАХВАТ ${getDist(dk).n.toUpperCase()}: ПРОЕДЬ 402м, ТВОЙ ЗАЕЗД ЗАПИШЕТСЯ ДЛЯ ЗАЩИТЫ!`, 2.4);
+        ND.startRace(null, {
+          ta: 1,
+          name: `Захват: ${getDist(dk).n}`,
+          car: 0, hp: 100,
+          prize: Math.round(ND.streetBasePrize(dk) * 1.5),
+          dist: 402, wet: 0, dk: Math.min(maxDk, dk)
+        });
+      } else {
+        // ЗАНЯТАЯ ТЕРРИТОРИЯ: заезд строго против реальной записи (призрака) владельца!
+        window.NDExpCore?.setActiveGhost?.(holder);
+        pendingSpecial = { tag: 'king_take', dk, holderTime: Number(holder.bestTime) || 0, holderNick: holder.ownerNick };
+        const maxDk = Math.max(0, (window.NDData?.DIST?.length || 8) - 1);
+        const oppCi = Math.max(0, Math.min(cars.length - 1, Number(holder.car) || 0));
+        ND.say(`ЗАЕЗД ПРОТИВ ЗАПИСИ ${holder.ownerNick} (${holder.bestTime ? Number(holder.bestTime).toFixed(2) + 'с' : ''})!`, 2.4);
+        ND.startRace(null, {
+          name: `Запись: ${holder.ownerNick}`,
+          car: oppCi,
+          oppCol: holder.col || 0,
+          oppExt: holder.ext || {},
+          hp: Math.max(95, Number(holder.hp) || 200),
+          prize: Math.round(ND.streetBasePrize(dk) * 2.2),
+          dist: 402, wet: 0, dk: Math.min(maxDk, dk)
+        });
+      }
       return;
     }
     if (code === 'seasonok') { const sc = (exp.SEASON_CONTRACTS || []).find(x => x.id === btn.dataset.v); if (!sc || E.seasonDone[sc.id]) return; E.seasonDone[sc.id] = 1; S.cash += sc.prize; S.rep += 35; ND.save(); rerenderActive(); return; }
@@ -792,26 +1040,35 @@
     }
     if (!pendingSpecial) { ND.save(); return; }
     const sp = pendingSpecial; pendingSpecial = null;
-    if (sp.tag === 'king' && res.win) {
+    const rec = window.NDExpCore?.getLastGhost?.() || { samples: [], finishT: 0 };
+    const runTime = +(Math.max(2.2, Number(res.my) || Number(rec.finishT) || 12.5)).toFixed(3);
+    const beatGhost = sp.tag === 'king_empty'
+      ? (!res.forfeit && runTime > 1 && runTime < 60)
+      : (sp.tag === 'king_take' && (res.win || (sp.holderTime > 0 && runTime < sp.holderTime)));
+
+    if ((sp.tag === 'king_empty' || sp.tag === 'king_take' || sp.tag === 'king') && beatGhost) {
       const myHp = ND.stats(S.cur).hp, q = ND.st(S.cur);
-      // Отправляем глобальный захват территории на сервер — увидят ВСЕ игроки!
+      const tgUserId = window.Telegram?.WebApp?.initDataUnsafe?.user?.id || '';
       window.NDWsSend?.({
         t: 'terr_claim',
         dk: sp.dk,
-        time: res.my || 11.5,
+        time: runTime,
         hp: myHp,
         car: S.cur,
         col: q.c || 0,
-        profile: { nick: S.nick, clan: S.clan?.tag || '', clanCol: S.clan?.col || '#9e2634', car: S.cur, hp: myHp }
+        ext: q.ext || {},
+        ghost: rec.samples,
+        profile: { tgId: tgUserId ? String(tgUserId) : undefined, nick: S.nick, clan: S.clan?.tag || '', clanCol: S.clan?.col || '#9e2634', car: S.cur, hp: myHp }
       });
-      // Локально применяем сразу до ответа сервера
       GLOBAL.territories[sp.dk] = {
         dk: sp.dk, ownerNick: S.nick, ownerClan: S.clan?.tag || '', ownerClanCol: S.clan?.col || '#9e2634',
-        hp: myHp, bestTime: res.my || 11.5, car: S.cur, col: q.c || 0, capturedAt: Date.now()
+        hp: myHp, bestTime: runTime, car: S.cur, col: q.c || 0, ext: q.ext || {}, ghost: rec.samples, hasGhost: rec.samples.length >= 2, capturedAt: Date.now()
       };
       try { localStorage.setItem(TERR_CACHE_KEY, JSON.stringify(GLOBAL.territories)); } catch {}
-      addLegend(sp.dk, 'king', `${S.nick} захватил район ${getDist(sp.dk).n}!`);
-      ND.say(`ТЫ ЗАХВАТИЛ РАЙОН ${getDist(sp.dk).n.toUpperCase()} ДЛЯ ВСЕХ ИГРОКОВ!`, 2.6);
+      addLegend(sp.dk, 'king', `${S.nick} захватил ${getDist(sp.dk).n} (${runTime.toFixed(2)}с · запись сохранена)!`);
+      ND.say(`РАЙОН ${getDist(sp.dk).n.toUpperCase()} ТВОЙ (${runTime.toFixed(2)}с)! ТВОЙ ЗАЕЗД ЗАПИСАН!`, 2.8);
+    } else if (sp.tag === 'king_take') {
+      ND.say(`НЕ ОБОГНАЛ ЗАПИСЬ ${sp.holderNick || 'ВЛАДЕЛЬЦА'} (${sp.holderTime ? sp.holderTime.toFixed(2) + 'с' : ''})!`, 2.4);
     } else if (sp.tag === 'tourney' && HUB.tourney) {
       if (res.win) { if (HUB.tourney.round >= HUB.tourney.rounds) { ND.say('ЧЕМПИОН ТУРНИРА!', 2.4); HUB.tourney = null; } else HUB.tourney.round++; }
       else HUB.tourney = null;
@@ -843,9 +1100,9 @@
     const rp = document.getElementById('racePanel');
     if (rp) new MutationObserver(() => checkFinish()).observe(rp, { childList: true });
 
-    setInterval(() => { syncOfflineLeaderboard(); updateFabVisibility(); }, 2500);
+    setInterval(() => { if (!UG.open) { syncOfflineLeaderboard(); updateFabVisibility(); } }, 12000);
     setInterval(() => { pushMyClanToServer(); }, 20000);
-    window.NDHub = { open: openHub, close: closeHub, openUnderground, closeUnderground };
+    window.NDHub = { open: openHub, close: closeHub, openUnderground, closeUnderground, openMultipleCases, onRaceFinishCheck: checkFinish };
   }
 
   install();
