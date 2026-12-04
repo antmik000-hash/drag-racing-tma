@@ -770,20 +770,15 @@
   // =========================================================================
   // 6. КЕЙСЕР — СТАРЫЕ АВТО-КЕЙСЫ (ТОЛЬКО МАШИНЫ, СНАЧАЛА ТЕНЬ -> РЕДКОСТЬ -> МАШИНА)
   // =========================================================================
+  // Настоящий рандомайзер редкостей (честная казино-экономика: чаще обычный дроп ниже цены кейса,
+  // а Эпик / Легенда / Мифик — реально редкий и ценный занос!)
   const RARITY_TIERS = [
-    { id: 'common', label: 'ОБЫЧНАЯ',     col: '#4da3ff', glow: 'rgba(77,163,255,0.45)',  minRatio: 0 },
-    { id: 'rare',   label: 'РЕДКАЯ',      col: '#3cc47c', glow: 'rgba(60,196,124,0.48)',  minRatio: 0.95 },
-    { id: 'epic',   label: 'ЭПИЧЕСКАЯ',   col: '#a36bf5', glow: 'rgba(163,107,245,0.52)', minRatio: 1.45 },
-    { id: 'legend', label: 'ЛЕГЕНДАРНАЯ', col: '#e5a443', glow: 'rgba(229,164,67,0.58)',  minRatio: 2.20 },
-    { id: 'mythic', label: 'МИФИЧЕСКАЯ',  col: '#ff3b52', glow: 'rgba(255,59,82,0.65)',   minRatio: 3.40 }
+    { id: 'common', label: 'ОБЫЧНАЯ',     chance: 0.620, minMul: 0.14, maxMul: 0.56, col: '#4da3ff', glow: 'rgba(77,163,255,0.45)'  },
+    { id: 'rare',   label: 'РЕДКАЯ',      chance: 0.240, minMul: 0.58, maxMul: 1.04, col: '#3cc47c', glow: 'rgba(60,196,124,0.48)'  },
+    { id: 'epic',   label: 'ЭПИЧЕСКАЯ',   chance: 0.095, minMul: 1.10, maxMul: 1.95, col: '#a36bf5', glow: 'rgba(163,107,245,0.52)' },
+    { id: 'legend', label: 'ЛЕГЕНДАРНАЯ', chance: 0.038, minMul: 2.05, maxMul: 3.90, col: '#e5a443', glow: 'rgba(229,164,67,0.58)'  },
+    { id: 'mythic', label: 'МИФИЧЕСКАЯ',  chance: 0.007, minMul: 4.00, maxMul: 99.0, col: '#ff3b52', glow: 'rgba(255,59,82,0.68)'   }
   ];
-
-  function getRarityForCar(carPrice, casePrice) {
-    const ratio = (Number(carPrice) || 0) / Math.max(1000, Number(casePrice) || 100000);
-    let tier = RARITY_TIERS[0];
-    for (const t of RARITY_TIERS) if (ratio >= t.minRatio) tier = t;
-    return tier;
-  }
 
   function getCarOnlyCasesList() {
     const raw = Array.isArray(window.NDData?.CASES) ? window.NDData.CASES : [];
@@ -796,42 +791,37 @@
       {
         id: 'car_street', saveIdx: -1,
         name: 'УЛИЧНЫЙ АВТО-КЕЙС',
-        price: 45000,
+        price: 55000,
         accent: '#4da3ff',
-        minCarPr: 20000, maxCarPr: 220000,
-        desc: 'Только автомобили класса C–B. Хороший шанс окупить ставку.'
+        desc: 'Только машины (классы D–A). Рандомайзер редкостей от Обычной до Мифической.'
       },
       {
         id: 'car_auto', saveIdx: 3,
         name: String(autoRaw.n || 'АВТО-КЕЙС').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim(),
         price: autoPrice,
         accent: '#3cc47c',
-        minCarPr: 90000, maxCarPr: 1200000,
-        desc: 'Только автомобили класса B–S. Использует ваши накопленные Авто-кейсы.'
+        desc: 'Только машины (классы C–S). Использует ваши накопленные Авто-кейсы.'
       },
       {
         id: 'car_sport', saveIdx: -1,
         name: 'СПОРТ-КОНТЕЙНЕР',
-        price: 650000,
+        price: 750000,
         accent: '#a36bf5',
-        minCarPr: 350000, maxCarPr: 3800000,
-        desc: 'Только спорткары и JDM-легенды класса A–S с высоким шансом окупа.'
+        desc: 'Только спорткары и купе (классы B–X). Реальный риск и редкие джекпоты.'
       },
       {
         id: 'car_super', saveIdx: -1,
         name: 'СУПЕРКАР-КОНТЕЙНЕР',
-        price: 3500000,
+        price: 3800000,
         accent: '#e5a443',
-        minCarPr: 1800000, maxCarPr: 16000000,
-        desc: 'Только суперкары класса S–X. Высокая стоимость выкупа дубликатов.'
+        desc: 'Только суперкары (классы A–X). Высокий риск, шанс выбить флагман.'
       },
       {
         id: 'car_hyper', saveIdx: 4,
         name: String(hyperRaw.n || 'ГИПЕР-КЕЙС').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim(),
         price: hyperPrice,
         accent: '#ff3b52',
-        minCarPr: 8000000, maxCarPr: 99999999999,
-        desc: 'Только элитные гиперкары и редчайшие флагманы класса X.'
+        desc: 'Только элитные гиперкары. Мифический дроп (0.7%) — топ-суперкары игры.'
       }
     ];
   }
@@ -840,39 +830,45 @@
     const cars = getCars();
     const isMoto = car => /moto|байк|мото|kawasaki|yamaha|ducati|hayabusa|harley|h2r/i.test((car?.n || '') + ' ' + (car?.cat || '') + ' ' + (car?.t || ''));
     const allValid = cars
-      .map((c, idx) => ({ c, idx, pr: Number(c?.pr) || 15000 }))
-      .filter(x => x.c && !x.c.isSpeedKing && !isMoto(x.c));
+      .map((c, idx) => ({ c, idx, pr: Number(c?.pr) || 12000 }))
+      .filter(x => x.c && !x.c.isSpeedKing && !isMoto(x.c))
+      .sort((a, b) => a.pr - b.pr);
 
-    let pool = allValid.filter(x => x.pr >= cm.minCarPr && x.pr <= cm.maxCarPr);
-    if (pool.length < 3) {
-      // Если в каталоге мало машин именно в этом окне цен — берём ближайшие самые дорогие/подходящие
-      const sorted = [...allValid].sort((a, b) => Math.abs(a.pr - cm.price * 1.15) - Math.abs(b.pr - cm.price * 1.15));
-      pool = sorted.slice(0, Math.min(12, sorted.length));
-    }
-    if (!pool.length) pool = [{ c: cars[0] || { n: 'Авто', hp: 120, pr: cm.price }, idx: 0, pr: cm.price }];
-
-    // Честное распределение с реальным шансом окупаемости:
-    // ~42% — солидные авто около цены кейса (0.7–1.2x), ~38% — уверенный окуп (1.2–2.2x), ~20% — жирный джекпот (2.2x+)
-    pool.sort((a, b) => a.pr - b.pr);
-    const n = pool.length;
-    const roll = Math.random();
-    let pick;
-    if (roll > 0.80 && n >= 3) {
-      // Топ 25% пула (Эпик / Легенда / Мифик)
-      const start = Math.floor(n * 0.72);
-      pick = pool[start + Math.floor(Math.random() * Math.max(1, n - start))];
-    } else if (roll > 0.42 && n >= 2) {
-      // Середина пула (Редкая / Эпик — окуп!)
-      const s = Math.floor(n * 0.35), e = Math.max(s + 1, Math.floor(n * 0.78));
-      pick = pool[s + Math.floor(Math.random() * (e - s))];
-    } else {
-      // Базовая часть пула
-      const e = Math.max(1, Math.ceil(n * 0.45));
-      pick = pool[Math.floor(Math.random() * e)];
+    // 1. Честный случайный ролл редкости (казино-вероятности: 62% / 24% / 9.5% / 3.8% / 0.7%)
+    const r = Math.random();
+    let acc = 0;
+    let rarity = RARITY_TIERS[0];
+    for (const t of RARITY_TIERS) {
+      acc += t.chance;
+      if (r <= acc) { rarity = t; break; }
     }
 
-    const rarity = getRarityForCar(pick.pr, cm.price);
-    const sellPrice = Math.max(Math.round(cm.price * 0.55), Math.round(pick.pr * 0.85));
+    // 2. Подбираем пул машин строго по ценовому коридору выпавшей редкости относительно цены кейса
+    const loPr = cm.price * rarity.minMul;
+    const hiPr = cm.price * rarity.maxMul;
+    let pool = allValid.filter(x => x.pr >= loPr && x.pr <= hiPr);
+
+    // Если в точном окне нет машин — берём ближайшие ПО КВАНТИЛЮ редкости, не завышая цену для Common!
+    if (!pool.length && allValid.length) {
+      const targetPr = cm.price * ((rarity.minMul + Math.min(rarity.maxMul, 6.0)) * 0.5);
+      if (rarity.id === 'common') {
+        const cheaper = allValid.filter(x => x.pr < cm.price * 0.75);
+        pool = cheaper.length ? cheaper.slice(-Math.min(10, cheaper.length)) : allValid.slice(0, Math.min(8, allValid.length));
+      } else if (rarity.id === 'mythic' || rarity.id === 'legend') {
+        const expensive = allValid.filter(x => x.pr >= cm.price * 1.4);
+        pool = expensive.length ? expensive : allValid.slice(-Math.min(6, allValid.length));
+      } else {
+        const sortedByDist = [...allValid].sort((a, b) => Math.abs(a.pr - targetPr) - Math.abs(b.pr - targetPr));
+        pool = sortedByDist.slice(0, Math.min(8, sortedByDist.length));
+      }
+    }
+
+    const pick = pool.length
+      ? pool[Math.floor(Math.random() * pool.length)]
+      : { c: cars[0] || { n: 'Авто', hp: 110, pr: 15000 }, idx: 0, pr: 15000 };
+
+    // Честный выкуп 65% от рыночной стоимости выпавшей машины (БЕЗ искусственного пола!)
+    const sellPrice = Math.max(2500, Math.round(pick.pr * 0.65));
     return { carIdx: pick.idx, car: pick.c, price: pick.pr, sellPrice, rarity };
   }
 
@@ -1042,7 +1038,8 @@
   }
 
   function ensurePhoneDom() {
-    document.body.classList.add('nd-clean-hud');
+    const _hs0 = getHomeState();
+    document.body.classList.toggle('nd-clean-hud', !!(_hs0?.hm?.atHome || _hs0?.hm?.inDistrict));
 
     if (!document.getElementById('ndPhoneSvgDefs')) {
       const wrap = document.createElement('div');
@@ -1417,7 +1414,7 @@
               <span class="ph-pill ok">100% АВТО</span>
             </div>
             <div class="ph-mut">${escHtml(cm.desc)}</div>
-            <div class="ph-mut" style="font-size:13px;color:#b8c6de">Анимация контейнера: силуэт машины → вспышка редкости → выкуп 85% или в гараж.</div>
+            <div class="ph-mut" style="font-size:13px;color:#b8c6de">Шансы: Обычная 62% · Редкая 24% · Эпик 9.5% · Легенда 3.8% · Мифик 0.7%. Выкуп дубликата: 65%.</div>
             ${canOpen
               ? `<button class="ph-btn primary" data-pa="case_open" data-v="${selPos}" data-buy="${ownedCnt > 0 ? '0' : '1'}" ${STATE.caseSpinning ? 'disabled' : ''}>
                   ${ownedCnt > 0 ? 'Открыть 1 авто-кейс' : `Купить и открыть · ${fmtCash(cm.price)}`}
@@ -2482,7 +2479,7 @@
 
     if (!window.NDHomeScene && !document.querySelector('script[src*="home_scene.js"]')) {
       const sc = document.createElement('script');
-      sc.src = './home_scene.js?v=40';
+      sc.src = './home_scene.js?v=41';
       document.body.appendChild(sc);
     }
 
@@ -2493,14 +2490,45 @@
       openBrowserTab,
       isOpen: () => STATE.open,
       setHandPhoneMounted: v => { STATE.handPhoneMounted = !!v; updateEdgeVisibility(); },
-      setAtHome: v => {
+      setLocation: loc => {
         const st = ensureState();
-        if (st) {
-          st.hm.atHome = !!v;
-          ND.save();
-          updateEdgeVisibility();
-          if (v) window.NDHomeScene?.show?.();
-          else window.NDHomeScene?.hide?.();
+        if (!st) return;
+        const mode = loc === 'home' ? 'home' : (loc === 'district' ? 'district' : 'global');
+        st.hm.atHome = mode === 'home';
+        st.hm.inDistrict = mode === 'district';
+        ND.save();
+        // На старой 2D глобальной карте ('global') убираем nd-clean-hud, чтобы родная 2D-карта и кнопки работали!
+        document.body.classList.toggle('nd-clean-hud', mode !== 'global');
+        updateEdgeVisibility();
+        if (mode === 'home') {
+          window.NDWorldMap?.hide?.();
+          window.NDMap?.setActive?.(false);
+          window.NDHomeScene?.show?.();
+        } else if (mode === 'district') {
+          window.NDHomeScene?.hide?.();
+          window.NDMap?.setActive?.(false);
+          window.NDWorldMap?.show?.(true);
+        } else {
+          window.NDHomeScene?.hide?.();
+          window.NDWorldMap?.hide?.();
+          if (ND.RT) { ND.RT.garOpen = false; ND.RT.mode = 'map'; }
+          window.NDMap?.setActive?.(true);
+        }
+        window.NDStory?.updateGlobalMapStoryBar?.();
+      },
+      setAtHome: v => {
+        if (v) window.NDPhone?.setLocation?.('home');
+        else {
+          const st = ensureState();
+          if (st) {
+            st.hm.atHome = false;
+            st.hm.inDistrict = false;
+            ND.save();
+            document.body.classList.remove('nd-clean-hud');
+            updateEdgeVisibility();
+            window.NDHomeScene?.hide?.();
+            window.NDStory?.updateGlobalMapStoryBar?.();
+          }
         }
       },
       getHomeState,
