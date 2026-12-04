@@ -183,6 +183,26 @@
         padding:8px 10px;border-radius:9px;background:rgba(148,160,184,.10);
         border:1px solid #2b354b;color:#b2bdd2;font-size:13px;
       }
+      .nd-wmap.is-photo .nd-dist-top,
+      .nd-wmap.is-photo .nd-dist-hud,
+      .nd-wmap.is-photo .nd-dist-ctls,
+      .nd-wmap.is-photo .nd-plot-pop,
+      .nd-wmap.is-photo .nd-dist-act{
+        display:none!important;
+      }
+      .nd-photo-bar{
+        position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom, 0px));
+        transform:translateX(-50%);z-index:80;
+        display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:14px;
+        background:rgba(10,14,22,.88);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.16);
+      }
+      .nd-photo-bar.hidden{display:none!important}
+      .nd-photo-bar.stealth{opacity:.14}
+      .nd-photo-bar button{
+        min-height:38px;padding:0 11px;border-radius:10px;border:1px solid #2b3650;
+        background:#1b2336;color:#f0f3fa;font:600 12.5px/1 "Inter",-apple-system,sans-serif;cursor:pointer;
+      }
+      .nd-photo-bar button.ok{background:#e5a443;border-color:#f2be6b;color:#140e05;font-weight:700}
     `;
     document.head.appendChild(st);
   }
@@ -299,10 +319,20 @@
           <svg viewBox="0 0 24 24"><path d="M4 16v-4l2.2-5h11.6L20 12v4z"/><path d="M7 12h10"/></svg>
           <span>Гараж</span>
         </button>
+        <button class="nd-dist-pill" data-da="photo">
+          <span>Фото</span>
+        </button>
         <button class="nd-dist-pill primary" data-da="global">
           <span>2D-Карта</span>
           <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
         </button>
+      </div>
+      <div class="nd-photo-bar hidden" id="ndDistPhotoBar">
+        <button id="ndDpZOut">Зум −</button>
+        <button id="ndDpZIn">Зум +</button>
+        <button id="ndDpTilt">Ракурс</button>
+        <button id="ndDpClean">Скрыть</button>
+        <button class="ok" id="ndDpExit">Выход</button>
       </div>
 
       <div class="nd-plot-pop hidden" id="ndDistPlotPop"></div>
@@ -342,6 +372,7 @@
       const a = b.dataset.da;
       if (a === 'home') goInsideApartment();
       else if (a === 'garage') goInsideGarage();
+      else if (a === 'photo') setPhotoMode(true);
       else if (a === 'global') goToGlobal2DMap();
     });
 
@@ -362,7 +393,52 @@
       else if (ST.nearTrigger === 'exit') goToGlobal2DMap();
     });
 
-    // Привязка сенсорных кнопок-стрелочек (с поддержкой мультитача)
+    // Фоторежим (зум, панорама пальцем, ракурс)
+    ST.photo = { active: false, zoom: 1.0, tiltIdx: 0, panX: 0, panY: 0, drag: null };
+    const pBar = el.querySelector('#ndDistPhotoBar');
+    function setPhotoMode(on) {
+      ST.photo.active = !!on;
+      if (!on) { ST.photo.zoom = 1.0; ST.photo.tiltIdx = 0; ST.photo.panX = 0; ST.photo.panY = 0; pBar?.classList.remove('stealth'); }
+      el.classList.toggle('is-photo', ST.photo.active);
+      pBar?.classList.toggle('hidden', !ST.photo.active);
+      releaseAllControls();
+    }
+    el.querySelector('#ndDpZIn').onclick = () => { ST.photo.zoom = Math.min(2.1, +(ST.photo.zoom + 0.2).toFixed(2)); };
+    el.querySelector('#ndDpZOut').onclick = () => { ST.photo.zoom = Math.max(0.7, +(ST.photo.zoom - 0.2).toFixed(2)); };
+    el.querySelector('#ndDpTilt').onclick = () => { ST.photo.tiltIdx = (ST.photo.tiltIdx + 1) % 3; };
+    el.querySelector('#ndDpClean').onclick = () => { pBar?.classList.toggle('stealth'); };
+    el.querySelector('#ndDpExit').onclick = () => setPhotoMode(false);
+    ST.canvas.addEventListener('pointerdown', e => {
+      if (!ST.photo.active) return;
+      ST.photo.drag = { id: e.pointerId, lx: e.clientX, ly: e.clientY };
+    });
+    ST.canvas.addEventListener('pointermove', e => {
+      if (!ST.photo.active || !ST.photo.drag || ST.photo.drag.id !== e.pointerId) return;
+      const z = ST.photo.zoom || 1;
+      ST.photo.panX -= (e.clientX - ST.photo.drag.lx) / z;
+      ST.photo.panY -= (e.clientY - ST.photo.drag.ly) / z;
+      ST.photo.drag.lx = e.clientX; ST.photo.drag.ly = e.clientY;
+    });
+    const endPan = e => { if (ST.photo.drag && (!e || ST.photo.drag.id === e.pointerId)) ST.photo.drag = null; };
+    ST.canvas.addEventListener('pointerup', endPan);
+    ST.canvas.addEventListener('pointercancel', endPan);
+
+    // Надёжный мультитач с трекингом по pointerId (газ никогда не залипает!)
+    const heldPtrs = new Map();
+    function releaseAllControls() {
+      heldPtrs.clear();
+      ST.ctl.left = false; ST.ctl.right = false; ST.ctl.gas = false; ST.ctl.brake = false;
+      ST.keys = {};
+      el.querySelectorAll('.nd-arrow-btn.on').forEach(b => b.classList.remove('on'));
+    }
+    const syncHeldState = () => {
+      ST.ctl.left = false; ST.ctl.right = false; ST.ctl.gas = false; ST.ctl.brake = false;
+      heldPtrs.forEach(({ prop }) => { ST.ctl[prop] = true; });
+      el.querySelector('#ndDLeft')?.classList.toggle('on', ST.ctl.left);
+      el.querySelector('#ndDRight')?.classList.toggle('on', ST.ctl.right);
+      el.querySelector('#ndDGas')?.classList.toggle('on', ST.ctl.gas);
+      el.querySelector('#ndDBrk')?.classList.toggle('on', ST.ctl.brake);
+    };
     const bindHold = (id, prop) => {
       const b = el.querySelector('#' + id);
       if (!b) return;
@@ -370,16 +446,26 @@
         e.preventDefault();
         window.NDAudio?.init?.();
         try { b.setPointerCapture(e.pointerId); } catch {}
-        ST.ctl[prop] = true;
-        b.classList.add('on');
-      });
-      const rel = () => { ST.ctl[prop] = false; b.classList.remove('on'); };
+        heldPtrs.set(e.pointerId, { prop, b });
+        syncHeldState();
+      }, { passive: false });
+      const rel = e => {
+        if (e && e.pointerId != null) heldPtrs.delete(e.pointerId);
+        syncHeldState();
+      };
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => b.addEventListener(ev, rel));
     };
     bindHold('ndDLeft', 'left');
     bindHold('ndDRight', 'right');
     bindHold('ndDGas', 'gas');
     bindHold('ndDBrk', 'brake');
+
+    window.addEventListener('pointerup', e => { if (heldPtrs.delete(e.pointerId)) syncHeldState(); }, { capture: true, passive: true });
+    window.addEventListener('pointercancel', e => { if (heldPtrs.delete(e.pointerId)) syncHeldState(); }, { capture: true, passive: true });
+    window.addEventListener('touchend', e => { if (!e.touches || e.touches.length === 0) releaseAllControls(); }, { passive: true });
+    window.addEventListener('touchcancel', releaseAllControls, { passive: true });
+    window.addEventListener('blur', releaseAllControls);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAllControls(); });
 
     // Поддержка клавиатуры на ПК (стрелочки и WASD)
     window.addEventListener('keydown', e => { if (ST.visible) ST.keys[e.code] = true; });
@@ -637,11 +723,24 @@
   }
 
   // 2.5D проекция с фиксированным комфортным масштабом
-  const TILT = 0.80;
+  let TILT = 0.80;
+  let _wmLampCv = null;
+  function getWmLampSprite() {
+    if (_wmLampCv) return _wmLampCv;
+    const cn = document.createElement('canvas'); cn.width = cn.height = 96;
+    const lx = cn.getContext('2d');
+    const lg = lx.createRadialGradient(48, 48, 2, 48, 48, 44);
+    lg.addColorStop(0, 'rgba(255,212,135,0.24)'); lg.addColorStop(1, 'rgba(255,212,135,0)');
+    lx.fillStyle = lg; lx.fillRect(0, 0, 96, 96);
+    _wmLampCv = cn;
+    return cn;
+  }
   function toScr(wx, wy, z = 0) {
+    const px = ST.photo?.active ? ST.photo.panX : 0;
+    const py = ST.photo?.active ? ST.photo.panY : 0;
     return {
-      x: window.innerWidth * 0.5 + (wx - ST.cam.x),
-      y: window.innerHeight * 0.50 + (wy - ST.cam.y) * TILT - z
+      x: window.innerWidth * 0.5 + (wx - (ST.cam.x + px)),
+      y: window.innerHeight * 0.50 + (wy - (ST.cam.y + py)) * TILT - z
     };
   }
 
@@ -832,7 +931,14 @@
     const W = window.innerWidth, H = window.innerHeight;
     const tw = Math.round(W * dpr), th = Math.round(H * dpr);
     if (cv.width !== tw || cv.height !== th) { cv.width = tw; cv.height = th; }
+    TILT = ST.photo?.active ? [0.80, 0.64, 0.94][ST.photo.tiltIdx || 0] : 0.80;
+    const pz = ST.photo?.active ? (ST.photo.zoom || 1) : 1;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (pz !== 1) {
+      g.translate(W * 0.5, H * 0.5);
+      g.scale(pz, pz);
+      g.translate(-W * 0.5, -H * 0.5);
+    }
 
     const now = performance.now() * 0.001;
 
@@ -905,13 +1011,12 @@
       g.fillText('Сюжет, районы и гонки', pa.x + EXIT_ARCH.w * 0.5, pa.y + ah * 0.66);
     }
 
-    // 5. Тёплые световые пятна уличных фонарей
+    // 5. Тёплые световые пятна уличных фонарей (кэш-спрайт)
+    const lampSp = getWmLampSprite();
     for (const [lx, ly] of LAMPS) {
       const lp = toScr(lx, ly);
       if (lp.x < -70 || lp.x > W + 70 || lp.y < -70 || lp.y > H + 70) continue;
-      const lg = g.createRadialGradient(lp.x, lp.y, 2, lp.x, lp.y, 44);
-      lg.addColorStop(0, 'rgba(255,212,135,0.22)'); lg.addColorStop(1, 'rgba(255,212,135,0)');
-      g.fillStyle = lg; g.beginPath(); g.arc(lp.x, lp.y, 44, 0, Math.PI * 2); g.fill();
+      g.drawImage(lampSp, lp.x - 48, lp.y - 48, 96, 96);
       g.fillStyle = '#ffe2a6'; g.beginPath(); g.arc(lp.x, lp.y - 18, 2.5, 0, Math.PI * 2); g.fill();
     }
 
@@ -927,6 +1032,27 @@
       if (tp.x < -40 || tp.x > W + 40 || tp.y < -40 || tp.y > H + 40) continue;
       drawItems.push({ y: ty, kind: 'tree', tx, ty });
     }
+    // 2–3 дополнительные машины игрока припаркованы прямо во дворе его дома!
+    const homePl = getActiveHomePlot();
+    const ND = getND();
+    if (homePl && ND?.S) {
+      const sync = window.NDData?.syncParkedCars?.(ND.S) || { parked: [] };
+      const extraCars = (sync.parked || []).filter(ci => ci !== ND.S.cur).slice(0, 3);
+      const isNorth = homePl.def?.facing === 'n';
+      const baseBayY = isNorth ? (homePl.by - 26) : (homePl.by + homePl.bh + 26);
+      const bayOffsets = [
+        { dx: -76, dy: 0, yaw: isNorth ? -Math.PI / 2 : Math.PI / 2 },
+        { dx:  86, dy: 0, yaw: isNorth ? -Math.PI / 2 : Math.PI / 2 },
+        { dx:  36, dy: isNorth ? -22 : 22, yaw: 0 }
+      ];
+      extraCars.forEach((ci, idx) => {
+        const bay = bayOffsets[idx];
+        if (!bay) return;
+        const px = homePl.cx + bay.dx, py = baseBayY + bay.dy;
+        drawItems.push({ y: py, kind: 'parked', ci, x: px, py, yaw: bay.yaw });
+      });
+    }
+
     drawItems.push({ y: ST.car.y, kind: 'car' });
     drawItems.sort((a, b) => a.y - b.y);
 
@@ -943,9 +1069,46 @@
         g.beginPath(); g.arc(tp.x, tp.y - 18, 16, 0, Math.PI * 2); g.fill();
         g.fillStyle = '#2d7550';
         g.beginPath(); g.arc(tp.x - 4, tp.y - 22, 10, 0, Math.PI * 2); g.fill();
+      } else if (it.kind === 'parked') {
+        drawParkedCar(g, it.ci, it.x, it.py, it.yaw);
       } else {
         drawCar(g);
       }
+    }
+  }
+
+  function drawParkedCar(g, ci, wx, wy, yaw) {
+    const p = toScr(wx, wy);
+    const colIdx = window.ND?.st?.(ci)?.c || (ci % 10);
+    const colArr = window.NDData?.COL?.[colIdx] || [210, 58, 46];
+    const bodyCol = `hsl(${colArr[0]},${colArr[1]}%,${colArr[2]}%)`;
+    const roofCol = `hsl(${colArr[0]},${colArr[1]}%,${Math.max(16, colArr[2] - 12)}%)`;
+    const carN = window.NDData?.CARS?.[ci]?.n || 'Гараж';
+
+    g.save();
+    g.translate(p.x, p.y);
+    g.rotate(yaw);
+    // Разметка парковочного места
+    g.strokeStyle = 'rgba(229,164,67,0.34)'; g.lineWidth = 1.4;
+    g.strokeRect(-25, -14, 50, 28);
+    // Тень + кузов припаркованной машины
+    g.fillStyle = 'rgba(0,0,0,0.46)';
+    rrect(g, -18 + 3, -9 + 3, 36, 18, 5); g.fill();
+    g.fillStyle = bodyCol;
+    rrect(g, -18, -9, 36, 18, 5); g.fill();
+    g.fillStyle = '#0e172a';
+    rrect(g, -9, -6.8, 20, 13.6, 2.5); g.fill();
+    g.fillStyle = roofCol;
+    rrect(g, -5, -5.8, 10, 11.6, 2); g.fill();
+    g.fillStyle = '#ffebc2'; g.fillRect(15.5, -7, 2.5, 4); g.fillRect(15.5, 3, 2.5, 4);
+    g.restore();
+
+    if (!ST.photo?.active && Math.hypot(ST.car.x - wx, ST.car.y - wy) < 165) {
+      g.fillStyle = 'rgba(10,14,22,0.82)';
+      rrect(g, p.x - 44, p.y - 28, 88, 15, 4); g.fill();
+      g.fillStyle = '#dbe5f7'; g.font = '600 9px "JetBrains Mono",monospace';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(String(carN).slice(0, 13), p.x, p.y - 20.5);
     }
   }
 
