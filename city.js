@@ -218,6 +218,7 @@
   const JUMPS = [];
   const BUMPS = [];
   const SPECIAL_SPOTS = [];
+  const SPEED_CAMS = [];
   const BLD_GRID = new Map();
 
   function addSolidBuilding(b) {
@@ -252,12 +253,23 @@
     JUMPS.length = 0; BUMPS.length = 0; SPECIAL_SPOTS.length = 0;
     BLD_GRID.clear();
 
-    // 1. Главный Гараж и 4 АЗС на своих площадках СТРОГО ВНЕ ПРОЕЗЖЕЙ ЧАСТИ (клиренс > 90px от асфальта)
-    SPECIAL_SPOTS.push({ id: 'garage', label: 'ВОЙТИ В GARAGE', x: 399, y: -32, r: 92, col: '#c93446', tag: 'GARAGE' });
-    SPECIAL_SPOTS.push({ id: 'gas', label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО', x: -293, y: 206, r: 92, col: '#d99a38', tag: 'GAS / PIT' });
-    SPECIAL_SPOTS.push({ id: 'gas', label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО', x: -261, y: -1055, r: 92, col: '#d99a38', tag: 'GAS / PIT' });
-    SPECIAL_SPOTS.push({ id: 'gas', label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО', x: 1191, y: 1137, r: 92, col: '#d99a38', tag: 'GAS / PIT' });
-    SPECIAL_SPOTS.push({ id: 'gas', label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО', x: 1578, y: -196, r: 92, col: '#d99a38', tag: 'GAS / PIT' });
+    // 1. Главный Гараж, 3 отдельные МАСТЕРСКИЕ (тюнинг + перекраска/сброс хвоста) и 4 АЗС вне дорог
+    SPECIAL_SPOTS.push({ id: 'garage',   label: 'ВОЙТИ В GARAGE',               x: 399,  y: -32,   r: 92, col: '#c93446', tag: 'GARAGE' });
+    SPECIAL_SPOTS.push({ id: 'workshop', label: 'МАСТЕРСКАЯ · ТЮНИНГ / ПОКРАСКА', x: -416, y: -440,  r: 96, col: '#f59e0b', tag: 'WORKSHOP' });
+    SPECIAL_SPOTS.push({ id: 'workshop', label: 'МАСТЕРСКАЯ · ТЮНИНГ / ПОКРАСКА', x: 269,  y: -1101, r: 96, col: '#f59e0b', tag: 'WORKSHOP' });
+    SPECIAL_SPOTS.push({ id: 'workshop', label: 'МАСТЕРСКАЯ · ТЮНИНГ / ПОКРАСКА', x: 206,  y: 1059,  r: 96, col: '#f59e0b', tag: 'WORKSHOP' });
+    SPECIAL_SPOTS.push({ id: 'gas',      label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО',  x: -293, y: 206,   r: 92, col: '#38bdf8', tag: 'GAS / PIT' });
+    SPECIAL_SPOTS.push({ id: 'gas',      label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО',  x: -261, y: -1055, r: 92, col: '#38bdf8', tag: 'GAS / PIT' });
+    SPECIAL_SPOTS.push({ id: 'gas',      label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО',  x: 1191, y: 1137,  r: 92, col: '#38bdf8', tag: 'GAS / PIT' });
+    SPECIAL_SPOTS.push({ id: 'gas',      label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО',  x: 1578, y: -196,  r: 92, col: '#38bdf8', tag: 'GAS / PIT' });
+
+    // Стационарные камеры-радары скорости на быстрых магистралях
+    SPEED_CAMS.length = 0;
+    [6, 8, 14, 21, 24, 29].forEach((eid, idx) => {
+      const e = EDGES[eid]; if (!e) return;
+      const pt = edgePointAt(e, e.len * 0.56);
+      SPEED_CAMS.push({ id: idx, x: pt.x, y: pt.y, ang: pt.ang, w: e.hw * 1.8, best: 0, cd: 0, flash: 0 });
+    });
 
     // 2. Трамплины (подлёты) и кочки прямо на дорогах
     const jumpEdges = [6, 11, 14, 17, 21, 24, 26, 29];
@@ -528,15 +540,51 @@
     return pts;
   }
 
-  // ===== 5. СОСТОЯНИЕ ГОРОДА, ТРАФИК, ПЕШЕХОДЫ И УМНЫЕ КОПЫ =====
+  // ===== 5. СОСТОЯНИЕ ГОРОДА, ЗЛЫЕ КОПЫ, ШИПЫ, КОМБО, РАДАРЫ И УНИКАЛЬНЫЕ ОПЕРАЦИИ =====
   let wantedStars = 0, wantedDecay = 0, koOutCD = 0, koHitCD = 0, bumpCD = 0, jumpCD = 0;
+  let spikeSpawnCD = 10, camFlashAlpha = 0;
   const tracers = [];
+  const SPIKES = [];         // Полицейские блокпосты с лентой шипов
+  const ROAM_RACERS = [];    // Живые уличные гонщики в потоке
+  let SPEC_OP = null;        // Уникальные спецоперации: heist | convoy | vip | purge | sprint
+  let COMBO = { mult: 1, hotCash: 0, timer: 0, streak: 0, lastLabel: '', labelT: 0 };
+  let gpsManual = null;      // Ручной GPS (например, к ближайшей Мастерской)
+
   const citySnowflakes = Array.from({ length: 62 }, () => ({
     x: Math.random(), y: Math.random(), r: 1.3 + Math.random() * 2.2, sp: 0.22 + Math.random() * 0.42
   }));
 
   const PED_JACKETS = ['#b83242', '#35669c', '#3d7d57', '#c78c2e', '#6f4ca8', '#485468', '#c95b34', '#d4dce8'];
   const PED_HAIRS = ['#1a1b22', '#4a3022', '#c99338', '#8c3a2b', '#cfd6e0'];
+
+  function addComboPoints(cashAdd, label) {
+    COMBO.streak++;
+    COMBO.mult = Math.min(5, 1 + Math.floor(COMBO.streak / 3));
+    COMBO.hotCash += Math.round(cashAdd);
+    COMBO.timer = 6.5;
+    if (label) { COMBO.lastLabel = label; COMBO.labelT = 1.6; }
+  }
+
+  function bankHotCombo(reason) {
+    const ND = window.ND;
+    if (!ND || COMBO.hotCash <= 0) return 0;
+    const total = Math.round(COMBO.hotCash * COMBO.mult);
+    ND.S.cash += total;
+    ND.S.rep += Math.max(2, Math.floor(COMBO.streak / 2));
+    ND.save();
+    COMBO.hotCash = 0; COMBO.mult = 1; COMBO.streak = 0; COMBO.timer = 0;
+    window.NDAudio?.beep?.(920, 0.14, 'triangle', 0.08);
+    if (reason) ND.say(`${reason}: +${ND.fmt$(total)} В КАРМАН!`, 2.0);
+    return total;
+  }
+
+  function loseHotCombo(reason) {
+    const ND = window.ND;
+    if (COMBO.hotCash <= 0) return;
+    const lost = Math.round(COMBO.hotCash * COMBO.mult);
+    COMBO.hotCash = 0; COMBO.mult = 1; COMBO.streak = 0; COMBO.timer = 0;
+    if (ND && reason && lost >= 1500) ND.say(`${reason} (-${ND.fmt$(lost)} КОМБО)`, 1.6);
+  }
 
   function getTrafficSignal() {
     const T = window.ND?.RT?.T || 0;
@@ -564,16 +612,33 @@
     const e = EDGES[bestEdge];
     const dir = Math.random() < 0.5 ? 1 : -1;
     const distAlong = Math.random() * e.len;
-    const baseSpd = 64 + Math.random() * 44;
+    const baseSpd = 68 + Math.random() * 48;
     const pt = edgePointAt(e, distAlong);
     const lane = e.hw * 0.44 * dir;
     return {
       edgeId: bestEdge, d: distAlong, dir,
       x: pt.x + pt.nx * lane, y: pt.y + pt.ny * lane,
       ang: dir > 0 ? pt.ang : pt.ang + Math.PI,
-      sp: baseSpd, b: baseSpd,
+      sp: baseSpd, b: baseSpd, nmCD: 0,
       c: Math.floor(Math.random() * Math.max(1, COL.length)),
       p: CARS[Math.floor(Math.random() * Math.min(40, Math.max(1, CARS.length)))]?.p
+    };
+  }
+
+  function spawnRoamRacer(nearX, nearY) {
+    const { COL = [], CARS = [] } = window.NDData || {};
+    const names = ['APEX_KID', 'TURBO_V', 'KIRA_GT', 'MIDNIGHT', 'DRIFT_X', 'RAZOR_99'];
+    const idx = Math.floor(Math.random() * EDGES.length);
+    const e = EDGES[idx];
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const d = e.len * (0.2 + Math.random() * 0.6);
+    const pt = edgePointAt(e, d);
+    return {
+      nick: names[Math.floor(Math.random() * names.length)],
+      edgeId: idx, d, dir, sp: 138 + Math.random() * 45,
+      x: pt.x, y: pt.y, ang: dir > 0 ? pt.ang : pt.ang + Math.PI,
+      c: Math.floor(Math.random() * Math.max(1, COL.length)),
+      p: CARS[Math.floor(Math.random() * Math.max(1, CARS.length))]?.p
     };
   }
 
@@ -601,55 +666,88 @@
     };
   }
 
-  function spawnCopUnit(c, roleIdx, patrolOnly = false) {
-    const roles = ['intercept', 'flank', 'pursuit'];
-    let edgeId = Math.floor(Math.random() * EDGES.length);
-    let bestD = Infinity;
+  function spawnCopUnit(c, roleIdx, patrolOnly = false, spawnAhead = false) {
+    const roles = ['intercept', 'flank', 'pursuit', 'swat'];
+    let bestEdge = Math.floor(Math.random() * EDGES.length);
+    let bestScore = Infinity;
+    const headX = Math.cos(c.a), headY = Math.sin(c.a);
     for (let i = 0; i < EDGES.length; i++) {
       const mid = edgePointAt(EDGES[i], EDGES[i].len * 0.5);
-      const d = Math.hypot(mid.x - c.x, mid.y - c.y);
-      const targetD = patrolOnly ? 520 : (340 + roleIdx * 120);
-      if (Math.abs(d - targetD) < bestD) { bestD = Math.abs(d - targetD); edgeId = i; }
+      const dx = mid.x - c.x, dy = mid.y - c.y;
+      const d = Math.hypot(dx, dy);
+      if (spawnAhead) {
+        const dot = (dx * headX + dy * headY) / (d || 1);
+        const sc = Math.abs(d - 460) - dot * 260;
+        if (d > 240 && sc < bestScore) { bestScore = sc; bestEdge = i; }
+      } else {
+        const targetD = patrolOnly ? 520 : (280 + roleIdx * 95);
+        if (Math.abs(d - targetD) < bestScore) { bestScore = Math.abs(d - targetD); bestEdge = i; }
+      }
     }
-    const e = EDGES[edgeId];
+    const e = EDGES[bestEdge];
     const dAlong = e.len * (0.25 + Math.random() * 0.5);
     const pt = edgePointAt(e, dAlong);
+    const isSwat = !patrolOnly && (roleIdx >= 2 || wantedStars >= 4);
     return {
-      x: pt.x, y: pt.y, a: pt.ang, vx: 0, vy: 0, spd: 0,
-      edgeId, dAlong, pDir: Math.random() < 0.5 ? 1 : -1,
+      x: pt.x, y: pt.y, a: pt.ang, vx: 0, vy: 0, spd: patrolOnly ? 80 : 165,
+      edgeId: bestEdge, dAlong, pDir: Math.random() < 0.5 ? 1 : -1,
       role: roles[roleIdx % roles.length],
+      swat: isSwat,
       flankSide: roleIdx % 2 === 0 ? 1 : -1,
-      caught: 0, shootCD: 1.4 + roleIdx * 0.5, stuckT: 0,
+      caught: 0, shootCD: 1.1 + roleIdx * 0.35, stuckT: 0,
       patrol: patrolOnly
     };
   }
 
+  function spawnPoliceSpikeRoadblock(c) {
+    if (!c) return;
+    const headX = Math.cos(c.a), headY = Math.sin(c.a);
+    let bestPt = null, bestSc = Infinity;
+    for (const e of EDGES) {
+      for (const f of [0.3, 0.5, 0.7]) {
+        const pt = edgePointAt(e, e.len * f);
+        const dx = pt.x - c.x, dy = pt.y - c.y, d = Math.hypot(dx, dy);
+        if (d < 290 || d > 680) continue;
+        const dot = (dx * headX + dy * headY) / d;
+        if (dot < 0.35) continue;
+        const sc = Math.abs(d - 450) - dot * 180;
+        if (sc < bestSc) { bestSc = sc; bestPt = { x: pt.x, y: pt.y, ang: pt.ang, w: e.hw * 1.15 }; }
+      }
+    }
+    if (!bestPt) return;
+    if (SPIKES.length >= 2) SPIKES.shift();
+    SPIKES.push({ ...bestPt, life: 24, triggered: false });
+    window.ND?.say('! ВПЕРЕДИ БЛОКПОСТ И ШИПЫ — ОБЪЕЗЖАЙ ПО КРАЮ!', 2.0);
+    window.NDAudio?.beep?.(820, 0.14, 'sawtooth', 0.06);
+  }
+
   function addWanted(starsDelta, reason) {
     const ND = window.ND; if (!ND) return;
+    if (SPEC_OP?.type === 'purge') return;
     const prev = wantedStars;
     wantedStars = Math.min(5, wantedStars + starsDelta);
-    wantedDecay = 16;
+    wantedDecay = 20 + wantedStars * 4;
     const RT = ND.RT;
     RT.COPS.forEach(cp => { cp.patrol = false; });
-    const targetCops = wantedStars >= 3 ? 3 : 2;
+    const targetCops = wantedStars >= 4 ? 4 : (wantedStars >= 2 ? 3 : 2);
     while (RT.COPS.length < targetCops && RT.C) {
-      RT.COPS.push(spawnCopUnit(RT.C, RT.COPS.length, false));
+      RT.COPS.push(spawnCopUnit(RT.C, RT.COPS.length, false, true));
     }
     RT.COP = RT.COPS[0] || null;
     if (reason) ND.say(`${reason} (${'★'.repeat(wantedStars)})`, 1.9);
     if (wantedStars > prev) window.NDAudio?.beep(620, 0.14, 'sawtooth', 0.06);
   }
 
-  // ===== УМНЫЙ, НО АДЕКВАТНЫЙ ПО СКОРОСТИ ИИ ПОЛИЦИИ =====
-  function stepCopAI(cop, c, dt, playerSp, rm) {
+  // ===== ЗЛЫЕ, УМНЫЕ И БЫСТРЫЕ КОПЫ (РЕАЛЬНО МОГУТ ПОЙМАТЬ И ЗАЖАТЬ В КОРОБОЧКУ) =====
+  function stepCopAI(cop, c, dt, playerSp, rm, closeCopCount) {
     const ND = window.ND;
     const RT = ND.RT;
 
-    // 1. Спокойное патрулирование по дорогам, когда розыска нет
-    if (wantedStars === 0 && !RT.J?.k?.includes?.('chase') && RT.J?.k !== 'black_cargo') {
+    const chaseForced = RT.J?.k === 'chase' || RT.J?.k === 'black_cargo' || (SPEC_OP?.type === 'heist' && SPEC_OP.phase === 'escape');
+    if (wantedStars === 0 && !chaseForced) {
       cop.patrol = true;
       const e = EDGES[cop.edgeId] || EDGES[0];
-      cop.dAlong += cop.pDir * 78 * dt;
+      cop.dAlong += cop.pDir * 82 * dt;
       if (cop.dAlong >= e.len || cop.dAlong <= 0) {
         const atNode = cop.dAlong >= e.len ? e.b : e.a;
         const choices = ADJ[atNode];
@@ -668,26 +766,24 @@
       return false;
     }
 
-    // 2. Погоня: умное наведение, 5 лучей объезда и адекватная скорость патрульной машины
     cop.patrol = false;
     const distC = Math.hypot(c.x - cop.x, c.y - cop.y);
     const pHead = Math.atan2(c.vy || Math.sin(c.a), c.vx || Math.cos(c.a));
     let tgtX = c.x, tgtY = c.y;
 
-    if (cop.role === 'intercept') {
-      const lead = Math.min(1.35, distC / 160);
-      tgtX = c.x + c.vx * lead + Math.cos(pHead + cop.flankSide * 1.1) * 38;
-      tgtY = c.y + c.vy * lead + Math.sin(pHead + cop.flankSide * 1.1) * 38;
+    if (cop.role === 'intercept' || cop.swat) {
+      const lead = Math.min(1.45, distC / 170);
+      tgtX = c.x + c.vx * lead + Math.cos(pHead + cop.flankSide * 0.85) * 26;
+      tgtY = c.y + c.vy * lead + Math.sin(pHead + cop.flankSide * 0.85) * 26;
     } else if (cop.role === 'flank') {
-      tgtX = c.x + Math.cos(pHead) * 26 + Math.cos(pHead + cop.flankSide * 1.45) * 66;
-      tgtY = c.y + Math.sin(pHead) * 26 + Math.sin(pHead + cop.flankSide * 1.45) * 66;
+      tgtX = c.x + Math.cos(pHead) * 32 + Math.cos(pHead + cop.flankSide * 1.4) * 52;
+      tgtY = c.y + Math.sin(pHead) * 32 + Math.sin(pHead + cop.flankSide * 1.4) * 52;
     } else {
-      tgtX = c.x - Math.cos(pHead) * 30;
-      tgtY = c.y - Math.sin(pHead) * 30;
+      tgtX = c.x - Math.cos(pHead) * 24;
+      tgtY = c.y - Math.sin(pHead) * 24;
     }
 
-    // Если цель далеко и перекрыта зданием — коп едет к ближайшему узлу маршрута
-    if (distC > 260 && !hasLineOfSight(cop.x, cop.y, c.x, c.y)) {
+    if (distC > 240 && !hasLineOfSight(cop.x, cop.y, c.x, c.y)) {
       const gps = buildGpsRoute(cop, c.x, c.y);
       if (gps.length > 2) {
         const wp = gps[Math.min(3, gps.length - 1)];
@@ -695,42 +791,42 @@
       }
     }
 
-    // 5-лучевое сканирование препятствий для умного объезда без застреваний
     const desiredAng = Math.atan2(tgtY - cop.y, tgtX - cop.x);
     let bestAng = desiredAng, bestScore = -1e9;
-    const rayAngles = [0, -0.45, 0.45, -0.95, 0.95, -1.45, 1.45];
+    const rayAngles = [0, -0.4, 0.4, -0.85, 0.85, -1.35, 1.35];
     for (const off of rayAngles) {
       const ang = desiredAng + off;
-      let clearD = 120;
-      for (let d = 24; d <= 120; d += 24) {
+      let clearD = 128;
+      for (let d = 24; d <= 128; d += 24) {
         if (solidAt(cop.x + Math.cos(ang) * d, cop.y + Math.sin(ang) * d, 11)) { clearD = d - 24; break; }
       }
-      const alignScore = Math.cos(off) * 70;
-      const roadBonus = roadClearance(cop.x + Math.cos(ang) * 48, cop.y + Math.sin(ang) * 48) < 12 ? 22 : 0;
-      const sc = clearD * 1.35 + alignScore + roadBonus;
+      const sc = clearD * 1.4 + Math.cos(off) * 75 + (roadClearance(cop.x + Math.cos(ang) * 48, cop.y + Math.sin(ang) * 48) < 14 ? 26 : 0);
       if (sc > bestScore) { bestScore = sc; bestAng = ang; }
     }
 
     let da = bestAng - cop.a;
     da = Math.atan2(Math.sin(da), Math.cos(da));
-    const turnRate = 3.1;
+    const turnRate = cop.swat ? 4.2 : 3.7;
     cop.a += Math.max(-turnRate * dt, Math.min(turnRate * dt, da));
 
-    // Адекватная скорость патрульной машины (не читерская: 162..204, плюс тормозит в крутых поворотах!)
-    const hardTurnPenalty = Math.max(0.58, 1 - Math.abs(da) * 0.45);
-    const maxCopSpd = Math.min(204, 158 + wantedStars * 9) * hardTurnPenalty;
-    const tgtSpd = distC < 45 ? Math.min(maxCopSpd, playerSp + 18) : maxCopSpd;
-    cop.spd = (cop.spd || 75) + (tgtSpd - (cop.spd || 75)) * Math.min(1, dt * 2.8);
+    // Динамическая скорость перехвата под класс авто игрока + догон на прямой (уходить надо манёврами!)
+    const hardTurnPenalty = Math.max(0.62, 1 - Math.abs(da) * 0.42);
+    const rubberBoost = distC > 260 ? 1.14 : 1.0;
+    const swatBonus = cop.swat ? 1.08 : 1.0;
+    const baseCap = Math.max(210, (c.mv || 220) * (0.91 + wantedStars * 0.048));
+    const maxCopSpd = Math.min(430, baseCap * swatBonus * rubberBoost) * hardTurnPenalty;
+    const tgtSpd = distC < 44 ? Math.min(maxCopSpd, Math.max(95, playerSp + 26)) : maxCopSpd;
+    cop.spd = (cop.spd || 110) + (tgtSpd - (cop.spd || 110)) * Math.min(1, dt * 4.2);
 
     cop.vx = Math.cos(cop.a) * cop.spd;
     cop.vy = Math.sin(cop.a) * cop.spd;
 
     const hitWall = moveCarSmoothly(cop, cop.x + cop.vx * dt, cop.y + cop.vy * dt, 10);
     if (hitWall) {
-      cop.spd *= 0.55;
+      cop.spd *= 0.62;
       cop.stuckT = (cop.stuckT || 0) + dt;
       cop.flankSide = -cop.flankSide;
-      if (cop.stuckT > 1.1) {
+      if (cop.stuckT > 0.9) {
         cop.a += Math.PI * 0.65 * cop.flankSide;
         pushOutOfWalls(cop, 10);
         cop.stuckT = 0;
@@ -739,55 +835,464 @@
       cop.stuckT = 0;
     }
 
-    // Если игрок реально оторвался — перехватчики перегруппировываются реже и только при миссии погони/груза
-    if (distC > 1150 && (RT.J?.k === 'chase' || RT.J?.k === 'black_cargo')) {
-      const re = spawnCopUnit(c, Math.floor(Math.random() * 3), false);
-      cop.x = re.x; cop.y = re.y; cop.a = re.a; cop.spd = 110;
+    // Перегруппировка спереди по ходу движения игрока, если коп сильно отстал при 2+ звёздах
+    if (distC > 840 && (wantedStars >= 2 || chaseForced)) {
+      const re = spawnCopUnit(c, cop.swat ? 3 : 0, false, true);
+      cop.x = re.x; cop.y = re.y; cop.a = re.a; cop.spd = Math.max(150, playerSp * 0.85);
     }
 
-    // PIT-контакт
-    if (distC < 26) {
+    // Жёсткий PIT-манёвр: реально бьёт в борт, замедляет и закручивает корму!
+    if (distC < 29 && c.z < 0.7) {
       const nx = (c.x - cop.x) / (distC || 1), ny = (c.y - cop.y) / (distC || 1);
-      c.vx += nx * 36; c.vy += ny * 36;
+      c.vx = c.vx * 0.82 + nx * 64;
+      c.vy = c.vy * 0.82 + ny * 64;
+      c.av = (c.av || 0) + cop.flankSide * 3.4;
       cop.x -= nx * 7; cop.y -= ny * 7;
-      window.NDAudio?.bumpThump(0.5);
+      window.NDAudio?.bumpThump(0.75);
+      if (SPEC_OP?.type === 'heist' && SPEC_OP.phase === 'escape') SPEC_OP.int = Math.max(15, SPEC_OP.int - 4);
     }
 
-    // Стрельба только при 3+ звёздах и чистой линии видимости
-    cop.shootCD = (cop.shootCD ?? 1.6) - dt;
-    if ((wantedStars >= 3 || RT.J?.k === 'chase') && distC > 60 && distC < 290 && cop.shootCD <= 0 && hasLineOfSight(cop.x, cop.y, c.x, c.y)) {
-      cop.shootCD = 1.65 + Math.random() * 0.7;
-      const aimShot = Math.atan2(c.y - cop.y, c.x - cop.x) + (Math.random() - 0.5) * 0.16;
-      const hitDist = Math.min(distC, 285);
+    // Стрельба по колёсам при 3+ звёздах
+    cop.shootCD = (cop.shootCD ?? 1.3) - dt;
+    if ((wantedStars >= 3 || chaseForced) && distC > 52 && distC < 320 && cop.shootCD <= 0 && hasLineOfSight(cop.x, cop.y, c.x, c.y)) {
+      cop.shootCD = (cop.swat ? 1.15 : 1.5) + Math.random() * 0.5;
+      const aimShot = Math.atan2(c.y - cop.y, c.x - cop.x) + (Math.random() - 0.5) * 0.14;
+      const hitDist = Math.min(distC, 310);
       const hx = cop.x + Math.cos(aimShot) * hitDist, hy = cop.y + Math.sin(aimShot) * hitDist;
-      tracers.push({ x1: cop.x, y1: cop.y, x2: hx, y2: hy, l: 0.15 });
-      if (Math.hypot(hx - c.x, hy - c.y) < 22) {
-        c.vx *= 0.94; c.vy *= 0.94;
-        window.NDAudio?.bumpThump(0.32);
-        if (RT.J && (RT.J.k === 'delivery' || RT.J.k === 'black_cargo')) RT.J.int = Math.max(20, RT.J.int - 3.5);
-        ND.say('КОПЫ ОТКРЫЛИ ОГОНЬ!', 0.8);
+      tracers.push({ x1: cop.x, y1: cop.y, x2: hx, y2: hy, l: 0.15, col: '#ffd452' });
+      if (Math.hypot(hx - c.x, hy - c.y) < 24) {
+        c.vx *= 0.89; c.vy *= 0.89;
+        window.NDAudio?.bumpThump(0.45);
+        if (RT.J && (RT.J.k === 'delivery' || RT.J.k === 'black_cargo')) RT.J.int = Math.max(20, RT.J.int - 4);
+        if (SPEC_OP?.type === 'heist') SPEC_OP.int = Math.max(15, SPEC_OP.int - 3);
+        if (Math.random() < 0.28 && !(c.flatT > 0)) {
+          c.flatT = 4.5;
+          ND.say('КОПЫ ПРОСТРЕЛИЛИ КОЛЕСО! (4.5С)', 1.6);
+        }
       }
     }
 
-    // Арест при плотном зажатии
-    if (distC < 34 && playerSp < 34) cop.caught = Math.min(2.0, cop.caught + dt);
-    else cop.caught = Math.max(0, cop.caught - dt * 0.85);
+    // Реальный арест: широкая зона + ускорение x2.2 при зажатии в коробочку 2+ экипажами
+    const arrestSpdCap = (c.flatT > 0 ? 84 : 62) + (closeCopCount >= 2 ? 22 : 0);
+    if (distC < 48 && playerSp < arrestSpdCap) {
+      const boxMul = closeCopCount >= 2 ? 2.2 : 1.15;
+      cop.caught = Math.min(2.0, cop.caught + dt * boxMul);
+    } else {
+      cop.caught = Math.max(0, cop.caught - dt * 0.65);
+    }
 
-    if (cop.caught >= 1.7) {
+    if (cop.caught >= 1.65) {
       if (rm && rm.kind === 'city' && rm.mode === 'cops' && rm.active) {
         window.NDOnline.sendRoomEvent('busted');
-        wantedStars = 0;
+        wantedStars = 0; SPIKES.length = 0;
         RT.COPS.forEach(cp => { cp.patrol = true; cp.caught = 0; });
       } else {
-        const fine = Math.min(ND.S.cash, 900 + wantedStars * 500);
+        const fine = Math.min(ND.S.cash, 2200 * Math.max(1, wantedStars));
         ND.S.cash -= fine; ND.save();
+        loseHotCombo('АРЕСТ');
         if (RT.J) endJob(false, 0);
-        else { wantedStars = 0; RT.COPS.forEach(cp => { cp.patrol = true; cp.caught = 0; }); }
-        ND.say(`АРЕСТ! ШТРАФ -${ND.fmt$(fine)}`, 2.4);
+        if (SPEC_OP) finishSpecialOp(false, 'ТЕБЯ ПОВЯЗАЛИ КОПЫ!');
+        wantedStars = 0; SPIKES.length = 0; c.flatT = 0;
+        RT.COPS.forEach(cp => { cp.patrol = true; cp.caught = 0; });
+        ND.say(`АРЕСТ! ШТРАФ -${ND.fmt$(fine)}`, 2.6);
       }
       return true;
     }
     return false;
+  }
+
+  // ===== 5B. 5 УНИКАЛЬНЫХ ФИЗИЧЕСКИХ СПЕЦОПЕРАЦИЙ В ГОРОДЕ =====
+  function finishSpecialOp(ok, msg, pay = 0, rep = 0, bonusCase = -1) {
+    const ND = window.ND;
+    SPEC_OP = null;
+    if (!ND) return;
+    if (ok) {
+      const finalPay = Math.round(pay * (ND.clanCashMult?.() || 1));
+      ND.S.cash += finalPay;
+      ND.S.rep += rep;
+      ND.S.jobs = (ND.S.jobs || 0) + 1;
+      if (bonusCase >= 0 && ND.S.cases) ND.S.cases[bonusCase] = (ND.S.cases[bonusCase] || 0) + 1;
+      ND.save();
+      window.NDAudio?.beep?.(940, 0.22, 'triangle', 0.1);
+      ND.say(msg || `ОПЕРАЦИЯ ВЫПОЛНЕНА +${ND.fmt$(finalPay)}`, 2.6);
+    } else {
+      window.NDAudio?.beep?.(190, 0.28, 'sawtooth', 0.09);
+      ND.say(msg || 'ОПЕРАЦИЯ ПРОВАЛЕНА', 2.2);
+    }
+    wantedStars = 0; SPIKES.length = 0;
+    ND.RT.COPS.forEach(cp => { cp.patrol = true; cp.caught = 0; });
+  }
+
+  function startSpecialOp(type, opts = {}) {
+    const ND = window.ND; if (!ND) return;
+    if (ND.RT.mode !== 'city') enter(opts.dk ?? ND.RT.cityLoc ?? 0);
+    const c = ND.RT.C; if (!c) return;
+    ND.RT.J = null;
+    gpsManual = null;
+    const { COL = [], CARS = [] } = window.NDData || {};
+
+    if (type === 'heist') {
+      const targets = window.NDData?.EXP?.HEIST_TARGETS || [
+        { name: 'Заказной Nissan GT-R', pay: 115000, time: 80, jammerPulse: 14 },
+        { name: 'Контрабандная Ferrari 812', pay: 195000, time: 78, jammerPulse: 13 },
+        { name: 'Бронированный Phantom VIP', pay: 380000, time: 85, jammerPulse: 12 }
+      ];
+      const t = targets[Math.floor(Math.random() * targets.length)];
+      const pick = pickNextRoadTarget(c, 800, 1700);
+      const drop = pickNextRoadTarget({ x: pick.tx, y: pick.ty }, 1100, 2200);
+      SPEC_OP = {
+        type: 'heist', title: `УГОН: ${t.name}`, phase: 'approach',
+        carX: pick.tx, carY: pick.ty, dropX: drop.tx, dropY: drop.ty,
+        hack: 0, int: 100, timeLeft: t.time || 80,
+        jammerT: t.jammerPulse || 14, jammerPeriod: t.jammerPulse || 14,
+        pay: t.pay || 120000
+      };
+      ND.say('ФАЗА 1: ДОЕДЬ ПО GPS ДО ЗАКАЗНОЙ ТАЧКИ И ВЗЛОМАЙ ЗАМОК!', 2.5);
+    } else if (type === 'convoy') {
+      const eIdx = Math.floor(Math.random() * EDGES.length);
+      const e = EDGES[eIdx];
+      const pt = edgePointAt(e, e.len * 0.5);
+      SPEC_OP = {
+        type: 'convoy', title: 'КАРАВАН СИНДИКАТА', phase: 'hunt',
+        truck: { edgeId: eIdx, d: e.len * 0.5, dir: 1, x: pt.x, y: pt.y, a: pt.ang, sp: 112, hp: 100, ramCD: 0 },
+        escorts: [
+          { x: pt.x + 55, y: pt.y + 30, a: pt.ang, vx: 0, vy: 0, spd: 120, hp: 100, shootCD: 1.5, side: 1 },
+          { x: pt.x - 55, y: pt.y - 30, a: pt.ang, vx: 0, vy: 0, spd: 120, hp: 100, shootCD: 2.1, side: -1 }
+        ],
+        lootX: 0, lootY: 0, dropX: 399, dropY: -32,
+        myArmor: 100, timeLeft: 125, pay: 165000
+      };
+      ND.say('ДОГОНИ БРОНЕВИК ПО GPS И РАЗБЕЙ ЕГО ТАРАНОМ!', 2.6);
+    } else if (type === 'vip') {
+      const wp1 = pickNextRoadTarget(c, 850, 1550);
+      const wp2 = pickNextRoadTarget({ x: wp1.tx, y: wp1.ty }, 900, 1800);
+      SPEC_OP = {
+        type: 'vip', title: 'VIP-ЭСКОРТ С ЗАСАДАМИ',
+        wps: [{ x: wp1.tx, y: wp1.ty }, { x: wp2.tx, y: wp2.ty }],
+        wpIdx: 0, armor: 100, timeLeft: 105, pay: 92000,
+        ambushCD: 9, enemies: []
+      };
+      ND.say('ВЕЗИ VIP ПО GPS! УХОДИ ОТ ЗАСАД СИНДИКАТА (ДО ×3 КУША)!', 2.5);
+    } else if (type === 'purge') {
+      wantedStars = 0; SPIKES.length = 0;
+      ND.RT.COPS.forEach(cp => { cp.patrol = true; cp.caught = 0; });
+      const shuffled = [...NODES].sort(() => Math.random() - 0.5).slice(0, 6);
+      const crates = shuffled.map((n, i) => ({ id: i, x: n.x, y: n.y, taken: false }));
+      const rivals = [0, 1, 2].map(k => {
+        const rn = NODES[(k * 5 + 3) % NODES.length];
+        return {
+          nick: ['VORTEX', 'SHARK', 'VIPER'][k],
+          x: rn.x, y: rn.y, a: 0, vx: 0, vy: 0, spd: 145, score: 0,
+          col: COL[(k * 3 + 1) % COL.length], p: CARS[(k * 11 + 5) % CARS.length]?.p
+        };
+      });
+      SPEC_OP = {
+        type: 'purge', title: 'СУДНАЯ НОЧЬ · ГОНКА ЗА ЯЩИКАМИ',
+        crates, rivals, myScore: 0, goal: 4, timeLeft: 95, payPerCrate: 32000
+      };
+      ND.say('СУДНАЯ НОЧЬ: КОПОВ НЕТ! ЗАБЕРИ 4 ЯЩИКА БЫСТРЕЕ 3 СОПЕРНИКОВ!', 2.6);
+    } else if (type === 'sprint') {
+      const cps = [];
+      let prev = { x: c.x, y: c.y };
+      for (let k = 0; k < 4; k++) {
+        const nxt = pickNextRoadTarget(prev, 620, 1180);
+        cps.push({ x: nxt.tx, y: nxt.ty });
+        prev = { x: nxt.tx, y: nxt.ty };
+      }
+      const rCar = CARS[Math.floor(Math.random() * CARS.length)];
+      const rivalSpd = Math.min(350, Math.max(175, (c.mv || 220) * 0.96));
+      SPEC_OP = {
+        type: 'sprint', title: `СПРИНТ vs ${opts.nick || 'STREET_PRO'}`,
+        cps, myCp: 0, aiCp: 0, timeLeft: 95,
+        pay: Math.max(35000, Math.round((ND.streetBasePrize?.(ND.RT.cityLoc || 0) || 18000) * 2.4)),
+        rival: {
+          nick: opts.nick || 'STREET_PRO',
+          x: c.x - Math.sin(c.a) * 28, y: c.y + Math.cos(c.a) * 28,
+          a: c.a, vx: 0, vy: 0, spd: 90, maxSpd: rivalSpd,
+          col: COL[Math.floor(Math.random() * COL.length)], p: rCar?.p
+        }
+      };
+      ND.say(`ГОНКА ПО ГОРОДУ! ПРОЙДИ 4 ЧЕКПОИНТА БЫСТРЕЕ ${SPEC_OP.rival.nick}!`, 2.4);
+    }
+  }
+
+  function stepEnemyCarAI(en, tgtX, tgtY, maxSpd, dt) {
+    let tx = tgtX, ty = tgtY;
+    const dist = Math.hypot(tx - en.x, ty - en.y);
+    if (dist > 260 && !hasLineOfSight(en.x, en.y, tx, ty)) {
+      const gps = buildGpsRoute(en, tx, ty);
+      if (gps.length > 2) { tx = gps[Math.min(3, gps.length - 1)].x; ty = gps[Math.min(3, gps.length - 1)].y; }
+    }
+    const desired = Math.atan2(ty - en.y, tx - en.x);
+    let bestAng = desired, bestSc = -1e9;
+    for (const off of [0, -0.45, 0.45, -1.0, 1.0]) {
+      const ang = desired + off;
+      let clr = 110;
+      for (let d = 22; d <= 110; d += 22) {
+        if (solidAt(en.x + Math.cos(ang) * d, en.y + Math.sin(ang) * d, 10)) { clr = d - 22; break; }
+      }
+      const sc = clr * 1.3 + Math.cos(off) * 70;
+      if (sc > bestSc) { bestSc = sc; bestAng = ang; }
+    }
+    let da = Math.atan2(Math.sin(bestAng - en.a), Math.cos(bestAng - en.a));
+    en.a += Math.max(-3.9 * dt, Math.min(3.9 * dt, da));
+    const pen = Math.max(0.62, 1 - Math.abs(da) * 0.42);
+    en.spd = (en.spd || 90) + (maxSpd * pen - (en.spd || 90)) * Math.min(1, dt * 3.6);
+    en.vx = Math.cos(en.a) * en.spd;
+    en.vy = Math.sin(en.a) * en.spd;
+    moveCarSmoothly(en, en.x + en.vx * dt, en.y + en.vy * dt, 10);
+  }
+
+  function stepSpecialOp(c, sp, dt) {
+    if (!SPEC_OP || !c) return;
+    const ND = window.ND;
+    SPEC_OP.timeLeft -= dt;
+
+    if (SPEC_OP.type === 'heist') {
+      if (SPEC_OP.phase === 'approach') {
+        if (Math.hypot(c.x - SPEC_OP.carX, c.y - SPEC_OP.carY) < 68) {
+          SPEC_OP.hack += dt * 30;
+          if (Math.random() < 0.25) window.NDAudio?.beep?.(600 + SPEC_OP.hack * 4, 0.04, 'square', 0.04);
+          if (SPEC_OP.hack >= 100) {
+            SPEC_OP.phase = 'escape';
+            addWanted(3, 'ВЗЛОМ УДАЛСЯ! СИГНАЛИЗАЦИЯ + ОБЛАВА');
+            spawnPoliceSpikeRoadblock(c);
+          }
+        } else {
+          SPEC_OP.hack = Math.max(0, SPEC_OP.hack - dt * 15);
+        }
+      } else if (SPEC_OP.phase === 'escape') {
+        SPEC_OP.jammerT -= dt;
+        if (SPEC_OP.jammerT <= 0) {
+          SPEC_OP.jammerT = SPEC_OP.jammerPeriod;
+          spawnPoliceSpikeRoadblock(c);
+          addWanted(1, 'СБОЙ ГЛУШИЛКИ! КОПЫ ВИДЯТ МАЯЧОК');
+        }
+        if (Math.hypot(c.x - SPEC_OP.dropX, c.y - SPEC_OP.dropY) < 78) {
+          const reward = Math.round(SPEC_OP.pay * (0.4 + 0.6 * (SPEC_OP.int / 100)));
+          finishSpecialOp(true, `УГОН СДАН (${Math.round(SPEC_OP.int)}%)! +${ND.fmt$(reward)}`, reward, 38, 1);
+          return;
+        }
+      }
+      if (SPEC_OP.timeLeft <= 0) finishSpecialOp(false, 'ВРЕМЯ УГОНА ВЫШЛО!');
+    }
+
+    else if (SPEC_OP.type === 'convoy') {
+      if (SPEC_OP.phase === 'hunt') {
+        const tr = SPEC_OP.truck;
+        const e = EDGES[tr.edgeId] || EDGES[0];
+        tr.d += tr.dir * tr.sp * dt;
+        if (tr.d >= e.len || tr.d <= 0) {
+          const atNode = tr.d >= e.len ? e.b : e.a;
+          const pick = ADJ[atNode][Math.floor(Math.random() * ADJ[atNode].length)];
+          tr.edgeId = pick.edgeId;
+          const ne = EDGES[tr.edgeId];
+          tr.dir = pick.rev ? -1 : 1;
+          tr.d = pick.rev ? ne.len - 6 : 6;
+        }
+        const pt = edgePointAt(EDGES[tr.edgeId], tr.d);
+        tr.x = pt.x; tr.y = pt.y; tr.a = tr.dir > 0 ? pt.ang : pt.ang + Math.PI;
+        tr.ramCD = Math.max(0, tr.ramCD - dt);
+
+        // Физический таран грузовика Синдиката
+        if (Math.hypot(c.x - tr.x, c.y - tr.y) < 48 && tr.ramCD <= 0 && sp > 68) {
+          const dmg = Math.min(28, Math.round(14 + sp * 0.08));
+          tr.hp = Math.max(0, tr.hp - dmg);
+          tr.ramCD = 0.9;
+          tr.sp = Math.max(55, tr.sp - 10);
+          c.vx *= 0.68; c.vy *= 0.68;
+          window.NDAudio?.bumpThump?.(0.95);
+          for (let k = 0; k < 14; k++) {
+            const a2 = Math.random() * 6.28;
+            c.sparks.push({ x: tr.x, y: tr.y, vx: Math.cos(a2) * 110, vy: Math.sin(a2) * 110, l: 0.4 });
+          }
+          ND.say(`ТАРАН БРОНЕВИКА -${dmg}% (ОСТ. ${Math.round(tr.hp)}%)`, 1.2);
+          if (tr.hp <= 0) {
+            SPEC_OP.phase = 'pickup';
+            SPEC_OP.lootX = tr.x; SPEC_OP.lootY = tr.y;
+            window.NDAudio?.blowout?.();
+            ND.say('БРОНЕВИК ВСКРЫТ! ПОДБЕРИ КОНТЕЙНЕР И ВЕЗИ В ГАРАЖ!', 2.4);
+          }
+        }
+      } else if (SPEC_OP.phase === 'pickup') {
+        if (Math.hypot(c.x - SPEC_OP.lootX, c.y - SPEC_OP.lootY) < 62) {
+          SPEC_OP.phase = 'deliver';
+          addWanted(2, 'ЛУТ В БАГАЖНИКЕ! ВЕЗИ В ГАРАЖ!');
+        }
+      } else if (SPEC_OP.phase === 'deliver') {
+        if (Math.hypot(c.x - SPEC_OP.dropX, c.y - SPEC_OP.dropY) < 95) {
+          finishSpecialOp(true, `КОНТЕЙНЕР КАРАВАНА ДОСТАВЛЕН! +${ND.fmt$(SPEC_OP.pay)} И ПРО-КЕЙС!`, SPEC_OP.pay, 50, 2);
+          return;
+        }
+      }
+
+      // Охрана конвоя атакует игрока
+      for (const esc of SPEC_OP.escorts) {
+        stepEnemyCarAI(esc, c.x, c.y, Math.max(175, c.mv * 0.88), dt);
+        const d = Math.hypot(c.x - esc.x, c.y - esc.y);
+        if (d < 28) {
+          const nx = (c.x - esc.x) / (d || 1), ny = (c.y - esc.y) / (d || 1);
+          c.vx += nx * 48; c.vy += ny * 48;
+          SPEC_OP.myArmor = Math.max(0, SPEC_OP.myArmor - 6);
+          window.NDAudio?.bumpThump?.(0.7);
+        }
+        esc.shootCD -= dt;
+        if (d < 270 && esc.shootCD <= 0 && hasLineOfSight(esc.x, esc.y, c.x, c.y)) {
+          esc.shootCD = 1.6;
+          tracers.push({ x1: esc.x, y1: esc.y, x2: c.x, y2: c.y, l: 0.14, col: '#ff5268' });
+          SPEC_OP.myArmor = Math.max(0, SPEC_OP.myArmor - 5);
+        }
+      }
+      if (SPEC_OP.myArmor <= 0) finishSpecialOp(false, 'ОХРАНА СИНДИКАТА УНИЧТОЖИЛА ТВОЮ МАШИНУ!');
+      else if (SPEC_OP.timeLeft <= 0) finishSpecialOp(false, 'КАРАВАН УШЁЛ ИЗ ГОРОДА!');
+    }
+
+    else if (SPEC_OP.type === 'vip') {
+      const wp = SPEC_OP.wps[SPEC_OP.wpIdx];
+      SPEC_OP.ambushCD -= dt;
+      if (SPEC_OP.ambushCD <= 0 && SPEC_OP.enemies.length < 3) {
+        SPEC_OP.ambushCD = 15;
+        const spC = spawnCopUnit(c, 0, false, true);
+        SPEC_OP.enemies.push({ x: spC.x, y: spC.y, a: spC.a, vx: 0, vy: 0, spd: 140, shootCD: 1.3 });
+        ND.say('! ЗАСАДА СИНДИКАТА НА МАРШРУТЕ!', 1.6);
+      }
+      for (const en of SPEC_OP.enemies) {
+        stepEnemyCarAI(en, c.x, c.y, Math.max(185, c.mv * 0.92), dt);
+        const d = Math.hypot(c.x - en.x, c.y - en.y);
+        if (d < 29) {
+          const nx = (c.x - en.x) / (d || 1), ny = (c.y - en.y) / (d || 1);
+          c.vx += nx * 52; c.vy += ny * 52;
+          SPEC_OP.armor = Math.max(0, SPEC_OP.armor - 8);
+          window.NDAudio?.bumpThump?.(0.75);
+        }
+        en.shootCD -= dt;
+        if (d < 260 && en.shootCD <= 0 && hasLineOfSight(en.x, en.y, c.x, c.y)) {
+          en.shootCD = 1.55;
+          tracers.push({ x1: en.x, y1: en.y, x2: c.x, y2: c.y, l: 0.14, col: '#c084fc' });
+          SPEC_OP.armor = Math.max(0, SPEC_OP.armor - 6);
+        }
+      }
+      if (wp && Math.hypot(c.x - wp.x, c.y - wp.y) < 76) {
+        SPEC_OP.wpIdx++;
+        window.NDAudio?.beep?.(860, 0.12);
+        if (SPEC_OP.wpIdx >= SPEC_OP.wps.length) {
+          const mul = 1 + (SPEC_OP.armor / 100) * 2;
+          const reward = Math.round(SPEC_OP.pay * mul);
+          finishSpecialOp(true, `VIP ДОСТАВЛЕН (×${mul.toFixed(1)})! +${ND.fmt$(reward)}`, reward, 34);
+          return;
+        }
+        ND.say('ТОЧКА 1 ПРОЙДЕНА — ГОНИ К ТОЧКЕ ЭВАКУАЦИИ!', 1.8);
+      }
+      if (SPEC_OP.armor <= 0) finishSpecialOp(false, 'VIP-МАШИНА ПОДБИТА В ЗАСАДЕ!');
+      else if (SPEC_OP.timeLeft <= 0) finishSpecialOp(false, 'ВРЕМЯ VIP-ЭСКОРТА ВЫШЛО!');
+    }
+
+    else if (SPEC_OP.type === 'purge') {
+      wantedStars = 0;
+      const openCrates = SPEC_OP.crates.filter(cr => !cr.taken);
+      for (const cr of openCrates) {
+        if (Math.hypot(c.x - cr.x, c.y - cr.y) < 62) {
+          cr.taken = true;
+          SPEC_OP.myScore++;
+          window.NDAudio?.beep?.(920, 0.14);
+          ND.say(`ЯЩИК СОБРАН (${SPEC_OP.myScore}/${SPEC_OP.goal})!`, 1.5);
+          if (SPEC_OP.myScore >= SPEC_OP.goal) {
+            finishSpecialOp(true, `СУДНАЯ НОЧЬ: ПОБЕДА! +${ND.fmt$(SPEC_OP.myScore * SPEC_OP.payPerCrate + 50000)}`, SPEC_OP.myScore * SPEC_OP.payPerCrate + 50000, 48, 1);
+            return;
+          }
+        }
+      }
+      for (const rv of SPEC_OP.rivals) {
+        const rem = SPEC_OP.crates.filter(cr => !cr.taken);
+        if (!rem.length) break;
+        rem.sort((a, b) => Math.hypot(a.x - rv.x, a.y - rv.y) - Math.hypot(b.x - rv.x, b.y - rv.y));
+        const tgt = rem[0];
+        stepEnemyCarAI(rv, tgt.x, tgt.y, Math.max(175, c.mv * 0.86), dt);
+        if (Math.hypot(rv.x - tgt.x, rv.y - tgt.y) < 50) {
+          tgt.taken = true; rv.score++;
+          ND.say(`${rv.nick} ЗАБРАЛ ЯЩИК! ТАРАНЬ ЕГО!`, 1.4);
+        }
+        // Таран соперника выбивает у него кэш
+        if (Math.hypot(c.x - rv.x, c.y - rv.y) < 32 && sp > 85) {
+          addComboPoints(6500, `ВЫБИЛ ЛУТ У ${rv.nick}!`);
+          rv.vx *= -0.5; rv.vy *= -0.5;
+          window.NDAudio?.bumpThump?.(0.85);
+        }
+      }
+      if (SPEC_OP.crates.every(cr => cr.taken) || SPEC_OP.timeLeft <= 0) {
+        const bestAi = Math.max(...SPEC_OP.rivals.map(r => r.score), 0);
+        if (SPEC_OP.myScore >= bestAi && SPEC_OP.myScore > 0) {
+          finishSpecialOp(true, `СУДНАЯ НОЧЬ ЗАВЕРШЕНА (${SPEC_OP.myScore} ящ.)!`, SPEC_OP.myScore * SPEC_OP.payPerCrate, 35);
+        } else {
+          finishSpecialOp(false, 'СОПЕРНИКИ СОБРАЛИ БОЛЬШЕ КОНТРАБАНДЫ!');
+        }
+      }
+    }
+
+    else if (SPEC_OP.type === 'sprint') {
+      const myTgt = SPEC_OP.cps[SPEC_OP.myCp];
+      const rv = SPEC_OP.rival;
+      const aiTgt = SPEC_OP.cps[SPEC_OP.aiCp];
+      if (aiTgt) {
+        stepEnemyCarAI(rv, aiTgt.x, aiTgt.y, rv.maxSpd, dt);
+        if (Math.hypot(rv.x - aiTgt.x, rv.y - aiTgt.y) < 76) {
+          SPEC_OP.aiCp++;
+          if (SPEC_OP.aiCp >= SPEC_OP.cps.length) {
+            finishSpecialOp(false, `${rv.nick} ПРИШЁЛ К ФИНИШУ ПЕРВЫМ!`);
+            return;
+          }
+        }
+      }
+      if (myTgt && Math.hypot(c.x - myTgt.x, c.y - myTgt.y) < 78) {
+        SPEC_OP.myCp++;
+        window.NDAudio?.beep?.(880, 0.12);
+        if (SPEC_OP.myCp >= SPEC_OP.cps.length) {
+          finishSpecialOp(true, `ПОБЕДА В УЛИЧНОМ СПРИНТЕ! +${ND.fmt$(SPEC_OP.pay)}`, SPEC_OP.pay, 30);
+          return;
+        }
+        ND.say(`ЧЕКПОИНТ ${SPEC_OP.myCp}/${SPEC_OP.cps.length}!`, 1.0);
+      }
+      if (SPEC_OP.timeLeft <= 0) finishSpecialOp(false, 'ВРЕМЯ СПРИНТА ВЫШЛО!');
+    }
+  }
+
+  function getActiveGpsTarget(c) {
+    const RT = window.ND?.RT;
+    if (SPEC_OP) {
+      if (SPEC_OP.type === 'heist') return SPEC_OP.phase === 'approach' ? { x: SPEC_OP.carX, y: SPEC_OP.carY, col: '#f59e0b' } : { x: SPEC_OP.dropX, y: SPEC_OP.dropY, col: '#38e89b' };
+      if (SPEC_OP.type === 'convoy') {
+        if (SPEC_OP.phase === 'hunt') return { x: SPEC_OP.truck.x, y: SPEC_OP.truck.y, col: '#ff5268' };
+        if (SPEC_OP.phase === 'pickup') return { x: SPEC_OP.lootX, y: SPEC_OP.lootY, col: '#f59e0b' };
+        return { x: SPEC_OP.dropX, y: SPEC_OP.dropY, col: '#38e89b' };
+      }
+      if (SPEC_OP.type === 'vip') {
+        const wp = SPEC_OP.wps[SPEC_OP.wpIdx];
+        return wp ? { x: wp.x, y: wp.y, col: '#a855f7' } : null;
+      }
+      if (SPEC_OP.type === 'purge') {
+        const rem = SPEC_OP.crates.filter(cr => !cr.taken);
+        if (!rem.length) return null;
+        rem.sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
+        return { x: rem[0].x, y: rem[0].y, col: '#f59e0b' };
+      }
+      if (SPEC_OP.type === 'sprint') {
+        const cp = SPEC_OP.cps[SPEC_OP.myCp];
+        return cp ? { x: cp.x, y: cp.y, col: '#38e89b' } : null;
+      }
+    }
+    if (RT?.J && RT.J.tx < 1e7) return { x: RT.J.tx, y: RT.J.ty, col: RT.J.k === 'black_cargo' ? '#e8ba4a' : '#38e89b' };
+    if (gpsManual) return { x: gpsManual.x, y: gpsManual.y, col: '#f59e0b' };
+    return null;
+  }
+
+  function setGpsToNearest(spotId) {
+    const c = window.ND?.RT?.C;
+    if (!c) return;
+    const spots = SPECIAL_SPOTS.filter(s => s.id === spotId);
+    if (!spots.length) return;
+    spots.sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
+    gpsManual = { x: spots[0].x, y: spots[0].y, tag: spots[0].tag };
+    window.ND?.say(`GPS ПРОЛОЖЕН: ${spots[0].tag}`, 1.6);
   }
 
   // ===== 6. ВХОД, МИССИИ И ШАГ СИМУЛЯЦИИ ГОРОДА =====
@@ -818,7 +1323,10 @@
     };
     pushOutOfWalls(RT.C, 11);
 
-    wantedStars = 0; wantedDecay = 0; tracers.length = 0;
+    wantedStars = 0; wantedDecay = 0; tracers.length = 0; SPIKES.length = 0; SPEC_OP = null; gpsManual = null;
+    COMBO = { mult: 1, hotCash: 0, timer: 0, streak: 0, lastLabel: '', labelT: 0 };
+    ROAM_RACERS.length = 0; ROAM_RACERS.push(spawnRoamRacer(RT.C.x, RT.C.y), spawnRoamRacer(RT.C.x, RT.C.y));
+    RT.C.flatT = 0;
     // 2 дежурных патруля спокойно ездят по городу (видят нарушения рядом с собой)
     RT.COPS = [spawnCopUnit(RT.C, 0, true), spawnCopUnit(RT.C, 1, true)];
     RT.COP = RT.COPS[0];
@@ -862,7 +1370,8 @@
     const ND = window.ND; if (!ND) return;
     const RT = ND.RT;
     document.body.classList.remove('city');
-    RT.mode = 'map'; RT.C = null; RT.J = null; RT.COP = null; RT.COPS = []; RT.PEDS = []; RT.nearSpot = null; wantedStars = 0;
+    if (COMBO.hotCash > 0) bankHotCombo();
+    RT.mode = 'map'; RT.C = null; RT.J = null; RT.COP = null; RT.COPS = []; RT.PEDS = []; RT.nearSpot = null; wantedStars = 0; SPIKES.length = 0; SPEC_OP = null; gpsManual = null;
     if (window.NDOnline?.state?.room?.kind === 'city') window.NDOnline.leaveRoom();
     window.NDAudio?.updateEngine({ on: false });
     window.NDShaders?.hide(ND.cv);
@@ -953,6 +1462,7 @@
   function hitCity(v) {
     const J = window.ND?.RT?.J;
     if (v > 45) window.NDAudio?.bumpThump(0.7);
+    if (v > 145) loseHotCombo('ЖЁСТКИЙ УДАР');
     if (J && (J.k === 'delivery' || J.k === 'black_cargo')) J.int = Math.max(20, J.int - v * 0.12);
   }
 
@@ -1008,7 +1518,11 @@
       const burn = (FUEL_CFG?.cityPerSec || 0.42) * (nit ? 1.5 : 1) * dt;
       q.fuel = Math.max(0, +(q.fuel - burn).toFixed(2));
     }
-    const fuelMul = hasFuel ? 1.0 : 0.34;
+    if (c.flatT > 0) {
+      c.flatT = Math.max(0, c.flatT - dt);
+      if (sp > 30 && Math.random() < 0.45) c.sparks.push({ x: c.x, y: c.y, vx: -c.vx * 0.3 + (Math.random() - 0.5) * 40, vy: -c.vy * 0.3 + (Math.random() - 0.5) * 40, l: 0.25 });
+    }
+    const fuelMul = (hasFuel ? 1.0 : 0.34) * (c.flatT > 0 ? 0.62 : 1.0);
 
     const tgtSteer = Math.max(-0.55, Math.min(0.55, steer * 0.50 + (drf ? -Math.sign(c.vl || 0) * 0.14 : 0)));
     c.steerAng = (c.steerAng || 0) + (tgtSteer - (c.steerAng || 0)) * Math.min(1, dt * 16);
@@ -1236,11 +1750,99 @@
       slip: isSliding ? Math.min(1, slipAng / 45) : 0, wet: wet || snow, nit, airborne: c.z > 0.1
     });
 
+    // Стрит-комбо (Near-miss + дрифт + подлёты + радары)
+    if (COMBO.labelT > 0) COMBO.labelT -= dt;
+    if (camFlashAlpha > 0) camFlashAlpha = Math.max(0, camFlashAlpha - dt * 2.4);
+    if (COMBO.timer > 0) {
+      COMBO.timer -= dt;
+      if (COMBO.timer <= 0 && COMBO.hotCash > 0) bankHotCombo('СТРИТ-КОМБО');
+    }
+    if (isSliding && sp > 75) {
+      COMBO.hotCash += 420 * dt;
+      COMBO.timer = Math.max(COMBO.timer, 3.5);
+    }
+
+    // Проверка Near-Miss мимо трафика на скорости 105+ км/ч
+    const curKmhNow = Math.round(sp * 0.9);
+    for (const n of RT.N) {
+      if (n.nmCD > 0) { n.nmCD -= dt; continue; }
+      const dNpc = Math.hypot(n.x - c.x, n.y - c.y);
+      if (dNpc >= 26 && dNpc < 52 && curKmhNow >= 105) {
+        n.nmCD = 3.5;
+        addComboPoints(1400, `ПРОСКОЧИЛ! ×${Math.min(5, 1 + Math.floor((COMBO.streak + 1) / 3))}`);
+        window.NDAudio?.beep?.(780, 0.05, 'triangle', 0.05);
+      }
+    }
+
+    // Стационарные камеры-радары скорости
+    for (const sc of SPEED_CAMS) {
+      if (sc.cd > 0) sc.cd -= dt;
+      if (sc.flash > 0) sc.flash = Math.max(0, sc.flash - dt * 2.5);
+      if (sc.cd <= 0 && Math.hypot(c.x - sc.x, c.y - sc.y) < 58 && curKmhNow >= 135) {
+        sc.cd = 12; sc.flash = 1; camFlashAlpha = 0.55;
+        const prize = curKmhNow >= 220 ? 9500 : (curKmhNow >= 175 ? 5200 : 2600);
+        const recTxt = curKmhNow > sc.best ? ' (РЕКОРД!)' : '';
+        if (curKmhNow > sc.best) sc.best = curKmhNow;
+        addComboPoints(prize, `РАДАР ${curKmhNow} КМ/Ч${recTxt}`);
+        window.NDAudio?.beep?.(1080, 0.08, 'triangle', 0.07);
+        if (curKmhNow >= 210 && Math.random() < 0.42 && wantedStars < 3) addWanted(1, 'РАДАР СЛИЛ ПРЕВЫШЕНИЕ КОПАМ');
+      }
+    }
+
+    // Блуждающие уличные гонщики (можно вызвать на живой спринт прямо в городе!)
+    for (let k = 0; k < ROAM_RACERS.length; k++) {
+      const rr = ROAM_RACERS[k];
+      const e = EDGES[rr.edgeId] || EDGES[0];
+      rr.d += rr.dir * rr.sp * dt;
+      if (rr.d >= e.len || rr.d <= 0) {
+        const atNode = rr.d >= e.len ? e.b : e.a;
+        const pick = ADJ[atNode][Math.floor(Math.random() * ADJ[atNode].length)];
+        rr.edgeId = pick.edgeId;
+        const ne = EDGES[rr.edgeId];
+        rr.dir = pick.rev ? -1 : 1;
+        rr.d = pick.rev ? ne.len - 5 : 5;
+      }
+      const pt = edgePointAt(EDGES[rr.edgeId], rr.d);
+      rr.x = pt.x; rr.y = pt.y; rr.ang = rr.dir > 0 ? pt.ang : pt.ang + Math.PI;
+      if (!RT.nearSpot && !SPEC_OP && !RT.J && Math.hypot(rr.x - c.x, rr.y - c.y) < 110) {
+        RT.nearSpot = { id: 'roam_duel', label: `ВЫЗВАТЬ ${rr.nick} НА СПРИНТ`, nick: rr.nick };
+      }
+    }
+
+    // Полицейские блокпосты с шипами на 2+ звёздах
+    if (wantedStars >= 2 && SPEC_OP?.type !== 'purge') {
+      spikeSpawnCD -= dt;
+      if (spikeSpawnCD <= 0) {
+        spikeSpawnCD = Math.max(12, 22 - wantedStars * 2);
+        spawnPoliceSpikeRoadblock(c);
+      }
+    }
+    for (let i = SPIKES.length - 1; i >= 0; i--) {
+      const spk = SPIKES[i];
+      spk.life -= dt;
+      if (!spk.triggered && c.z < 0.4 && Math.hypot(c.x - spk.x, c.y - spk.y) < 42) {
+        spk.triggered = true;
+        c.flatT = 7.5;
+        c.vx *= 0.58; c.vy *= 0.58;
+        ND.wearTires(S.cur, 20);
+        window.NDAudio?.blowout?.();
+        ND.say('НАЛЕТЕЛ НА ШИПЫ! ШИНЫ ПРОБИТЫ НА 7.5С!', 2.2);
+      }
+      if (spk.life <= 0) SPIKES.splice(i, 1);
+    }
+
+    // Сброс ручного GPS при прибытии
+    if (gpsManual && Math.hypot(c.x - gpsManual.x, c.y - gpsManual.y) < 100) gpsManual = null;
+
+    // Шаг активной спецоперации
+    stepSpecialOp(c, sp, dt);
+
     // Обновление патрулей полиции
     if (RT.COPS.length) {
       let minCopDist = Infinity;
+      const closeCopCount = RT.COPS.filter(cp => !cp.patrol && Math.hypot(c.x - cp.x, c.y - cp.y) < 68).length;
       for (const cop of RT.COPS) {
-        const busted = stepCopAI(cop, c, dt, sp, rm);
+        const busted = stepCopAI(cop, c, dt, sp, rm, closeCopCount);
         if (busted) break;
         if (!cop.patrol) minCopDist = Math.min(minCopDist, Math.hypot(c.x - cop.x, c.y - cop.y));
       }
@@ -1302,10 +1904,51 @@
     const ND = window.ND; if (!ND) return;
     const RT = ND.RT, S = ND.S;
     if (!RT.nearSpot) return;
+    if (RT.nearSpot.id === 'roam_duel') {
+      startSpecialOp('sprint', { nick: RT.nearSpot.nick });
+      return;
+    }
+    if (RT.nearSpot.id === 'workshop') {
+      bankHotCombo('МАСТЕРСКАЯ');
+      if (wantedStars > 0) {
+        const minCopD = RT.COPS.reduce((a, cp) => cp.patrol ? a : Math.min(a, Math.hypot(RT.C.x - cp.x, RT.C.y - cp.y)), 9999);
+        if (minCopD < 155) {
+          ND.say('КОПЫ ПРЯМО НА ХВОСТЕ — ОТОРВИСЬ, ЧТОБЫ ПЕРЕКРАСИТЬСЯ!', 1.8);
+          return;
+        }
+        const fee = wantedStars * 1500;
+        if (S.cash >= fee) {
+          S.cash -= fee;
+          const q = ND.st(S.cur);
+          q.c = ((q.c || 0) + 1) % Math.max(1, (window.NDData?.COL?.length || 10));
+          q.tire = 100;
+          if (RT.C) RT.C.flatT = 0;
+          wantedStars = 0; SPIKES.length = 0;
+          RT.COPS.forEach(cp => { cp.patrol = true; cp.caught = 0; });
+          ND.save();
+          window.NDAudio?.beep?.(920, 0.2, 'triangle', 0.09);
+          ND.say(`ПЕРЕКРАСКА ЗА ${ND.fmt$(fee)}! РОЗЫСК СНЯТ И ШИНЫ ЦЕЛЫ!`, 2.4);
+        } else {
+          ND.say(`НУЖНО ${ND.fmt$(fee)} НА ПЕРЕКРАСКУ`, 1.4);
+        }
+        return;
+      }
+      exit();
+      ND.enterGarage?.();
+      setTimeout(() => {
+        if (ND.RT) ND.RT.sheet = 'workshop';
+        document.querySelector('[data-a="openws"], [data-tab="workshop"], [data-sh="workshop"]')?.click();
+        ND.ui?.();
+      }, 60);
+      return;
+    }
     if (RT.nearSpot.id === 'garage') {
+      bankHotCombo('ГАРАЖ');
       exit();
       ND.enterGarage?.();
     } else if (RT.nearSpot.id === 'gas') {
+      bankHotCombo('ПИТ-СТОП');
+      if (RT.C) RT.C.flatT = 0;
       const c = RT.C, q = ND.st(S.cur);
       if (c) c.n2 = 1;
       const fuelNeed = q.fuel != null ? Math.max(0, 100 - q.fuel) : 0;
@@ -1450,11 +2093,27 @@
       m.stroke();
     }
 
-    // Цель задания
-    if (RT.J && RT.J.tx < 1e7) {
-      const [rx, ry] = toR(RT.J.tx, RT.J.ty);
-      m.fillStyle = '#38e89b';
-      m.beginPath(); m.arc(Math.max(rX + 6, Math.min(rX + rSize - 6, rx)), Math.max(rY + 6, Math.min(rY + rSize - 6, ry)), 3.8, 0, Math.PI * 2); m.fill();
+    // Блуждающие гонщики, шипы и цель на миникарте
+    for (const rr of ROAM_RACERS) {
+      const [rx, ry] = toR(rr.x, rr.y);
+      m.fillStyle = '#f59e0b'; m.beginPath(); m.arc(rx, ry, 2.6, 0, Math.PI * 2); m.fill();
+    }
+    for (const spk of SPIKES) {
+      const [rx, ry] = toR(spk.x, spk.y);
+      m.fillStyle = '#ff3b4a'; m.fillRect(rx - 3, ry - 3, 6, 6);
+    }
+    if (SPEC_OP?.type === 'purge') {
+      for (const cr of SPEC_OP.crates) {
+        if (cr.taken) continue;
+        const [rx, ry] = toR(cr.x, cr.y);
+        m.fillStyle = '#f59e0b'; m.fillRect(Math.max(rX + 5, Math.min(rX + rSize - 5, rx)) - 2.5, Math.max(rY + 5, Math.min(rY + rSize - 5, ry)) - 2.5, 5, 5);
+      }
+    }
+    const mmGps = getActiveGpsTarget(c);
+    if (mmGps) {
+      const [rx, ry] = toR(mmGps.x, mmGps.y);
+      m.fillStyle = mmGps.col || '#38e89b';
+      m.beginPath(); m.arc(Math.max(rX + 6, Math.min(rX + rSize - 6, rx)), Math.max(rY + 6, Math.min(rY + rSize - 6, ry)), 4, 0, Math.PI * 2); m.fill();
     }
 
     // Друзья
@@ -1594,6 +2253,26 @@
         m.strokeStyle = '#c93446'; m.lineWidth = 1.4; m.stroke();
         m.fillStyle = '#fff'; m.font = `700 ${Math.max(8, Math.round(9.5 * z))}px "JetBrains Mono",monospace`;
         m.textAlign = 'center'; m.textBaseline = 'middle'; m.fillText('GARAGE', sx, sy - bh * 0.48 + 9.5 * z);
+      } else if (sp.id === 'workshop') {
+        const bw = 122 * z, bh = 78 * z;
+        // Асфальтовая площадка с жёлто-чёрной разметкой
+        m.fillStyle = '#181c24'; rrect(m, sx - bw * 0.64, sy - bh * 0.65, bw * 1.28, bh * 1.40, 6 * z); m.fill();
+        m.strokeStyle = 'rgba(245, 158, 11, 0.65)'; m.lineWidth = 1.6; m.strokeRect(sx - bw * 0.58, sy + bh * 0.08, bw * 1.16, bh * 0.56);
+        // Оранжевый свет из открытого тюнинг-бокса
+        const glow = m.createLinearGradient(sx, sy + bh * 0.04, sx, sy + bh * 0.64);
+        glow.addColorStop(0, 'rgba(245, 158, 11, 0.45)'); glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        m.fillStyle = glow; m.fillRect(sx - bw * 0.38, sy + bh * 0.06, bw * 0.76, bh * 0.54);
+        // 2.5D ангар мастерской
+        m.fillStyle = 'rgba(0,0,0,0.52)'; m.fillRect(sx - bw * 0.5 + 5 * z, sy - bh * 0.62 + 6 * z, bw, bh * 0.74);
+        m.fillStyle = '#242936'; m.fillRect(sx - bw * 0.5, sy - bh * 0.62, bw, bh * 0.74);
+        m.fillStyle = '#333b4d'; m.fillRect(sx - bw * 0.5, sy - bh * 0.62, bw, bh * 0.34);
+        m.fillStyle = '#f59e0b'; m.fillRect(sx - bw * 0.5, sy - bh * 0.28, bw, 4.5 * z);
+        m.strokeStyle = '#64748b'; m.lineWidth = 1.5; m.strokeRect(sx - bw * 0.5, sy - bh * 0.62, bw, bh * 0.74);
+        // Вывеска WORKSHOP
+        m.fillStyle = '#0d1018'; rrect(m, sx - 44 * z, sy - bh * 0.48, 88 * z, 18 * z, 4); m.fill();
+        m.strokeStyle = '#f59e0b'; m.lineWidth = 1.5; m.stroke();
+        m.fillStyle = '#fde68a'; m.font = `700 ${Math.max(8, Math.round(9.2 * z))}px "JetBrains Mono",monospace`;
+        m.textAlign = 'center'; m.textBaseline = 'middle'; m.fillText('WORKSHOP', sx, sy - bh * 0.48 + 9.5 * z);
       } else {
         const bw = 116 * z, bh = 72 * z;
         // Площадка АЗС с колонками
@@ -1676,17 +2355,46 @@
       }
     }
 
-    // 7. GPS-маршрут по дорогам
+    // 6B. Камеры-радары скорости и Полицейские ленты шипов на асфальте
+    for (const sc of SPEED_CAMS) {
+      const [sx, sy] = P2(sc.x, sc.y);
+      if (sx < -100 || sx > w + 100 || sy < -100 || sy > h + 100) continue;
+      m.save(); m.translate(sx, sy); m.rotate(sc.ang);
+      m.strokeStyle = sc.flash > 0 ? '#ffffff' : 'rgba(56, 189, 248, 0.65)';
+      m.lineWidth = 2.5 * z;
+      m.setLineDash([7 * z, 5 * z]);
+      m.beginPath(); m.moveTo(0, -sc.w * 0.5 * z); m.lineTo(0, sc.w * 0.5 * z); m.stroke();
+      m.setLineDash([]);
+      m.fillStyle = '#0f172a'; m.fillRect(-7 * z, -sc.w * 0.5 * z - 12 * z, 14 * z, 10 * z);
+      m.fillStyle = sc.flash > 0 ? '#fff' : '#38bdf8'; m.beginPath(); m.arc(0, -sc.w * 0.5 * z - 7 * z, 3.5 * z, 0, Math.PI * 2); m.fill();
+      m.restore();
+    }
+
+    for (const spk of SPIKES) {
+      const [sx, sy] = P2(spk.x, spk.y);
+      if (sx < -100 || sx > w + 100 || sy < -100 || sy > h + 100) continue;
+      m.save(); m.translate(sx, sy); m.rotate(spk.ang);
+      const sw = spk.w * z;
+      m.fillStyle = 'rgba(220, 38, 38, 0.35)'; m.fillRect(-10 * z, -sw * 0.5, 20 * z, sw);
+      m.fillStyle = '#e2e8f0';
+      for (let yy = -sw * 0.44; yy <= sw * 0.44; yy += 11 * z) {
+        m.beginPath(); m.moveTo(-6 * z, yy); m.lineTo(0, yy - 4 * z); m.lineTo(6 * z, yy); m.lineTo(0, yy + 4 * z); m.closePath(); m.fill();
+      }
+      m.restore();
+    }
+
+    // 7. GPS-маршрут по дорогам (для всех заданий, спецопераций и Мастерской)
     let gpsPts = [];
-    if (RT.J && RT.J.tx < 1e7) {
-      gpsPts = buildGpsRoute(c, RT.J.tx, RT.J.ty);
+    const activeGps = getActiveGpsTarget(c);
+    if (activeGps) {
+      gpsPts = buildGpsRoute(c, activeGps.x, activeGps.y);
       if (gpsPts.length > 1) {
         m.save(); m.lineCap = 'round'; m.lineJoin = 'round';
         m.strokeStyle = 'rgba(10, 24, 38, 0.88)'; m.lineWidth = Math.max(6, 10 * z);
         m.beginPath();
         gpsPts.forEach((pt, idx) => { const [gx, gy] = P2(pt.x, pt.y); idx ? m.lineTo(gx, gy) : m.moveTo(gx, gy); });
         m.stroke();
-        m.strokeStyle = RT.J.k === 'black_cargo' ? '#e8ba4a' : '#38e89b';
+        m.strokeStyle = activeGps.col || '#38e89b';
         m.lineWidth = Math.max(3.5, 5.5 * z);
         m.setLineDash([18 * z, 8 * z]); m.lineDashOffset = -RT.T * 58;
         m.beginPath();
@@ -1746,8 +2454,80 @@
     }
     for (const tr of tracers) {
       const [x1, y1] = P2(tr.x1, tr.y1), [x2, y2] = P2(tr.x2, tr.y2);
-      m.strokeStyle = '#ffd452'; m.lineWidth = 2.2;
+      m.strokeStyle = tr.col || '#ffd452'; m.lineWidth = 2.4;
       m.beginPath(); m.moveTo(x1, y1); m.lineTo(x2, y2); m.stroke();
+    }
+
+    // Блуждающие уличные гонщики
+    for (const rr of ROAM_RACERS) {
+      const [rx, ry] = P2(rr.x, rr.y);
+      if (rx < -80 || rx > w + 80 || ry < -80 || ry > h + 80) continue;
+      drawTopCar(rx, ry, rr.ang, 46 * z, 21 * z, COL[rr.c % COL.length], rr.p, 2, { hl: 1, neoCol: '#f59e0b', isDay });
+      m.fillStyle = 'rgba(10,12,18,.84)'; rrect(m, rx - 34, ry - 30, 68, 13, 3); m.fill();
+      m.fillStyle = '#fde68a'; m.font = '700 8px "JetBrains Mono",monospace'; m.textAlign = 'center';
+      m.fillText(rr.nick, rx, ry - 21);
+    }
+
+    // Сущности активной спецоперации (Угон, Караван, VIP-засады, Судная ночь, Спринт)
+    if (SPEC_OP) {
+      if (SPEC_OP.type === 'heist' && SPEC_OP.phase === 'approach') {
+        const [hx, hy] = P2(SPEC_OP.carX, SPEC_OP.carY);
+        if (hx > -100 && hx < w + 100 && hy > -100 && hy < h + 100) {
+          drawTopCar(hx, hy, 0, 50 * z, 22 * z, COL[2], CARS[0]?.p, 3, { hl: 1, neoCol: '#f59e0b', isDay });
+          m.strokeStyle = '#f59e0b'; m.lineWidth = 2.5;
+          m.beginPath(); m.arc(hx, hy, 44 * z, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (SPEC_OP.hack / 100)); m.stroke();
+        }
+      } else if (SPEC_OP.type === 'convoy') {
+        if (SPEC_OP.phase === 'hunt') {
+          const [tx, ty] = P2(SPEC_OP.truck.x, SPEC_OP.truck.y);
+          if (tx > -120 && tx < w + 120 && ty > -120 && ty < h + 120) {
+            drawTopCar(tx, ty, SPEC_OP.truck.a, 78 * z, 30 * z, COL[8], null, 0, { truck: true, hl: 1, isDay });
+            m.fillStyle = '#111827'; m.fillRect(tx - 26, ty - 34, 52, 6);
+            m.fillStyle = '#ef4444'; m.fillRect(tx - 26, ty - 34, 52 * (SPEC_OP.truck.hp / 100), 6);
+          }
+        } else if (SPEC_OP.phase === 'pickup') {
+          const [lx, ly] = P2(SPEC_OP.lootX, SPEC_OP.lootY);
+          m.fillStyle = '#f59e0b'; m.fillRect(lx - 11 * z, ly - 11 * z, 22 * z, 22 * z);
+          m.strokeStyle = '#fff'; m.lineWidth = 2; m.strokeRect(lx - 11 * z, ly - 11 * z, 22 * z, 22 * z);
+        }
+        for (const esc of SPEC_OP.escorts) {
+          const [ex, ey] = P2(esc.x, esc.y);
+          if (ex > -80 && ex < w + 80 && ey > -80 && ey < h + 80) {
+            drawTopCar(ex, ey, esc.a, 46 * z, 21 * z, COL[8], CARS[0]?.p, 1, { hl: 1, hlc: '#ff4a5a', neoCol: '#ef4444', isDay });
+          }
+        }
+      } else if (SPEC_OP.type === 'vip') {
+        for (const en of SPEC_OP.enemies) {
+          const [ex, ey] = P2(en.x, en.y);
+          if (ex > -80 && ex < w + 80 && ey > -80 && ey < h + 80) {
+            drawTopCar(ex, ey, en.a, 46 * z, 21 * z, COL[4], CARS[0]?.p, 2, { hl: 1, hlc: '#c084fc', neoCol: '#a855f7', isDay });
+          }
+        }
+      } else if (SPEC_OP.type === 'purge') {
+        for (const cr of SPEC_OP.crates) {
+          if (cr.taken) continue;
+          const [cx2, cy2] = P2(cr.x, cr.y);
+          if (cx2 < -60 || cx2 > w + 60 || cy2 < -60 || cy2 > h + 60) continue;
+          m.fillStyle = 'rgba(245,158,11,0.28)'; m.beginPath(); m.arc(cx2, cy2, 26 * z, 0, Math.PI * 2); m.fill();
+          m.fillStyle = '#f59e0b'; m.fillRect(cx2 - 9 * z, cy2 - 9 * z, 18 * z, 18 * z);
+          m.strokeStyle = '#fff'; m.lineWidth = 1.5; m.strokeRect(cx2 - 9 * z, cy2 - 9 * z, 18 * z, 18 * z);
+        }
+        for (const rv of SPEC_OP.rivals) {
+          const [rx, ry] = P2(rv.x, rv.y);
+          if (rx > -80 && rx < w + 80 && ry > -80 && ry < h + 80) {
+            drawTopCar(rx, ry, rv.a, 46 * z, 21 * z, rv.col, rv.p, 2, { hl: 1, neoCol: '#ff3b4a', isDay });
+          }
+        }
+      } else if (SPEC_OP.type === 'sprint') {
+        const rv = SPEC_OP.rival;
+        const [rx, ry] = P2(rv.x, rv.y);
+        if (rx > -80 && rx < w + 80 && ry > -80 && ry < h + 80) {
+          drawTopCar(rx, ry, rv.a, 48 * z, 21 * z, rv.col, rv.p, 3, { hl: 1, neoCol: '#38e89b', isDay });
+          m.fillStyle = 'rgba(10,12,18,.84)'; rrect(m, rx - 34, ry - 30, 68, 13, 3); m.fill();
+          m.fillStyle = '#6ee0a0'; m.font = '700 8px "JetBrains Mono",monospace'; m.textAlign = 'center';
+          m.fillText(rv.nick, rx, ry - 21);
+        }
+      }
     }
 
     const peerLabels = [];
@@ -1801,18 +2581,18 @@
       m.fillText(String(pl.pr.nick || 'ИГРОК').slice(0, 10), pl.x, pl.y - 24);
     }
 
-    // Пульсирующий маркер цели
-    if (RT.J && RT.J.tx < 1e7) {
-      const [p, q2] = P2(RT.J.tx, RT.J.ty), pu = 1 + Math.sin(RT.T * 6) * 0.22;
-      const col = RT.J.k === 'black_cargo' ? '#e8ba4a' : '#38e89b';
+    // Пульсирующий маркер цели (для заданий, спецопераций и GPS в Мастерскую)
+    if (activeGps) {
+      const [p, q2] = P2(activeGps.x, activeGps.y), pu = 1 + Math.sin(RT.T * 6) * 0.22;
+      const col = activeGps.col || '#38e89b';
       if (p > -40 && p < w + 40 && q2 > -40 && q2 < h + 40) {
         m.strokeStyle = col; m.lineWidth = 3; m.beginPath(); m.arc(p, q2, 30 * z * pu, 0, Math.PI * 2); m.stroke();
         m.fillStyle = col + '38'; m.beginPath(); m.arc(p, q2, 30 * z, 0, Math.PI * 2); m.fill();
       } else {
-        const ang = Math.atan2(RT.J.ty - c.y, RT.J.tx - c.x);
+        const ang = Math.atan2(activeGps.y - c.y, activeGps.x - c.x);
         const bx = Math.max(26, Math.min(w - 26, w * 0.5 + Math.cos(ang) * (w * 0.42)));
         const by = Math.max(76, Math.min(h - 36, h * 0.5 + Math.sin(ang) * (h * 0.36)));
-        const distM = Math.max(1, Math.round(Math.hypot(RT.J.tx - c.x, RT.J.ty - c.y) / 10));
+        const distM = Math.max(1, Math.round(Math.hypot(activeGps.x - c.x, activeGps.y - c.y) / 10));
         m.save(); m.translate(bx, by); m.rotate(ang);
         m.fillStyle = col; m.beginPath(); m.moveTo(12, 0); m.lineTo(-7, -8); m.lineTo(-7, 8); m.closePath(); m.fill();
         m.restore();
@@ -1901,6 +2681,42 @@
       m.font = '700 10.5px "JetBrains Mono",monospace'; m.textAlign = 'left';
       m.fillText(t, 72, wantedStars > 0 ? 86 : 72);
     }
+    if (camFlashAlpha > 0.02) {
+      m.fillStyle = `rgba(255,255,255,${camFlashAlpha * 0.45})`;
+      m.fillRect(0, 0, w, h);
+    }
+    if (COMBO.hotCash > 0) {
+      const bw = 152, bx = w * 0.5 - bw * 0.5, by = 74;
+      m.fillStyle = 'rgba(14, 18, 28, 0.88)'; rrect(m, bx, by, bw, 28, 6); m.fill();
+      m.strokeStyle = '#f59e0b'; m.lineWidth = 1.4; m.stroke();
+      m.fillStyle = '#fde68a'; m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'center';
+      m.fillText(`КОМБО ×${COMBO.mult} · ${ND.fmt$(Math.round(COMBO.hotCash * COMBO.mult))}`, w * 0.5, by + 13);
+      m.fillStyle = '#273045'; m.fillRect(bx + 8, by + 20, bw - 16, 3.5);
+      m.fillStyle = '#f59e0b'; m.fillRect(bx + 8, by + 20, (bw - 16) * Math.max(0, Math.min(1, COMBO.timer / 6.5)), 3.5);
+    }
+    if (COMBO.labelT > 0 && COMBO.lastLabel) {
+      m.textAlign = 'center'; m.font = '700 12px "JetBrains Mono",monospace';
+      m.fillStyle = '#fde68a'; m.fillText(COMBO.lastLabel, w * 0.5, 118);
+    }
+    if (c.flatT > 0) {
+      m.fillStyle = 'rgba(185, 28, 28, 0.92)'; rrect(m, w * 0.5 - 88, 124, 176, 18, 4); m.fill();
+      m.fillStyle = '#fff'; m.font = '700 9px "JetBrains Mono",monospace'; m.textAlign = 'center';
+      m.fillText(`ШИНЫ ПРОБИТЫ! (${c.flatT.toFixed(1)}с)`, w * 0.5, 136);
+    }
+    if (SPEC_OP) {
+      let info = '';
+      if (SPEC_OP.type === 'heist') info = SPEC_OP.phase === 'approach' ? `ВЗЛОМ ${Math.round(SPEC_OP.hack)}% · ${Math.ceil(SPEC_OP.timeLeft)}с` : `ГЛУШИЛКА ${Math.ceil(SPEC_OP.jammerT)}с · КУЗОВ ${Math.round(SPEC_OP.int)}%`;
+      else if (SPEC_OP.type === 'convoy') info = SPEC_OP.phase === 'hunt' ? `БРОНЕВИК ${Math.round(SPEC_OP.truck.hp)}% · ТВОЯ БРОНЯ ${Math.round(SPEC_OP.myArmor)}%` : (SPEC_OP.phase === 'pickup' ? 'ПОДБЕРИ КОНТЕЙНЕР!' : 'ВЕЗИ ЛУТ В ГАРАЖ!');
+      else if (SPEC_OP.type === 'vip') info = `БРОНЯ ${Math.round(SPEC_OP.armor)}% (×${(1 + (SPEC_OP.armor / 100) * 2).toFixed(1)}) · ТОЧКА ${SPEC_OP.wpIdx + 1}/2`;
+      else if (SPEC_OP.type === 'purge') info = `ЯЩИКИ ${SPEC_OP.myScore}/${SPEC_OP.goal} · ${Math.ceil(SPEC_OP.timeLeft)}с`;
+      else if (SPEC_OP.type === 'sprint') {
+        const myP = SPEC_OP.myCp, aiP = SPEC_OP.aiCp;
+        const pos = myP > aiP ? '1/2' : (myP < aiP ? '2/2' : (Math.hypot(c.x - SPEC_OP.cps[myP].x, c.y - SPEC_OP.cps[myP].y) <= Math.hypot(SPEC_OP.rival.x - SPEC_OP.cps[aiP].x, SPEC_OP.rival.y - SPEC_OP.cps[aiP].y) ? '1/2' : '2/2'));
+        info = `МЕСТО ${pos} · КТ ${myP + 1}/${SPEC_OP.cps.length} · ${Math.ceil(SPEC_OP.timeLeft)}с`;
+      }
+      m.fillStyle = '#fde68a'; m.font = '700 10px "JetBrains Mono",monospace'; m.textAlign = 'left';
+      m.fillText(`${SPEC_OP.title} · ${info}`, 72, wantedStars > 0 ? 86 : 72);
+    }
     if (RT.toastT > 0) {
       m.textAlign = 'center'; m.font = '700 14px "JetBrains Mono",monospace';
       m.fillStyle = '#090b10'; m.fillText(RT.toast, w / 2 + 1, h * 0.32 + 1);
@@ -1939,5 +2755,5 @@
     }
   }
 
-  window.NDCity = { enter, exit, teleport, step, draw, hud, startJob, triggerNearSpot, startWash, washDraw, wipe };
+  window.NDCity = { enter, exit, teleport, step, draw, hud, startJob, startSpecialOp, setGpsToNearest, triggerNearSpot, startWash, washDraw, wipe, getWanted: () => wantedStars, setWanted: v => { wantedStars = v; } };
 })();
