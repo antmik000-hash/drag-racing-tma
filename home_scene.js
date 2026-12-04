@@ -1663,7 +1663,7 @@
     }
     if (!window.NDWorldMap && !document.querySelector('script[src*="world_map.js"]')) {
       const sc2 = document.createElement('script');
-      sc2.src = './world_map.js?v=39';
+      sc2.src = './world_map.js?v=40';
       document.body.appendChild(sc2);
     }
     if (!window.NDStory && !document.querySelector('script[src*="story_system.js"]')) {
