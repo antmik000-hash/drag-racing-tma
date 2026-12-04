@@ -1,57 +1,44 @@
 (() => {
   'use strict';
 
-  // Компактная, насыщенная 2.5D карта (всё рядом — 4–10 сек езды между районами, никакой пустоты!)
-  const WORLD = { minX: -480, maxX: 980, minY: -380, maxY: 420 };
+  // Большой, просторный 2.5D Жилой район (стабильные 60 FPS, коллизии, 6 архитектур домов, декор)
+  // Выезд на южном шоссе ведёт на старую 2D глобальную карту (map.js / window.NDMap)!
+  const WORLD = { w: 2680, h: 1680 };
 
-  // Дорожная сеть (горизонтальные и вертикальные магистрали)
+  // Широкие асфальтовые улицы жилого района
   const ROADS = [
     // Горизонтальные проспекты
-    { x: -420, y: 0,    w: 1340, h: 48, main: true,  name: 'Главный проспект' },
-    { x: -420, y: -190, w: 560,  h: 40, main: true,  name: 'Промышленный пр.' },
-    { x: -420, y: 200,  w: 560,  h: 40, main: true,  name: 'Портовая набережная' },
-    // Улицы «Района домов» (сразу за Центральным мостом справа, x > 140)
-    { x: 140,  y: -240, w: 780,  h: 32, main: false },
-    { x: 140,  y: -120, w: 780,  h: 32, main: false },
-    { x: 140,  y: 120,  w: 780,  h: 32, main: false },
-    { x: 140,  y: 240,  w: 780,  h: 32, main: false },
-    // Вертикальные магистрали
-    { x: -340, y: -260, w: 42,   h: 530, main: true },
-    { x: -110, y: -260, w: 46,   h: 530, main: true },
-    { x: 110,  y: -280, w: 46,   h: 580, main: true },
-    { x: 520,  y: -280, w: 40,   h: 580, main: false }
+    { x: 100,  y: 520,  w: 2480, h: 96,  main: true,  label: 'Северный проспект' },
+    { x: 100,  y: 940,  w: 2480, h: 88,  main: false, label: 'Парковая улица' },
+    { x: 100,  y: 1380, w: 2480, h: 112, main: true,  label: 'Выездное шоссе -> Глобальная карта' },
+    // Вертикальные улицы между кварталами
+    { x: 100,  y: 140,  w: 92,   h: 1352, main: false },
+    { x: 890,  y: 140,  w: 104,  h: 1352, main: true  },
+    { x: 1710, y: 140,  w: 104,  h: 1352, main: true  },
+    { x: 2490, y: 140,  w: 92,   h: 1352, main: false }
   ];
 
-  // Парки и зелёные зоны
-  const PARKS = [
-    { x: -290, y: 40,   w: 135, h: 115, label: 'Сквер Центра' },
-    { x: 175,  y: -48,  w: 320, h: 96,  label: 'Парковый бульвар' },
-    { x: 575,  y: -48,  w: 310, h: 96,  label: 'Аллея Особняков' }
+  // Центральный парк с прудом, фонтаном, дорожками, лавочками и клумбами (центр карты: x 1020..1680, y 645..915)
+  const PARK = { x: 1025, y: 642, w: 655, h: 272 };
+  const POND = { x: 1215, y: 710, w: 275, h: 136 };
+
+  // Декоративные деревья по периметру района и в парке
+  const TREES = [
+    [1060, 678], [1130, 676], [1180, 678], [1530, 678], [1605, 676], [1645, 725],
+    [1060, 882], [1135, 882], [1535, 882], [1625, 880], [1055, 780], [1645, 805],
+    [225, 165],  [510, 165],  [820, 165],  [1045, 165], [1335, 165], [1660, 165],
+    [1860, 165], [2150, 165], [2445, 165], [225, 1555], [640, 1555], [1020, 1555],
+    [1680, 1555],[2060, 1555],[2420, 1555]
   ];
 
-  // Городские 2.5D-кварталы (плотная застройка Центра, Промзоны и Порта)
-  const CITY_BUILDINGS = [
-    // Центр (вокруг старта)
-    { x: -290, y: -145, w: 120, h: 95,  zH: 38, wall: '#202b40', roof: '#161e2e', win: '#ffd285' },
-    { x: -60,  y: -145, w: 125, h: 95,  zH: 46, wall: '#262b42', roof: '#1a1e30', win: '#88c5ff' },
-    { x: -60,  y: 48,   w: 125, h: 105, zH: 34, wall: '#232f44', roof: '#172030', win: '#ffd285' },
-    // Промзона (север)
-    { x: -290, y: -310, w: 145, h: 85,  zH: 26, wall: '#2a2630', roof: '#1e1b24', win: '#f5b963' },
-    { x: -60,  y: -310, w: 130, h: 85,  zH: 30, wall: '#282a36', roof: '#1c1e28', win: '#f5b963' },
-    { x: -435, y: -145, w: 72,  h: 110, zH: 24, wall: '#2a252e', roof: '#1c1820', win: '#ffd285' },
-    // Порт (юг)
-    { x: -290, y: 255,  w: 135, h: 82,  zH: 24, wall: '#1f2e3d', roof: '#15202b', win: '#7bc2ff' },
-    { x: -60,  y: 255,  w: 130, h: 82,  zH: 28, wall: '#243140', roof: '#18222e', win: '#ffd285' },
-    { x: -435, y: 55,   w: 72,  h: 120, zH: 32, wall: '#212b3d', roof: '#151c29', win: '#88c5ff' }
-  ];
+  // Уличные фонари вдоль главных проспектов
+  const LAMPS = [];
+  for (let lx = 240; lx <= 2420; lx += 240) {
+    LAMPS.push([lx, 514], [lx, 934], [lx, 1374]);
+  }
 
-  // Подписи районов на карте
-  const DISTRICT_LABELS = [
-    { name: 'ЦЕНТР',        x: -110, y: 24,   col: 'rgba(229,164,67,0.34)' },
-    { name: 'ПРОМЗОНА',     x: -220, y: -215, col: 'rgba(229,164,67,0.34)' },
-    { name: 'ПОРТ',         x: -220, y: 224,  col: 'rgba(77,163,255,0.34)' },
-    { name: 'РАЙОН ДОМОВ',  x: 420,  y: 24,   col: 'rgba(60,196,124,0.38)' }
-  ];
+  // Широкая Арка выезда на старую 2D глобальную карту (южный центр на Выездном шоссе)
+  const EXIT_ARCH = { x: 1350, y: 1436, w: 210, h: 108 };
 
   const ST = {
     mounted: false,
@@ -62,25 +49,24 @@
     raf: 0,
     lastT: 0,
 
-    // Автомобиль игрока (спавнится рядом с домом в Центре, на освещённом проспекте!)
+    // Автомобиль игрока (управление стрелочками + клавиатура)
     car: {
-      x: -145, y: 24, yaw: 0,
-      vx: 0, vy: 0, speed: 0,
-      maxSpeed: 215,
-      trail: []
+      x: 340, y: 565, yaw: 0,
+      speed: 0, maxSpeed: 310, maxRev: -120,
+      steer: 0
     },
-    cam: { x: -145, y: 24, zoom: 1.0 },
-    drag: { active: false, pid: -1, sx: 0, sy: 0, worldX: 0, worldY: 0 },
+    ctl: { left: false, right: false, gas: false, brake: false },
+    keys: {},
+    cam: { x: 340, y: 565 },
 
-    plots: [],
-    worldMarkers: [],
-    homeMarkerObj: null,
-    activeBuyPlot: null,
-    buyCardEl: null,
-    markerTriggerCD: 0,
-
-    hudSpeedEl: null,
-    hudZoneEl: null
+    plots: [],          // { def, bx, by, bw, bh, garX, garY, garW, garH, driveX, driveY, houseDoorX, houseDoorY, colliders }
+    colliders: [],      // Статические AABB-коллизии (дома, гаражи, пруд) — сквозь дома проехать НЕЛЬЗЯ!
+    activePlot: null,
+    nearTrigger: '',    // '' | 'home' | 'garage' | 'exit'
+    cardEl: null,
+    speedEl: null,
+    zoneEl: null,
+    actionBtnEl: null
   };
 
   function getND() { return window.ND; }
@@ -95,7 +81,7 @@
   }
 
   // =========================================================================
-  // 1. СТИЛИ 2.5D КАРТЫ (0 КНОПОК, 0 ПАНЕЛЕЙ, 0 ЭМОДЗИ)
+  // 1. СТИЛИ 2.5D ЖИЛОГО РАЙОНА И УПРАВЛЕНИЯ СТРЕЛОЧКАМИ (0 ЭМОДЗИ)
   // =========================================================================
   function injectStyles() {
     if (document.getElementById('ndWorldMapCss')) return;
@@ -103,65 +89,96 @@
     st.id = 'ndWorldMapCss';
     st.textContent = `
       .nd-wmap{
-        position:fixed;inset:0;z-index:44;background:#0a111f;
+        position:fixed;inset:0;z-index:48;background:#0b1320;
         overflow:hidden;touch-action:none;user-select:none;
       }
       .nd-wmap.hidden{display:none!important}
       .nd-wmap canvas{width:100%;height:100%;display:block;touch-action:none}
 
-      /* Неинтерактивные индикаторы (pointer-events: none, кнопок нет) */
-      .nd-wmap-hud{
-        position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom, 0px));z-index:46;
-        pointer-events:none;display:flex;flex-direction:column;gap:3px;
+      /* Верхняя полоса быстрых действий в Жилом районе */
+      .nd-dist-top{
+        position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top, 0px));z-index:52;
+        display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none;
       }
-      .nd-wmap-spd{
-        font:700 20px/1 "JetBrains Mono",monospace;color:#f2f5fc;
-        text-shadow:0 2px 10px rgba(0,0,0,.85);
+      .nd-dist-pill{
+        pointer-events:auto;min-height:42px;padding:0 13px;border-radius:11px;
+        background:rgba(12,17,28,.90);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+        border:1px solid #2b3650;color:#f0f3fa;
+        font:600 13px/1 "Inter",-apple-system,sans-serif;
+        display:inline-flex;align-items:center;gap:7px;cursor:pointer;
       }
-      .nd-wmap-zone{
-        font:600 14px/1.2 "Inter",-apple-system,sans-serif;color:#f5d593;
-        text-shadow:0 2px 8px rgba(0,0,0,.85);
-      }
-      .nd-wmap-tip{
-        position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top, 0px));
-        transform:translateX(-50%);z-index:46;pointer-events:none;
-        padding:6px 12px;border-radius:10px;
-        background:rgba(11,16,28,.76);border:1px solid rgba(255,255,255,.10);
-        color:#c8d4e8;font:500 13px/1.2 "Inter",-apple-system,sans-serif;
-        white-space:nowrap;transition:opacity .4s ease;
-      }
-      .nd-wmap-tip.fade{opacity:0}
+      .nd-dist-pill:active{transform:scale(.96);background:#1b2438}
+      .nd-dist-pill.primary{background:#e5a443;border-color:#f2be6b;color:#140e05;font-weight:700}
+      .nd-dist-pill.green{background:#183b2a;border-color:#3cc47c;color:#cff8e2}
+      .nd-dist-pill svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
-      /* Мировая карточка покупки дома в «Районе домов» */
-      .nd-plot-anchor{
-        position:fixed;left:0;top:0;z-index:54;
-        transform:translate(-50%,-100%);
-        pointer-events:auto;will-change:transform,opacity;
-        transition:opacity .18s ease;
+      /* Индикатор скорости и улицы */
+      .nd-dist-hud{
+        position:fixed;left:14px;bottom:calc(112px + env(safe-area-inset-bottom, 0px));z-index:51;
+        pointer-events:none;display:flex;flex-direction:column;gap:2px;
       }
-      .nd-plot-anchor.is-hidden{opacity:0;pointer-events:none}
-      .nd-plot-card{
-        width:254px;padding:13px;border-radius:14px;
+      .nd-dist-spd{font:700 18px/1 "JetBrains Mono",monospace;color:#f2f5fc;text-shadow:0 2px 8px #000}
+      .nd-dist-zone{font:600 13px/1.2 "Inter",sans-serif;color:#f5d593;text-shadow:0 2px 8px #000}
+
+      /* Стрелочки управления внизу (влево/вправо слева, тормоз/газ справа) */
+      .nd-dist-ctls{
+        position:fixed;left:14px;right:14px;bottom:calc(16px + env(safe-area-inset-bottom, 0px));z-index:54;
+        display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none;
+      }
+      .nd-ctl-grp{display:flex;gap:10px;pointer-events:auto}
+      .nd-arrow-btn{
+        width:68px;height:68px;border-radius:16px;
+        background:rgba(14,20,32,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+        border:1.5px solid rgba(155,180,220,.30);color:#f0f3fa;
+        font:700 13px/1 "JetBrains Mono",monospace;
+        display:grid;place-items:center;cursor:pointer;touch-action:none;
+        box-shadow:0 8px 22px rgba(0,0,0,.52);
+      }
+      .nd-arrow-btn.on,.nd-arrow-btn:active{background:#24334f;border-color:#e5a443;transform:scale(.95)}
+      .nd-arrow-btn.gas{width:76px;height:82px;background:rgba(24,62,42,.90);border-color:#3cc47c;color:#d6fae6}
+      .nd-arrow-btn.gas.on{background:#236140}
+      .nd-arrow-btn.brk{width:64px;height:68px;background:rgba(62,22,30,.90);border-color:#d13b4c;color:#ffd4d9}
+      .nd-arrow-btn.brk.on{background:#66212e}
+      .nd-arrow-btn svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
+      /* Контекстная кнопка взаимодействия (зайти домой / в гараж / на 2D-карту) */
+      .nd-dist-act{
+        position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom, 0px));
+        transform:translateX(-50%);z-index:55;
+        min-height:46px;padding:0 18px;border-radius:13px;
+        background:#e5a443;border:1.5px solid #f5cf84;color:#140e05;
+        font:700 14px/1 "Inter",-apple-system,sans-serif;
+        display:inline-flex;align-items:center;gap:8px;cursor:pointer;
+        box-shadow:0 12px 30px rgba(0,0,0,.68);
+      }
+      .nd-dist-act.hidden{display:none!important}
+      .nd-dist-act:active{transform:translateX(-50%) scale(.96)}
+
+      /* Карточка дома (появляется ТОЛЬКО когда подъехал к конкретному дому — никакого спама цифр!) */
+      .nd-plot-pop{
+        position:fixed;left:50%;top:calc(62px + env(safe-area-inset-top, 0px));
+        transform:translateX(-50%);z-index:56;width:min(330px, calc(100vw - 24px));
+        padding:13px 14px;border-radius:14px;
         background:rgba(12,16,26,.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-        border:1px solid rgba(229,164,67,.58);
-        box-shadow:0 16px 38px rgba(0,0,0,.76);
+        border:1.5px solid rgba(229,164,67,.58);box-shadow:0 16px 38px rgba(0,0,0,.76);
         display:flex;flex-direction:column;gap:8px;
         color:#f0f3fa;font:400 14px/1.35 "Inter",-apple-system,sans-serif;
       }
+      .nd-plot-pop.hidden{display:none!important}
       .nd-plot-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
       .nd-plot-top b{font-size:15px;color:#fff}
       .nd-plot-tag{
-        padding:3px 8px;border-radius:7px;font:600 12px/1.1 "JetBrains Mono",monospace;
-        background:rgba(229,164,67,.16);border:1px solid rgba(229,164,67,.46);color:#f5d288;
+        padding:3px 9px;border-radius:7px;font:700 12px/1.1 "JetBrains Mono",monospace;
+        background:rgba(229,164,67,.16);border:1px solid rgba(229,164,67,.48);color:#f5d288;
       }
-      .nd-plot-meta{font-size:14px;color:#a0acc4}
+      .nd-plot-meta{font-size:13px;color:#a5b2c9}
       .nd-plot-price{font:700 16px/1.1 "JetBrains Mono",monospace;color:#f5d288}
-      .nd-plot-buy{
-        min-height:44px;padding:10px 12px;border-radius:11px;
+      .nd-plot-btn{
+        min-height:44px;padding:9px 14px;border-radius:11px;
         border:1px solid #f2be6b;background:#e5a443;color:#140e05;
         font:700 14px/1.1 "Inter",-apple-system,sans-serif;cursor:pointer;
       }
-      .nd-plot-buy:active{transform:scale(.97);background:#cf9033}
+      .nd-plot-btn.good{background:#193d2b;border-color:#3cc47c;color:#cff8e2}
       .nd-plot-lock{
         padding:8px 10px;border-radius:9px;background:rgba(148,160,184,.10);
         border:1px solid #2b354b;color:#b2bdd2;font-size:13px;
@@ -171,49 +188,66 @@
   }
 
   // =========================================================================
-  // 2. ПЛАНИРОВКА 160 УЧАСТКОВ «РАЙОНА ДОМОВ» И МАРКЕРОВ
+  // 2. ИНИЦИАЛИЗАЦИЯ ПРОСТОРНЫХ УЧАСТКОВ И ТВЁРДЫХ КОЛЛИЗИЙ (AABB)
   // =========================================================================
-  function computePlotCoords(plotDef) {
-    // 16 колонок × 10 рядов компактно вдоль улиц «Района домов» (x: 185..920, y: -305..305)
-    const col = plotDef.gx;
-    const row = plotDef.gy;
-    const gapX = col >= 8 ? 38 : 0;
-    const rowYMap = [-295, -182, -162, -94, -74, 74, 94, 162, 182, 295];
-    const x = 192 + col * 44 + gapX;
-    const y = rowYMap[row] ?? (-260 + row * 58);
-    const facingY = (row % 2 === 0) ? 1 : -1;
-    return { x, y, facingY, driveX: x, driveY: y + facingY * 22 };
-  }
-
-  function initPlotsAndMarkers() {
-    const plotDefs = getExp().DISTRICT_PLOTS || [];
-    ST.plots = plotDefs.map(def => ({ def, ...computePlotCoords(def) }));
-
-    const homePos = getActiveHomeWorldPos();
-    const curBoss = window.NDStory?.getCurrentBoss?.() || (getExp().BOSSES_EXT || [])[0] || { name: 'Коршун', chapterId: 0, dist: 402 };
-    ST.worldMarkers = [
-      { id: 'home',     title: 'МОЙ ДОМ',                                     sub: 'Заехать домой',                                            x: homePos.x, y: homePos.y, col: '#3cc47c', r: 22 },
-      { id: 'boss',     title: `БОСС: ${String(curBoss.name).toUpperCase()}`, sub: `Глава ${(curBoss.chapterId || 0) + 1} · ${curBoss.dist || 402} м`, x: -110, y: -86, col: '#d13b4c', r: 24 },
-      { id: 'race',     title: 'НОЧНОЙ ЗАЕЗД',                                sub: 'Драг 402 м',                                               x: -110, y: 120, col: '#e5a443', r: 24 },
-      { id: 'order',    title: 'ЗАКАЗ ГОРОДА',                                sub: 'Спецоперация',                                             x: -245, y: 220, col: '#4da3ff', r: 24 },
-      { id: 'workshop', title: 'МАСТЕРСКАЯ',                                  sub: 'Промзона · Тюнинг',                                        x: -245, y: -170, col: '#e5a443', r: 24 }
+  function buildPlotsAndColliders() {
+    const defs = getExp().DISTRICT_PLOTS || [];
+    ST.plots = [];
+    ST.colliders = [
+      // Пруд в центральном парке — в воду въехать нельзя
+      { x0: POND.x - 6, y0: POND.y - 6, x1: POND.x + POND.w + 6, y1: POND.y + POND.h + 6 }
     ];
-    ST.homeMarkerObj = ST.worldMarkers[0];
+
+    for (const def of defs) {
+      const cx = def.x, cy = def.y;
+      const isSouth = def.facing !== 'n';
+      const yardW = def.cls === 'mansion' ? 300 : (def.cls === 'penthouse' || def.cls === 'cottage' ? 270 : 250);
+      const yardH = 224;
+      const yx = cx - yardW * 0.5;
+      const yy = cy - yardH * 0.5;
+
+      // Габариты основного здания и пристроенного гаража (отличаются по классу!)
+      const bw = def.cls === 'mansion' ? 168 : (def.cls === 'penthouse' ? 124 : (def.cls === 'cottage' ? 136 : (def.cls === 'loft' ? 132 : 116)));
+      const bh = def.cls === 'mansion' ? 104 : (def.cls === 'penthouse' ? 110 : 94);
+      const bx = yx + 18;
+      const by = isSouth ? (yy + 18) : (yy + yardH - bh - 18);
+
+      // Отдельный/пристроенный гараж справа от дома
+      const garW = def.cls === 'mansion' || def.cls === 'penthouse' ? 88 : 74;
+      const garH = 74;
+      const garX = bx + bw + 14;
+      const garY = isSouth ? (yy + 24) : (yy + yardH - garH - 24);
+
+      // Координаты въезда на дорогу перед домом и перед гаражом
+      const driveY = isSouth ? (yy + yardH + 34) : (yy - 34);
+      const driveX = cx;
+      const garDoorX = garX + garW * 0.5;
+      const garDoorY = isSouth ? (garY + garH + 26) : (garY - 26);
+      const houseDoorX = bx + bw * 0.5;
+      const houseDoorY = isSouth ? (by + bh + 26) : (by - 26);
+
+      // Добавляем ТИПОВЫЕ ТВЁРДЫЕ КОЛЛИЗИИ здания и гаража — сквозь дома проехать невозможно!
+      ST.colliders.push(
+        { x0: bx, y0: by, x1: bx + bw, y1: by + bh },
+        { x0: garX, y0: garY, x1: garX + garW, y1: garY + garH }
+      );
+
+      ST.plots.push({
+        def, cx, cy, isSouth,
+        yx, yy, yardW, yardH,
+        bx, by, bw, bh,
+        garX, garY, garW, garH,
+        driveX, driveY,
+        garDoorX, garDoorY,
+        houseDoorX, houseDoorY
+      });
+    }
   }
 
-  function getActiveHomeWorldPos() {
+  function getActiveHomePlot() {
     const hs = window.NDPhone?.getHomeState?.();
     const curId = hs?.hm?.currentId || 'apt_1';
-    const found = ST.plots.find(p => p.def.id === curId);
-    if (found) return { x: found.driveX, y: found.driveY, plot: found };
-    return { x: -205, y: 24, plot: null };
-  }
-
-  function refreshHomeMarkerPosition() {
-    if (!ST.homeMarkerObj) return;
-    const pos = getActiveHomeWorldPos();
-    ST.homeMarkerObj.x = pos.x;
-    ST.homeMarkerObj.y = pos.y;
+    return ST.plots.find(p => p.def.id === curId) || ST.plots[0] || null;
   }
 
   function getPlotOwnership(plotDef) {
@@ -246,7 +280,7 @@
   }
 
   // =========================================================================
-  // 3. DOM И УПРАВЛЕНИЕ ПАЛЬЦЕМ (0 КНОПОК НА КАРТЕ)
+  // 3. DOM И УПРАВЛЕНИЕ СТРЕЛОЧКАМИ (ТАЧ + КЛАВИАТУРА)
   // =========================================================================
   function ensureDom() {
     if (ST.container) return;
@@ -256,124 +290,125 @@
     el.className = 'nd-wmap hidden';
     el.innerHTML = `
       <canvas id="ndWorldMapCv"></canvas>
-      <div class="nd-wmap-tip" id="ndWmTip">Ведите пальцем по карте, чтобы ехать · Ориентиры по краям</div>
-      <div class="nd-wmap-hud">
-        <div class="nd-wmap-spd" id="ndWmSpd">0 км/ч</div>
-        <div class="nd-wmap-zone" id="ndWmZone">Центр</div>
+      <div class="nd-dist-top">
+        <button class="nd-dist-pill green" data-da="home">
+          <svg viewBox="0 0 24 24"><path d="M3.5 11.2L12 4l8.5 7.2"/><path d="M6 10v10h12V10"/></svg>
+          <span>В квартиру</span>
+        </button>
+        <button class="nd-dist-pill" data-da="garage">
+          <svg viewBox="0 0 24 24"><path d="M4 16v-4l2.2-5h11.6L20 12v4z"/><path d="M7 12h10"/></svg>
+          <span>Гараж</span>
+        </button>
+        <button class="nd-dist-pill primary" data-da="global">
+          <span>2D-Карта</span>
+          <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
       </div>
-      <div class="nd-plot-anchor is-hidden" id="ndPlotAnchor"></div>`;
+
+      <div class="nd-plot-pop hidden" id="ndDistPlotPop"></div>
+      <button class="nd-dist-act hidden" id="ndDistActBtn"></button>
+
+      <div class="nd-dist-hud">
+        <div class="nd-dist-spd" id="ndDistSpd">0 км/ч</div>
+        <div class="nd-dist-zone" id="ndDistZone">Жилой район</div>
+      </div>
+
+      <div class="nd-dist-ctls">
+        <div class="nd-ctl-grp">
+          <button class="nd-arrow-btn" id="ndDLeft" aria-label="Влево"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button class="nd-arrow-btn" id="ndDRight" aria-label="Вправо"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="nd-ctl-grp">
+          <button class="nd-arrow-btn brk" id="ndDBrk">ТОРМ</button>
+          <button class="nd-arrow-btn gas" id="ndDGas">ГАЗ</button>
+        </div>
+      </div>`;
     document.body.appendChild(el);
 
     ST.container = el;
     ST.canvas = el.querySelector('#ndWorldMapCv');
     ST.ctx = ST.canvas.getContext('2d');
-    ST.hudSpeedEl = el.querySelector('#ndWmSpd');
-    ST.hudZoneEl = el.querySelector('#ndWmZone');
-    ST.buyCardEl = el.querySelector('#ndPlotAnchor');
+    ST.cardEl = el.querySelector('#ndDistPlotPop');
+    ST.actionBtnEl = el.querySelector('#ndDistActBtn');
+    ST.speedEl = el.querySelector('#ndDistSpd');
+    ST.zoneEl = el.querySelector('#ndDistZone');
 
-    ST.buyCardEl.addEventListener('click', e => {
-      const b = e.target.closest('[data-buyplot]');
-      if (!b || b.disabled) return;
-      e.stopPropagation();
+    // Верхние кнопки
+    el.querySelector('.nd-dist-top').addEventListener('click', e => {
+      const b = e.target.closest('[data-da]');
+      if (!b) return;
       window.NDAudio?.init?.();
-      confirmBuyPlot(b.dataset.buyplot);
+      window.NDAudio?.click?.();
+      const a = b.dataset.da;
+      if (a === 'home') goInsideApartment();
+      else if (a === 'garage') goInsideGarage();
+      else if (a === 'global') goToGlobal2DMap();
     });
 
-    bindFingerDriving(el);
+    // Карточка дома (купить / сделать основным)
+    ST.cardEl.addEventListener('click', e => {
+      const buy = e.target.closest('[data-buyplot]');
+      if (buy) { window.NDAudio?.init?.(); confirmBuyPlot(buy.dataset.buyplot); return; }
+      const main = e.target.closest('[data-setmain]');
+      if (main) { window.NDAudio?.init?.(); setMainHome(main.dataset.setmain); }
+    });
+
+    // Контекстная кнопка действия у ворот дома / гаража / выезда
+    ST.actionBtnEl.addEventListener('click', () => {
+      window.NDAudio?.init?.();
+      window.NDAudio?.click?.();
+      if (ST.nearTrigger === 'home') goInsideApartment();
+      else if (ST.nearTrigger === 'garage') goInsideGarage();
+      else if (ST.nearTrigger === 'exit') goToGlobal2DMap();
+    });
+
+    // Привязка сенсорных кнопок-стрелочек (с поддержкой мультитача)
+    const bindHold = (id, prop) => {
+      const b = el.querySelector('#' + id);
+      if (!b) return;
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        window.NDAudio?.init?.();
+        try { b.setPointerCapture(e.pointerId); } catch {}
+        ST.ctl[prop] = true;
+        b.classList.add('on');
+      });
+      const rel = () => { ST.ctl[prop] = false; b.classList.remove('on'); };
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => b.addEventListener(ev, rel));
+    };
+    bindHold('ndDLeft', 'left');
+    bindHold('ndDRight', 'right');
+    bindHold('ndDGas', 'gas');
+    bindHold('ndDBrk', 'brake');
+
+    // Поддержка клавиатуры на ПК (стрелочки и WASD)
+    window.addEventListener('keydown', e => { if (ST.visible) ST.keys[e.code] = true; });
+    window.addEventListener('keyup', e => { ST.keys[e.code] = false; });
+
     ST.mounted = true;
   }
 
-  // 2.5D проекция мир <-> экран (слегка сжатый Y для объёмного изометричного наклона!)
-  const TILT_Y = 0.78;
-  function getScale() {
-    return Math.max(0.88, Math.min(1.35, Math.min(window.innerWidth, window.innerHeight) / 370)) * ST.cam.zoom;
-  }
-  function worldToScreen(wx, wy, zH = 0) {
-    const sc = getScale();
-    return {
-      x: window.innerWidth * 0.5 + (wx - ST.cam.x) * sc,
-      y: window.innerHeight * 0.54 + (wy - ST.cam.y) * sc * TILT_Y - zH * sc
-    };
-  }
-  function screenToWorld(sx, sy) {
-    const sc = getScale();
-    return {
-      x: ST.cam.x + (sx - window.innerWidth * 0.5) / sc,
-      y: ST.cam.y + (sy - window.innerHeight * 0.54) / (sc * TILT_Y)
-    };
-  }
-
-  function bindFingerDriving(el) {
-    const fadeTip = () => document.getElementById('ndWmTip')?.classList.add('fade');
-
-    el.addEventListener('pointerdown', e => {
-      if (!ST.visible) return;
-      if (e.target.closest('.nd-plot-anchor')) return;
-      window.NDAudio?.init?.();
-      fadeTip();
-      ST.drag.active = true;
-      ST.drag.pid = e.pointerId;
-      ST.drag.sx = e.clientX;
-      ST.drag.sy = e.clientY;
-      try { el.setPointerCapture(e.pointerId); } catch {}
-      const pt = screenToWorld(e.clientX, e.clientY);
-      ST.drag.worldX = pt.x;
-      ST.drag.worldY = pt.y;
-    });
-
-    el.addEventListener('pointermove', e => {
-      if (!ST.drag.active || e.pointerId !== ST.drag.pid) return;
-      ST.drag.sx = e.clientX;
-      ST.drag.sy = e.clientY;
-      const pt = screenToWorld(e.clientX, e.clientY);
-      ST.drag.worldX = pt.x;
-      ST.drag.worldY = pt.y;
-    });
-
-    const end = e => {
-      if (!ST.drag.active || e.pointerId !== ST.drag.pid) return;
-      ST.drag.active = false;
-      ST.drag.pid = -1;
-    };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
-  }
-
   // =========================================================================
-  // 4. ПОКУПКА ДОМА И СРАБАТЫВАНИЕ МАРКЕРОВ
+  // 4. ПЕРЕХОДЫ: В КВАРТИРУ / В ГАРАЖ / НА СТАРУЮ 2D ГЛОБАЛЬНУЮ КАРТУ
   // =========================================================================
-  function renderBuyCard(plot) {
-    if (!ST.buyCardEl) return;
-    if (!plot) {
-      ST.buyCardEl.classList.add('is-hidden');
-      ST.activeBuyPlot = null;
-      return;
-    }
+  function goInsideApartment() {
+    hide();
+    window.NDPhone?.setLocation?.('home');
+  }
+
+  function goInsideGarage() {
     const ND = getND();
-    const cash = ND?.S?.cash || 0;
-    const def = plot.def;
-    const canBuy = cash >= def.cost;
+    hide();
+    window.NDPhone?.setLocation?.('district');
+    ND?.enterGarage?.();
+  }
 
-    if (ST.activeBuyPlot !== plot) {
-      ST.activeBuyPlot = plot;
-      ST.buyCardEl.innerHTML = `
-        <div class="nd-plot-card">
-          <div class="nd-plot-top">
-            <b>Участок №${def.plotNo}</b>
-            <span class="nd-plot-tag">${escHtml(def.clsLabel)}</span>
-          </div>
-          <div class="nd-plot-meta">${escHtml(def.street || 'Район домов')} · Гараж: ${def.baseSlots} мест (до ${def.maxSlots})</div>
-          <div class="nd-plot-price">${fmtCash(def.cost)}</div>
-          ${canBuy
-            ? `<button class="nd-plot-buy" data-buyplot="${escHtml(def.id)}">Купить дом</button>`
-            : `<div class="nd-plot-lock">Недостаточно средств (нужно ${fmtCash(def.cost)})</div>`}
-        </div>`;
-    }
-    ST.buyCardEl.classList.remove('is-hidden');
-    const sp = worldToScreen(plot.x, plot.y, 26);
-    const cx = Math.max(134, Math.min(window.innerWidth - 134, sp.x));
-    const cy = Math.max(185, Math.min(window.innerHeight - 84, sp.y - 8));
-    ST.buyCardEl.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px) translate(-50%, -100%)`;
+  function goToGlobal2DMap() {
+    const ND = getND();
+    hide();
+    window.NDPhone?.setLocation?.('global');
+    if (ND?.RT) { ND.RT.garOpen = false; ND.RT.mode = 'map'; }
+    window.NDMap?.setActive?.(true);
   }
 
   function confirmBuyPlot(plotId) {
@@ -391,6 +426,7 @@
     const hs = window.NDPhone?.getHomeState?.();
     if (hs?.hm) {
       hs.hm.owned[plot.def.id] = 1;
+      hs.hm.currentId = plot.def.id; // сразу делаем купленный дом основным!
       if (plot.def.hasBuiltInWorkshop) hs.hm.workshops[plot.def.id] = 1;
     }
     ND.save();
@@ -414,138 +450,181 @@
       clanCol: ownerInfo.ownerClanCol
     });
 
-    renderBuyCard(null);
+    ST.activePlot = null;
     window.NDAudio?.cash?.();
-    ND.say(`Куплен ${plot.def.name}. Сделайте его основным в приложении «Дом».`, 2.6);
+    ND.say(`Куплен и выбран основным: ${plot.def.name}`, 2.4);
   }
 
-  function triggerWorldMarker(marker) {
+  function setMainHome(plotId) {
     const ND = getND(); if (!ND) return;
-    ST.markerTriggerCD = 2.6;
-    ST.drag.active = false;
-    ST.car.vx *= 0.1; ST.car.vy *= 0.1;
-
-    if (marker.id === 'home') {
-      hide();
-      window.NDPhone?.setAtHome?.(true);
-      return;
-    }
-    if (marker.id === 'workshop') {
-      hide();
-      const hs = window.NDPhone?.getHomeState?.();
-      if (hs?.hm) { hs.hm.atHome = false; hs.hm.atWorkshop = true; ND.save(); }
-      ND.enterGarage?.();
-      setTimeout(() => {
-        if (ND.RT) ND.RT.sheet = 'workshop';
-        document.querySelector('[data-a="openws"], [data-tab="workshop"], [data-sh="workshop"]')?.click();
-        ND.ui?.();
-      }, 80);
-      return;
-    }
-    if (marker.id === 'boss') {
-      hide();
-      const boss = window.NDStory?.getCurrentBoss?.() || (getExp().BOSSES_EXT || [])[0];
-      if (boss && window.NDStory?.openBossIntro) {
-        window.NDStory.openBossIntro(boss.id, () => show(false));
-      } else if (boss) {
-        window.NDExpCore?.setActiveBoss?.(boss);
-        const s = ND.stats(ND.S.cur);
-        ND.startRace(null, { boss: 1, name: boss.name, car: Math.min((window.NDData?.CARS?.length || 1) - 1, 6), hp: Math.max(105, Math.round(s.hp * (boss.hpMul || 0.93))), prize: boss.rewardCash, dist: boss.dist || 402, wet: boss.wet || 0, dk: boss.dk || 0 });
-      }
-      return;
-    }
-    if (marker.id === 'race') {
-      hide();
-      const s = ND.stats(ND.S.cur);
-      const pi = Number(s?.pi) || 110;
-      const tier = pi >= 420 ? 'elite' : (pi >= 210 ? 'pro' : 'street');
-      const pool = getExp().DRAG_RIVALS?.[tier] || getExp().DRAG_RIVALS?.street || [];
-      const rv = pool.length ? pool[Math.floor(Math.random() * pool.length)] : { name: 'Уличный гонщик' };
-      window.NDExpCore?.setActiveRival?.({ ...rv, tier });
-      const hpMul = tier === 'elite' ? 0.99 : (tier === 'pro' ? 0.96 : 0.93);
-      const prizeMul = tier === 'elite' ? 3.2 : (tier === 'pro' ? 1.8 : 1.0);
-      ND.startRace(null, { name: rv.name, car: Math.min((window.NDData?.CARS?.length || 1) - 1, tier === 'elite' ? 9 : (tier === 'pro' ? 5 : 2)), hp: Math.max(95, Math.round(s.hp * hpMul)), prize: Math.round((ND.streetBasePrize?.(0) || 12000) * prizeMul), dist: 402, wet: 0, dk: 0 });
-      return;
-    }
-    if (marker.id === 'order') {
-      hide();
-      window.NDExpCore?.startCityOperation?.('sprint');
-    }
+    const hs = window.NDPhone?.getHomeState?.();
+    if (!hs?.hm?.owned?.[plotId]) return;
+    hs.hm.currentId = plotId;
+    ND.save();
+    ST.activePlot = null;
+    window.NDAudio?.click?.();
+    ND.say('Основной дом изменён', 1.5);
   }
 
   // =========================================================================
-  // 5. СИМУЛЯЦИЯ И ЧЁТКИЙ 2.5D РЕНДЕР (ОБЪЁМНЫЕ ЗДАНИЯ, ДОРОГИ, МАЯКИ, РАДАР)
+  // 5. ФИЗИКА АВТОМОБИЛЯ С ТВЁРДЫМИ КОЛЛИЗИЯМИ (НЕ ПРОЕЗЖАЕТ СКВОЗЬ ДОМА!)
   // =========================================================================
-  function getZoneName(x, y) {
-    if (x > 135) return 'Район домов';
-    if (y < -125) return 'Промзона';
-    if (y > 145) return 'Порт';
-    return 'Центр';
+  function resolveCarCollisions(c) {
+    const rad = 16;
+    // Границы района
+    c.x = Math.max(76, Math.min(WORLD.w - 76, c.x));
+    c.y = Math.max(125, Math.min(WORLD.h - 110, c.y));
+
+    for (const b of ST.colliders) {
+      const closestX = Math.max(b.x0, Math.min(c.x, b.x1));
+      const closestY = Math.max(b.y0, Math.min(c.y, b.y1));
+      const dx = c.x - closestX;
+      const dy = c.y - closestY;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < rad * rad) {
+        if (d2 > 0.001) {
+          const d = Math.sqrt(d2);
+          const push = rad - d;
+          c.x += (dx / d) * push;
+          c.y += (dy / d) * push;
+        } else {
+          // Если центр попал внутрь — выталкиваем по ближайшей стороне
+          const dL = Math.abs(c.x - b.x0), dR = Math.abs(b.x1 - c.x);
+          const dT = Math.abs(c.y - b.y0), dB = Math.abs(b.y1 - c.y);
+          const mn = Math.min(dL, dR, dT, dB);
+          if (mn === dL) c.x = b.x0 - rad;
+          else if (mn === dR) c.x = b.x1 + rad;
+          else if (mn === dT) c.y = b.y0 - rad;
+          else c.y = b.y1 + rad;
+        }
+        if (Math.abs(c.speed) > 90) window.NDAudio?.bumpThump?.(0.35);
+        c.speed *= 0.45;
+      }
+    }
   }
 
   function updateSimulation(dt) {
     const c = ST.car;
-    if (ST.markerTriggerCD > 0) ST.markerTriggerCD = Math.max(0, ST.markerTriggerCD - dt);
+    const gas   = ST.ctl.gas   || ST.keys.ArrowUp    || ST.keys.KeyW;
+    const brake = ST.ctl.brake || ST.keys.ArrowDown  || ST.keys.KeyS;
+    const left  = ST.ctl.left  || ST.keys.ArrowLeft  || ST.keys.KeyA;
+    const right = ST.ctl.right || ST.keys.ArrowRight || ST.keys.KeyD;
 
-    if (ST.drag.active) {
-      // Пересчитываем мировую точку под текущим положением пальца, чтобы можно было просто держать палец в стороне!
-      const pt = screenToWorld(ST.drag.sx, ST.drag.sy);
-      ST.drag.worldX = pt.x;
-      ST.drag.worldY = pt.y;
-      const dx = pt.x - c.x, dy = pt.y - c.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 10) {
-        const wantYaw = Math.atan2(dy, dx);
-        let dYaw = wantYaw - c.yaw;
-        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
-        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-        c.yaw += Math.max(-5.2 * dt, Math.min(5.2 * dt, dYaw));
+    // Ускорение и торможение / задний ход
+    if (gas) {
+      c.speed = Math.min(c.maxSpeed, c.speed + 275 * dt);
+    } else if (brake) {
+      if (c.speed > 12) c.speed = Math.max(0, c.speed - 420 * dt);
+      else c.speed = Math.max(c.maxRev, c.speed - 190 * dt);
+    } else {
+      c.speed *= Math.exp(-3.2 * dt);
+      if (Math.abs(c.speed) < 3) c.speed = 0;
+    }
 
-        const accel = Math.min(1, dist / 95) * 340;
-        c.vx += Math.cos(c.yaw) * accel * dt;
-        c.vy += Math.sin(c.yaw) * accel * dt;
+    // Поворот стрелочками (работает плавно пропорционально скорости)
+    const turnInput = (right ? 1 : 0) - (left ? 1 : 0);
+    if (turnInput !== 0 && Math.abs(c.speed) > 4) {
+      const dir = c.speed >= 0 ? 1 : -1;
+      const steerRate = 2.65 * Math.min(1, Math.abs(c.speed) / 60);
+      c.yaw += turnInput * dir * steerRate * dt;
+    }
+
+    c.x += Math.cos(c.yaw) * c.speed * dt;
+    c.y += Math.sin(c.yaw) * c.speed * dt;
+    resolveCarCollisions(c);
+
+    // Плавная камера с лёгким упреждением
+    const leadX = Math.cos(c.yaw) * c.speed * 0.22;
+    const leadY = Math.sin(c.yaw) * c.speed * 0.22;
+    ST.cam.x += (c.x + leadX - ST.cam.x) * Math.min(1, dt * 6.5);
+    ST.cam.y += (c.y + leadY - ST.cam.y) * Math.min(1, dt * 6.5);
+
+    // Звук двигателя (мягкий, тихий, без треска)
+    window.NDAudio?.updateEngine?.({
+      on: Math.abs(c.speed) > 8 || gas,
+      rpm: 950 + Math.abs(c.speed) * 14,
+      maxRpm: 7200,
+      throttle: gas,
+      hasTurbo: false,
+      slip: 0
+    });
+
+    // Обновляем HUD скорости и улицы
+    if (ST.speedEl) ST.speedEl.textContent = `${Math.round(Math.abs(c.speed) * 0.42)} км/ч`;
+    if (ST.zoneEl) {
+      const zoneTxt = c.y > 1300 ? 'Выездное шоссе -> 2D-Карта' : (c.x > 1760 ? 'Элитный квартал (Пентхаусы и Особняки)' : (c.x > 940 ? 'Центральный парк и Лофты' : 'Жилой квартал (Эконом и Таунхаусы)'));
+      ST.zoneEl.textContent = zoneTxt;
+    }
+
+    // 1. Проверка въезда в арку «НА ГЛОБАЛЬНУЮ КАРТУ (2D)»
+    const dExit = Math.hypot(c.x - EXIT_ARCH.x, c.y - EXIT_ARCH.y);
+    const myPlot = getActiveHomePlot();
+    const dMyHome = myPlot ? Math.hypot(c.x - myPlot.houseDoorX, c.y - myPlot.houseDoorY) : 999;
+    const dMyGar  = myPlot ? Math.hypot(c.x - myPlot.garDoorX, c.y - myPlot.garDoorY) : 999;
+
+    let trig = '', trigLabel = '';
+    if (dExit < 88) { trig = 'exit'; trigLabel = 'Выехать на 2D глобальную карту'; }
+    else if (dMyGar < 58) { trig = 'garage'; trigLabel = 'Заехать в свой гараж'; }
+    else if (dMyHome < 62) { trig = 'home'; trigLabel = 'Зайти домой в квартиру'; }
+
+    if (trig !== ST.nearTrigger) {
+      ST.nearTrigger = trig;
+      if (ST.actionBtnEl) {
+        ST.actionBtnEl.classList.toggle('hidden', !trig);
+        if (trig) ST.actionBtnEl.textContent = trigLabel;
       }
     }
 
-    const damp = Math.exp(-(ST.drag.active ? 1.5 : 3.6) * dt);
-    c.vx *= damp; c.vy *= damp;
-    const spd = Math.hypot(c.vx, c.vy);
-    if (spd > c.maxSpeed) { const k = c.maxSpeed / spd; c.vx *= k; c.vy *= k; }
-    c.speed = Math.hypot(c.vx, c.vy);
-
-    c.x = Math.max(WORLD.minX, Math.min(WORLD.maxX, c.x + c.vx * dt));
-    c.y = Math.max(WORLD.minY, Math.min(WORLD.maxY, c.y + c.vy * dt));
-
-    // Плавная 2.5D камера с упреждением и лёгким отдалением на скорости
-    const leadX = c.vx * 0.28, leadY = c.vy * 0.28;
-    ST.cam.x += (c.x + leadX - ST.cam.x) * Math.min(1, dt * 6.0);
-    ST.cam.y += (c.y + leadY - ST.cam.y) * Math.min(1, dt * 6.0);
-    const wantZoom = 1.0 - Math.min(0.16, (c.speed / c.maxSpeed) * 0.16);
-    ST.cam.zoom += (wantZoom - ST.cam.zoom) * Math.min(1, dt * 3.0);
-
-    // Поиск ближайшего свободного участка в «Районе домов» для карточки покупки
-    let nearPlot = null, bestD = 32;
+    // 2. Показываем карточку дома ТОЛЬКО когда подъехал близко к конкретному участку
+    let nearPlot = null, bestD = 122;
     for (const pl of ST.plots) {
-      const dd = Math.hypot(pl.driveX - c.x, pl.driveY - c.y);
-      if (dd < bestD) {
-        const own = getPlotOwnership(pl.def);
-        if (own.state === 'free') { bestD = dd; nearPlot = pl; }
-      }
+      const dd = Math.hypot(c.x - pl.driveX, c.y - pl.driveY);
+      if (dd < bestD) { bestD = dd; nearPlot = pl; }
     }
-    renderBuyCard(nearPlot);
-
-    // Срабатывание мировых маркеров
-    for (const mk of ST.worldMarkers) {
-      if (ST.markerTriggerCD <= 0 && Math.hypot(mk.x - c.x, mk.y - c.y) < mk.r) {
-        triggerWorldMarker(mk);
-        return;
-      }
-    }
-
-    if (ST.hudSpeedEl) ST.hudSpeedEl.textContent = `${Math.round(c.speed * 0.85)} км/ч`;
-    if (ST.hudZoneEl) ST.hudZoneEl.textContent = getZoneName(c.x, c.y);
+    updatePlotPopup(nearPlot);
   }
 
+  function updatePlotPopup(plot) {
+    if (!ST.cardEl) return;
+    if (!plot) {
+      if (ST.activePlot) { ST.activePlot = null; ST.cardEl.classList.add('hidden'); }
+      return;
+    }
+    if (ST.activePlot === plot) return;
+    ST.activePlot = plot;
+    const own = getPlotOwnership(plot.def);
+    const ND = getND();
+    const cash = ND?.S?.cash || 0;
+    const def = plot.def;
+
+    let footer = '';
+    if (own.state === 'mine') {
+      footer = own.isMain
+        ? `<div class="nd-plot-lock" style="border-color:#3cc47c;color:#9df2c4">Ваш основной дом · Заезжайте во двор или гараж</div>`
+        : `<button class="nd-plot-btn good" data-setmain="${escHtml(def.id)}">Сделать основным домом</button>`;
+    } else if (own.state === 'owned') {
+      footer = `<div class="nd-plot-lock">Владелец: ${own.ownerClan ? `[${escHtml(own.ownerClan)}] ` : ''}${escHtml(own.ownerNick)}</div>`;
+    } else {
+      footer = cash >= def.cost
+        ? `<button class="nd-plot-btn" data-buyplot="${escHtml(def.id)}">Купить · ${fmtCash(def.cost)}</button>`
+        : `<div class="nd-plot-lock">Недостаточно средств (нужно ${fmtCash(def.cost)})</div>`;
+    }
+
+    ST.cardEl.innerHTML = `
+      <div class="nd-plot-top">
+        <b>${escHtml(def.name)}</b>
+        <span class="nd-plot-tag">${escHtml(def.clsLabel)}</span>
+      </div>
+      <div class="nd-plot-meta">${escHtml(def.desc || '')}</div>
+      <div class="nd-plot-meta">Гараж: ${def.baseSlots} мест (расширение до ${def.maxSlots})${def.hasBuiltInWorkshop ? ' · Встроенная мастерская' : ''}</div>
+      ${own.state === 'free' ? `<div class="nd-plot-price">${fmtCash(def.cost)}</div>` : ''}
+      ${footer}`;
+    ST.cardEl.classList.remove('hidden');
+  }
+
+  // =========================================================================
+  // 6. РЕНДЕР 6 РАЗНЫХ 2.5D АРХИТЕКТУР ДОМОВ + ДЕКОР + ПАРК + ГАРАЖИ (60 FPS)
+  // =========================================================================
   function rrect(g, x, y, w, h, r) {
     const rr = Math.min(r, w * 0.5, h * 0.5);
     g.beginPath();
@@ -557,351 +636,354 @@
     g.closePath();
   }
 
-  // Рисует объёмное 2.5D-здание (тень + передняя стена с окнами + крыша со смещением вверх!)
-  function draw25DBlock(g, x, y, w, h, zH, wallCol, roofCol, winCol, lit = true, borderCol = '') {
-    const sc = getScale();
-    const p0 = worldToScreen(x, y, 0);
-    const sw = w * sc, sh = h * sc * TILT_Y, sH = zH * sc;
-    if (p0.x + sw < -80 || p0.x > window.innerWidth + 80 || p0.y + sh < -80 || p0.y - sH > window.innerHeight + 80) return;
+  // 2.5D проекция с фиксированным комфортным масштабом
+  const TILT = 0.80;
+  function toScr(wx, wy, z = 0) {
+    return {
+      x: window.innerWidth * 0.5 + (wx - ST.cam.x),
+      y: window.innerHeight * 0.50 + (wy - ST.cam.y) * TILT - z
+    };
+  }
 
-    // 1. Падающая тень на землю
-    g.fillStyle = 'rgba(3,6,12,0.52)';
-    g.fillRect(p0.x + 8 * sc, p0.y + 6 * sc, sw, sh);
-
-    // 2. Передний фасад (высота sH)
+  function drawExtrudedBox(g, x, y, w, h, zH, wallCol, roofCol, strokeCol) {
+    const p = toScr(x, y, 0);
+    const sh = h * TILT;
+    // Падающая тень
+    g.fillStyle = 'rgba(3,6,12,0.44)';
+    g.fillRect(p.x + 10, p.y + 8, w, sh);
+    // Передняя стена
     g.fillStyle = wallCol;
-    g.fillRect(p0.x, p0.y + sh - sH, sw, sH);
-    g.fillStyle = 'rgba(0,0,0,0.28)';
-    g.fillRect(p0.x, p0.y + sh - 3, sw, 3);
+    g.fillRect(p.x, p.y + sh - zH, w, zH);
+    // Крыша со смещением вверх
+    g.fillStyle = roofCol;
+    g.fillRect(p.x, p.y - zH, w, sh);
+    if (strokeCol) {
+      g.strokeStyle = strokeCol; g.lineWidth = 1.6;
+      g.strokeRect(p.x, p.y - zH, w, sh);
+    }
+    return { rx: p.x, ry: p.y - zH, wx: p.x, wy: p.y + sh - zH, sh };
+  }
 
-    // 3. Окна на фасаде
-    const cols = Math.max(2, Math.floor(sw / 14));
-    const rows = Math.max(1, Math.floor(sH / 12));
-    const padX = sw / (cols + 0.6);
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const wx = p0.x + 5 + c * padX;
-        const wy = p0.y + sh - sH + 5 + r * 10;
-        if (wy + 5 > p0.y + sh - 3) continue;
-        const isOn = lit && (((r * 3 + c * 5 + Math.round(x)) & 3) !== 0);
-        g.fillStyle = isOn ? winCol : 'rgba(10,14,24,0.75)';
-        g.fillRect(wx, wy, Math.min(7, padX * 0.55), 5.5);
+  function drawHouseByClass(g, pl, own) {
+    const { bx, by, bw, bh, garX, garY, garW, garH, yx, yy, yardW, yardH, isSouth, def } = pl;
+    const pYard = toScr(yx, yy);
+    const ySh = yardH * TILT;
+    const lit = own.state !== 'free';
+    const acc = own.state === 'mine' ? '#3cc47c' : (own.state === 'owned' ? (own.ownerClanCol || '#4da3ff') : '#52627d');
+
+    // 1. Газон, плитка двора и ограда участка
+    g.fillStyle = def.cls === 'mansion' || def.cls === 'cottage' ? '#173629' : '#152b22';
+    rrect(g, pYard.x, pYard.y, yardW, ySh, 10); g.fill();
+    g.strokeStyle = own.state === 'mine' ? '#3cc47c' : 'rgba(130,155,190,0.28)';
+    g.lineWidth = own.isMain ? 2.4 : 1.3; g.stroke();
+
+    // Подъездная дорожка к гаражу
+    const pGar = toScr(garX, isSouth ? garY + garH : yy);
+    g.fillStyle = '#273144';
+    g.fillRect(pGar.x + 6, isSouth ? pGar.y - 4 : pYard.y, garW - 12, isSouth ? (pYard.y + ySh - pGar.y + 12) : (toScr(garX, garY).y - pYard.y));
+
+    // 2. УНИКАЛЬНАЯ 2.5D АРХИТЕКТУРА КАЖДОГО ИЗ 6 КЛАССОВ
+    if (def.cls === 'econ') {
+      // ЭКОНОМ: панельный дом с окнами, балконами и подъездным козырьком
+      const r = drawExtrudedBox(g, bx, by, bw, bh, 52, '#3d4554', '#272e3b', acc);
+      // Панельные швы и окна с балконами
+      g.fillStyle = lit ? '#ffd68c' : '#141a26';
+      for (let row = 0; row < 3; row++) {
+        for (let col = 0; col < 3; col++) {
+          g.fillRect(r.wx + 12 + col * 34, r.wy + 8 + row * 14, 18, 9);
+        }
+        // Балконная плита
+        g.fillStyle = '#535e73';
+        g.fillRect(r.wx + 10, r.wy + 17 + row * 14, 24, 3);
+        g.fillStyle = lit ? '#ffd68c' : '#141a26';
       }
+      // Вентиляция на плоской крыше
+      g.fillStyle = '#1b202b';
+      g.fillRect(r.rx + 18, r.ry + 14, 26, 16);
+      g.fillRect(r.rx + bw - 38, r.ry + 28, 20, 14);
+    } else if (def.cls === 'townhouse') {
+      // ТАУНХАУС: тёплый кирпич + двускатная терракотовая крыша с коньком
+      const r = drawExtrudedBox(g, bx, by, bw, bh, 38, '#5c3c36', '#7d3b32', acc);
+      // Двускатный конёк крыши
+      g.fillStyle = '#99493d';
+      g.fillRect(r.rx, r.ry, bw, r.sh * 0.5);
+      g.strokeStyle = '#c4715e'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(r.rx, r.ry + r.sh * 0.5); g.lineTo(r.rx + bw, r.ry + r.sh * 0.5); g.stroke();
+      // Две секции окон и входное крыльцо
+      g.fillStyle = lit ? '#ffe09e' : '#1b1d26';
+      for (let col = 0; col < 4; col++) {
+        g.fillRect(r.wx + 11 + col * 26, r.wy + 7, 15, 11);
+        g.fillRect(r.wx + 11 + col * 26, r.wy + 22, 15, 11);
+      }
+    } else if (def.cls === 'loft') {
+      // ЛОФТ: тёмный индустриальный кирпич + панорамные окна в пол + терраса на крыше
+      const r = drawExtrudedBox(g, bx, by, bw, bh, 46, '#2d2833', '#232836', acc);
+      // Панорамные окна
+      g.fillStyle = lit ? 'rgba(130,205,255,0.78)' : '#111926';
+      g.fillRect(r.wx + 10, r.wy + 8, bw - 20, 30);
+      g.strokeStyle = '#191d26'; g.lineWidth = 2;
+      for (let mx = r.wx + 32; mx < r.wx + bw - 14; mx += 22) {
+        g.beginPath(); g.moveTo(mx, r.wy + 8); g.lineTo(mx, r.wy + 38); g.stroke();
+      }
+      // Деревянная терраса с креслами на крыше
+      g.fillStyle = '#523b2c';
+      g.fillRect(r.rx + 12, r.ry + 10, bw - 24, r.sh - 20);
+      g.fillStyle = '#e5a443';
+      g.fillRect(r.rx + 22, r.ry + 18, 22, 10);
+    } else if (def.cls === 'cottage') {
+      // КОТТЕДЖ: светлый фасад, вальмовая сине-серая крыша, зелёный сад и беседка
+      const r = drawExtrudedBox(g, bx, by, bw, bh, 40, '#c8c3b8', '#334861', acc);
+      // Вальмовая многоскатная крыша
+      g.fillStyle = '#415c7a';
+      g.beginPath(); g.moveTo(r.rx, r.ry); g.lineTo(r.rx + bw, r.ry); g.lineTo(r.rx + bw - 20, r.ry + r.sh * 0.5); g.lineTo(r.rx + 20, r.ry + r.sh * 0.5); g.closePath(); g.fill();
+      g.strokeStyle = '#7395ba'; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(r.rx + 20, r.ry + r.sh * 0.5); g.lineTo(r.rx + bw - 20, r.ry + r.sh * 0.5); g.stroke();
+      // Большие тёплые окна
+      g.fillStyle = lit ? '#ffdf96' : '#263242';
+      for (let col = 0; col < 3; col++) {
+        g.fillRect(r.wx + 14 + col * 38, r.wy + 10, 24, 22);
+      }
+    } else if (def.cls === 'penthouse') {
+      // ПЕНТХАУС-БАШНЯ: высокая стеклянная башня + неоновая корона + вертолётная площадка «H»!
+      const r = drawExtrudedBox(g, bx, by, bw, bh, 92, '#1c324a', '#162438', '#4da3ff');
+      // Стеклянный фасад с сияющими этажами
+      for (let fl = 0; fl < 6; fl++) {
+        g.fillStyle = lit ? (fl % 2 === 0 ? 'rgba(130,210,255,0.72)' : 'rgba(255,214,132,0.75)') : 'rgba(30,52,78,0.65)';
+        g.fillRect(r.wx + 8, r.wy + 8 + fl * 13, bw - 16, 7);
+      }
+      // Неоновая обводка крыши и площадка H
+      g.strokeStyle = '#4da3ff'; g.lineWidth = 2.2;
+      g.strokeRect(r.rx + 4, r.ry + 4, bw - 8, r.sh - 8);
+      g.strokeStyle = '#e5a443'; g.lineWidth = 2;
+      g.beginPath(); g.arc(r.rx + bw * 0.5, r.ry + r.sh * 0.5, 22, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#e5a443'; g.font = '800 18px "JetBrains Mono",monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('H', r.rx + bw * 0.5, r.ry + r.sh * 0.5 + 1);
+    } else {
+      // ОСОБНЯК СИНДИКАТА: широкая двухкрылая вилла + ПОДВЕЧЕННЫЙ БАССЕЙН во дворе + колонны!
+      const poolY = isSouth ? (by + bh + 12) : (yy + 10);
+      const pPool = toScr(bx + 18, poolY);
+      // Бирюзовый бассейн с бликом воды
+      g.fillStyle = '#1ea8cc';
+      rrect(g, pPool.x, pPool.y, 114, 42, 7); g.fill();
+      g.strokeStyle = '#8ef0ff'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.25)';
+      g.fillRect(pPool.x + 10, pPool.y + 8, 42, 6);
+
+      const r = drawExtrudedBox(g, bx, by, bw, bh, 56, '#dad5cc', '#273447', '#e5a443');
+      // Панорамный балкон и золотые колонны
+      g.fillStyle = lit ? '#ffe29c' : '#1f2b3d';
+      g.fillRect(r.wx + 16, r.wy + 12, bw - 32, 34);
+      g.fillStyle = '#f2ede4';
+      for (let cx2 = r.wx + 14; cx2 <= r.wx + bw - 18; cx2 += 34) {
+        g.fillRect(cx2, r.wy + 8, 6, 46);
+      }
+      // Надстройка второго уровня на крыше
+      g.fillStyle = '#364861';
+      g.fillRect(r.rx + 26, r.ry + 14, bw - 52, r.sh - 28);
+      g.strokeStyle = '#e5a443'; g.lineWidth = 1.6;
+      g.strokeRect(r.rx + 26, r.ry + 14, bw - 52, r.sh - 28);
     }
 
-    // 4. Крыша со смещением вверх на sH (настоящий 2.5D объём!)
-    g.fillStyle = roofCol;
-    g.fillRect(p0.x, p0.y - sH, sw, sh);
-    g.strokeStyle = borderCol || 'rgba(180,205,245,0.16)';
-    g.lineWidth = borderCol ? 1.8 : 1.1;
-    g.strokeRect(p0.x, p0.y - sH, sw, sh);
-    // Внутренний парапет крыши
-    if (sw > 24 && sh > 18) {
-      g.strokeStyle = 'rgba(255,255,255,0.06)';
-      g.lineWidth = 1;
-      g.strokeRect(p0.x + 4, p0.y - sH + 4, sw - 8, sh - 8);
+    // 3. ОТДЕЛЬНЫЙ ГАРАЖ НА УЧАСТКЕ (С ВОРОТАМИ)
+    const gr = drawExtrudedBox(g, garX, garY, garW, garH, 24, '#2d3648', '#1e2533', own.isMain ? '#3cc47c' : '#4a5875');
+    // Секционные ворота гаража
+    g.fillStyle = own.isMain ? '#265c42' : '#414d66';
+    g.fillRect(gr.wx + 10, gr.wy + 6, garW - 20, 18);
+    g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 1;
+    for (let gy = gr.wy + 10; gy < gr.wy + 24; gy += 4) {
+      g.beginPath(); g.moveTo(gr.wx + 10, gy); g.lineTo(gr.wx + garW - 10, gy); g.stroke();
+    }
+
+    // 4. АККУРАТНАЯ МЕТКА ТОЛЬКО ДЛЯ СВОЕГО ДОМА (никакого спама цифр на все дома!)
+    if (own.isMain) {
+      const mh = toScr(pl.houseDoorX, pl.houseDoorY);
+      g.strokeStyle = '#3cc47c'; g.lineWidth = 2.4;
+      g.beginPath(); g.ellipse(mh.x, mh.y, 20, 14, 0, 0, Math.PI * 2); g.stroke();
+
+      const mg = toScr(pl.garDoorX, pl.garDoorY);
+      g.strokeStyle = '#e5a443'; g.lineWidth = 2.4;
+      g.beginPath(); g.ellipse(mg.x, mg.y, 20, 14, 0, 0, Math.PI * 2); g.stroke();
+
+      // Аккуратный бейдж «МОЙ ДОМ» над крышей только своего дома
+      const pTop = toScr(bx + bw * 0.5, by, 72);
+      g.fillStyle = 'rgba(14,34,24,0.92)';
+      rrect(g, pTop.x - 48, pTop.y - 12, 96, 22, 6); g.fill();
+      g.strokeStyle = '#3cc47c'; g.lineWidth = 1.4; g.stroke();
+      g.fillStyle = '#9ef5c6'; g.font = '700 11px "JetBrains Mono",monospace';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('МОЙ ДОМ', pTop.x, pTop.y - 1);
+    } else if (own.state === 'owned') {
+      const pTop = toScr(bx + bw * 0.5, by, 58);
+      const tag = own.ownerClan ? `[${own.ownerClan}] ${own.ownerNick}` : own.ownerNick;
+      g.font = '700 10px "Inter",sans-serif';
+      const tw = Math.min(130, g.measureText(tag).width + 16);
+      g.fillStyle = 'rgba(12,18,30,0.88)';
+      rrect(g, pTop.x - tw * 0.5, pTop.y - 10, tw, 20, 6); g.fill();
+      g.strokeStyle = own.ownerClanCol || '#4da3ff'; g.lineWidth = 1.2; g.stroke();
+      g.fillStyle = '#dbeaff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(tag.slice(0, 18), pTop.x, pTop.y);
     }
   }
 
   function drawWorld() {
     const cv = ST.canvas, g = ST.ctx;
     if (!cv || !g) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const W = window.innerWidth, H = window.innerHeight;
     const tw = Math.round(W * dpr), th = Math.round(H * dpr);
     if (cv.width !== tw || cv.height !== th) { cv.width = tw; cv.height = th; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const sc = getScale();
     const now = performance.now() * 0.001;
 
-    // 1. Ночная освещённая подложка города (никакой глухой чёрной тьмы!)
-    g.fillStyle = '#0e1726';
+    // 1. Ночной газон и квартальная земля
+    g.fillStyle = '#0f1b24';
     g.fillRect(0, 0, W, H);
 
-    // Мягкая координатная сетка кварталов для ощущения движения
-    g.strokeStyle = 'rgba(120,155,210,0.05)';
-    g.lineWidth = 1;
-    const gridStep = 60;
-    const gx0 = Math.floor((ST.cam.x - W / sc) / gridStep) * gridStep;
-    const gx1 = ST.cam.x + W / sc;
-    const gy0 = Math.floor((ST.cam.y - H / (sc * TILT_Y)) / gridStep) * gridStep;
-    const gy1 = ST.cam.y + H / (sc * TILT_Y);
-    g.beginPath();
-    for (let x = gx0; x <= gx1; x += gridStep) { const p = worldToScreen(x, 0); g.moveTo(p.x, 0); g.lineTo(p.x, H); }
-    for (let y = gy0; y <= gy1; y += gridStep) { const p = worldToScreen(0, y); g.moveTo(0, p.y); g.lineTo(W, p.y); }
-    g.stroke();
-
-    // 2. Парки и аллеи
-    for (const pk of PARKS) {
-      const p = worldToScreen(pk.x, pk.y);
-      const pw = pk.w * sc, ph = pk.h * sc * TILT_Y;
-      g.fillStyle = '#152e24';
-      rrect(g, p.x, p.y, pw, ph, 10); g.fill();
-      g.strokeStyle = 'rgba(60,196,124,0.28)'; g.lineWidth = 1.4; g.stroke();
-      // Дорожка сквозь парк
-      g.fillStyle = '#243042';
-      g.fillRect(p.x, p.y + ph * 0.44, pw, ph * 0.12);
-      // Деревья по краям парка
-      for (let tx = pk.x + 18; tx < pk.x + pk.w - 14; tx += 36) {
-        [pk.y + 16, pk.y + pk.h - 16].forEach(ty => {
-          const tp = worldToScreen(tx, ty);
-          g.fillStyle = 'rgba(0,0,0,0.35)';
-          g.beginPath(); g.ellipse(tp.x + 3, tp.y + 3, 9 * sc, 6 * sc, 0, 0, Math.PI * 2); g.fill();
-          g.fillStyle = '#205239';
-          g.beginPath(); g.arc(tp.x, tp.y - 3 * sc, 8.5 * sc, 0, Math.PI * 2); g.fill();
-          g.fillStyle = '#2e7250';
-          g.beginPath(); g.arc(tp.x - 2 * sc, tp.y - 5 * sc, 5 * sc, 0, Math.PI * 2); g.fill();
-        });
-      }
-    }
-
-    // 3. Дороги, тротуары и разметка
+    // 2. Асфальтовые улицы, тротуары и разметка
     for (const rd of ROADS) {
-      const p = worldToScreen(rd.x, rd.y);
-      const rw = rd.w * sc, rh = rd.h * sc * TILT_Y;
+      const p = toScr(rd.x, rd.y);
+      const rh = rd.h * TILT;
+      if (p.x + rd.w < -60 || p.x > W + 60 || p.y + rh < -60 || p.y > H + 60) continue;
       // Тротуар
-      g.fillStyle = '#263145';
-      g.fillRect(p.x - 4, p.y - 4, rw + 8, rh + 8);
-      // Полотно асфальта
-      g.fillStyle = '#182030';
-      g.fillRect(p.x, p.y, rw, rh);
+      g.fillStyle = '#2a354a';
+      g.fillRect(p.x - 6, p.y - 6, rd.w + 12, rh + 12);
+      // Асфальт
+      g.fillStyle = '#1b2232';
+      g.fillRect(p.x, p.y, rd.w, rh);
       // Разметка
-      g.strokeStyle = rd.main ? 'rgba(229,164,67,0.72)' : 'rgba(180,200,230,0.28)';
-      g.lineWidth = rd.main ? 2.0 : 1.2;
-      g.setLineDash([12 * sc, 10 * sc]);
+      g.strokeStyle = rd.main ? 'rgba(229,164,67,0.72)' : 'rgba(185,205,235,0.28)';
+      g.lineWidth = rd.main ? 2.2 : 1.4;
+      g.setLineDash([18, 14]);
       g.beginPath();
-      if (rd.w > rd.h) { g.moveTo(p.x, p.y + rh * 0.5); g.lineTo(p.x + rw, p.y + rh * 0.5); }
-      else { g.moveTo(p.x + rw * 0.5, p.y); g.lineTo(p.x + rw * 0.5, p.y + rh); }
+      if (rd.w > rd.h) { g.moveTo(p.x, p.y + rh * 0.5); g.lineTo(p.x + rd.w, p.y + rh * 0.5); }
+      else { g.moveTo(p.x + rd.w * 0.5, p.y); g.lineTo(p.x + rd.w * 0.5, p.y + rh); }
       g.stroke();
       g.setLineDash([]);
     }
 
-    // Крупные картографические подписи районов
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const dl of DISTRICT_LABELS) {
-      const p = worldToScreen(dl.x, dl.y);
-      g.fillStyle = dl.col;
-      g.font = `800 ${Math.round(22 * sc)}px "JetBrains Mono",monospace`;
-      g.fillText(dl.name, p.x, p.y);
+    // 3. Центральный парк, дорожки, пруд и живой фонтан
+    const pp = toScr(PARK.x, PARK.y);
+    const pH = PARK.h * TILT;
+    if (pp.x + PARK.w > -40 && pp.x < W + 40 && pp.y + pH > -40 && pp.y < H + 40) {
+      g.fillStyle = '#163527';
+      rrect(g, pp.x, pp.y, PARK.w, pH, 16); g.fill();
+      g.strokeStyle = 'rgba(60,196,124,0.34)'; g.lineWidth = 2; g.stroke();
+
+      // Прогулочные дорожки парка
+      g.fillStyle = '#2d374a';
+      g.fillRect(pp.x, pp.y + pH * 0.46, PARK.w, 16);
+      g.fillRect(pp.x + PARK.w * 0.48, pp.y, 18, pH);
+
+      // Пруд с переливающейся водой и фонтаном
+      const pw = toScr(POND.x, POND.y);
+      const pwh = POND.h * TILT;
+      g.fillStyle = '#144c6e';
+      rrect(g, pw.x, pw.y, POND.w, pwh, 36); g.fill();
+      g.strokeStyle = '#4da3ff'; g.lineWidth = 2; g.stroke();
+      // Круги фонтана в центре пруда
+      const fx = pw.x + POND.w * 0.5, fy = pw.y + pwh * 0.5;
+      const r1 = 10 + (now * 16) % 24;
+      g.strokeStyle = 'rgba(175,230,255,0.55)'; g.lineWidth = 1.6;
+      g.beginPath(); g.ellipse(fx, fy, r1, r1 * 0.65, 0, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#c8f2ff';
+      g.beginPath(); g.arc(fx, fy, 4.5, 0, Math.PI * 2); g.fill();
     }
 
-    // 4. Видимые 2.5D участки «Района домов» (сортировка по Y для правильного перекрытия!)
-    const drawList = [];
-    for (const b of CITY_BUILDINGS) {
-      drawList.push({ sortY: b.y + b.h, kind: 'city', b });
+    // 4. Широкая Арка выезда «ШОССЕ -> ГЛОБАЛЬНАЯ КАРТА (2D)» на юге
+    const pa = toScr(EXIT_ARCH.x - EXIT_ARCH.w * 0.5, EXIT_ARCH.y - EXIT_ARCH.h * 0.5);
+    const ah = EXIT_ARCH.h * TILT;
+    if (pa.x + EXIT_ARCH.w > -80 && pa.x < W + 80 && pa.y + ah > -80 && pa.y < H + 80) {
+      const pulse = 0.65 + 0.35 * Math.sin(now * 3.5);
+      g.fillStyle = `rgba(229,164,67,${(0.14 + pulse * 0.10).toFixed(2)})`;
+      rrect(g, pa.x, pa.y, EXIT_ARCH.w, ah, 14); g.fill();
+      g.strokeStyle = '#e5a443'; g.lineWidth = 2.4; g.stroke();
+      g.fillStyle = '#f8e2b0'; g.font = '800 13px "JetBrains Mono",monospace';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('ВЫЕЗД НА 2D-КАРТУ', pa.x + EXIT_ARCH.w * 0.5, pa.y + ah * 0.38);
+      g.fillStyle = '#cfd8ea'; g.font = '500 11px "Inter",sans-serif';
+      g.fillText('Сюжет, районы и гонки', pa.x + EXIT_ARCH.w * 0.5, pa.y + ah * 0.66);
     }
+
+    // 5. Тёплые световые пятна уличных фонарей
+    for (const [lx, ly] of LAMPS) {
+      const lp = toScr(lx, ly);
+      if (lp.x < -70 || lp.x > W + 70 || lp.y < -70 || lp.y > H + 70) continue;
+      const lg = g.createRadialGradient(lp.x, lp.y, 2, lp.x, lp.y, 44);
+      lg.addColorStop(0, 'rgba(255,212,135,0.22)'); lg.addColorStop(1, 'rgba(255,212,135,0)');
+      g.fillStyle = lg; g.beginPath(); g.arc(lp.x, lp.y, 44, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffe2a6'; g.beginPath(); g.arc(lp.x, lp.y - 18, 2.5, 0, Math.PI * 2); g.fill();
+    }
+
+    // 6. Сортировка по глубине Y: дома + деревья + машина игрока
+    const drawItems = [];
     for (const pl of ST.plots) {
-      const p = worldToScreen(pl.x, pl.y);
-      if (p.x < -140 || p.x > W + 140 || p.y < -140 || p.y > H + 140) continue;
-      drawList.push({ sortY: pl.y + 16, kind: 'plot', pl });
+      const p = toScr(pl.cx, pl.cy);
+      if (p.x < -220 || p.x > W + 220 || p.y < -220 || p.y > H + 220) continue;
+      drawItems.push({ y: pl.by + pl.bh, kind: 'plot', pl });
     }
-    drawList.push({ sortY: ST.car.y, kind: 'car' });
-    drawList.sort((a, b) => a.sortY - b.sortY);
+    for (const [tx, ty] of TREES) {
+      const tp = toScr(tx, ty);
+      if (tp.x < -40 || tp.x > W + 40 || tp.y < -40 || tp.y > H + 40) continue;
+      drawItems.push({ y: ty, kind: 'tree', tx, ty });
+    }
+    drawItems.push({ y: ST.car.y, kind: 'car' });
+    drawItems.sort((a, b) => a.y - b.y);
 
-    for (const item of drawList) {
-      if (item.kind === 'city') {
-        const b = item.b;
-        draw25DBlock(g, b.x, b.y, b.w, b.h, b.zH, b.wall, b.roof, b.win, true);
-      } else if (item.kind === 'plot') {
-        const pl = item.pl;
-        const own = getPlotOwnership(pl.def);
-        const bw = pl.def.cls === 'mansion' ? 34 : (pl.def.cls === 'house' ? 30 : 26);
-        const bh = 26;
-        const bz = pl.def.cls === 'mansion' ? 22 : (pl.def.cls === 'house' ? 18 : 26);
-        const wallCol = own.state === 'mine' ? '#254a3a' : (own.state === 'owned' ? '#25334d' : '#262d3d');
-        const roofCol = pl.def.cls === 'mansion' ? '#263a52' : (pl.def.cls === 'house' ? '#5e313c' : '#1d2536');
-        const borderCol = own.state === 'mine' ? '#3cc47c' : (own.state === 'owned' ? (own.ownerClanCol || '#4da3ff') : 'rgba(229,164,67,0.55)');
-
-        // Подъезд к дому
-        const dp = worldToScreen(pl.driveX, pl.driveY);
-        g.strokeStyle = own.state === 'mine' ? 'rgba(60,196,124,0.7)' : 'rgba(229,164,67,0.35)';
-        g.lineWidth = 1.6;
-        g.beginPath(); g.ellipse(dp.x, dp.y, 7 * sc, 5 * sc, 0, 0, Math.PI * 2); g.stroke();
-
-        // 2.5D-здание дома
-        draw25DBlock(g, pl.x - bw * 0.5, pl.y - bh * 0.5, bw, bh, bz, wallCol, roofCol, '#ffd285', own.state !== 'free', borderCol);
-
-        // Чёткая табличка над домом (Свободный + цена / Ник владельца + клан / Мой дом)
-        const sp = worldToScreen(pl.x, pl.y, bz + 8);
-        const lbl = own.state === 'free'
-          ? `№${pl.def.plotNo} · ${fmtCash(pl.def.cost)}`
-          : `№${pl.def.plotNo} · ${own.ownerClan ? '[' + own.ownerClan + '] ' : ''}${own.ownerNick}`;
-        g.font = '700 10.5px "Inter",sans-serif';
-        const tw2 = Math.min(132, g.measureText(lbl).width + 14);
-        g.fillStyle = 'rgba(10,14,22,0.90)';
-        rrect(g, sp.x - tw2 * 0.5, sp.y - 16, tw2, 18, 5); g.fill();
-        g.strokeStyle = borderCol; g.lineWidth = 1.2; g.stroke();
-        g.fillStyle = own.state === 'mine' ? '#8ff0ba' : (own.state === 'free' ? '#f5d593' : '#d6e6ff');
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(lbl.slice(0, 20), sp.x, sp.y - 7);
+    for (const it of drawItems) {
+      if (it.kind === 'plot') {
+        drawHouseByClass(g, it.pl, getPlotOwnership(it.pl.def));
+      } else if (it.kind === 'tree') {
+        const tp = toScr(it.tx, it.ty);
+        g.fillStyle = 'rgba(0,0,0,0.38)';
+        g.beginPath(); g.ellipse(tp.x + 5, tp.y + 4, 15, 10, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#473325';
+        g.fillRect(tp.x - 3, tp.y - 12, 6, 14);
+        g.fillStyle = '#1f5439';
+        g.beginPath(); g.arc(tp.x, tp.y - 18, 16, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#2d7550';
+        g.beginPath(); g.arc(tp.x - 4, tp.y - 22, 10, 0, Math.PI * 2); g.fill();
       } else {
-        drawPlayerCar25D(g, sc);
+        drawCar(g);
       }
     }
-
-    // 5. Световые столбы мировых маркеров (Мой дом, Босс, Ночной заезд, Заказ, Мастерская)
-    for (const mk of ST.worldMarkers) {
-      const p = worldToScreen(mk.x, mk.y);
-      if (p.x < -120 || p.x > W + 120 || p.y < -120 || p.y > H + 120) continue;
-      const pulse = 1 + Math.sin(now * 3.4) * 0.13;
-
-      // Кольцо въезда на дороге
-      g.strokeStyle = mk.col; g.lineWidth = 2.6;
-      g.beginPath(); g.ellipse(p.x, p.y, mk.r * sc * pulse, mk.r * sc * TILT_Y * pulse, 0, 0, Math.PI * 2); g.stroke();
-
-      // Световой столб вверх
-      const pilH = 68 * sc;
-      const pg = g.createLinearGradient(p.x, p.y - pilH, p.x, p.y);
-      pg.addColorStop(0, mk.col + '00'); pg.addColorStop(1, mk.col + 'bb');
-      g.fillStyle = pg;
-      g.fillRect(p.x - 5 * sc, p.y - pilH, 10 * sc, pilH);
-
-      // Вывеска маркера
-      g.font = '700 11px "JetBrains Mono",monospace';
-      const bw2 = Math.max(106, g.measureText(mk.title).width + 20);
-      const bx = p.x - bw2 * 0.5, by = p.y - pilH - 34;
-      g.fillStyle = 'rgba(10,14,24,0.94)';
-      rrect(g, bx, by, bw2, 34, 8); g.fill();
-      g.strokeStyle = mk.col; g.lineWidth = 1.6; g.stroke();
-      g.fillStyle = '#f5f7fc'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(mk.title, p.x, by + 12);
-      g.fillStyle = mk.col; g.font = '500 10px "Inter",sans-serif';
-      g.fillText(mk.sub, p.x, by + 25);
-    }
-
-    // 6. КРАЕВЫЕ ОРИЕНТИРЫ (EDGE BEACONS) ДЛЯ ВСЕХ ОБЪЕКТОВ ВНЕ ЭКРАНА — ЧТОБЫ НИЧЕГО НЕ ТЕРЯТЬ!
-    drawEdgeBeacons(g, W, H);
-
-    // 7. НЕИНТЕРАКТИВНЫЙ МИНИ-РАДАР В ПРАВОМ ВЕРХНЕМ УГЛУ (ВСЯ КАРТА НА ЛАДОНИ, 0 КНОПОК!)
-    drawMiniRadar(g, W);
   }
 
-  function drawPlayerCar25D(g, sc) {
+  function drawCar(g) {
     const c = ST.car;
-    const p = worldToScreen(c.x, c.y);
+    const p = toScr(c.x, c.y);
     const colArr = window.NDData?.COL?.[window.ND?.st?.(window.ND?.S?.cur || 0)?.c || 0] || [352, 74, 48];
     const bodyCol = `hsl(${colArr[0]},${colArr[1]}%,${colArr[2]}%)`;
     const roofCol = `hsl(${colArr[0]},${colArr[1]}%,${Math.max(18, colArr[2] - 12)}%)`;
-
-    // Мягкий луч цели под пальцем (только пока палец на экране)
-    if (ST.drag.active) {
-      const tp = worldToScreen(ST.drag.worldX, ST.drag.worldY);
-      g.strokeStyle = 'rgba(229,164,67,0.34)';
-      g.lineWidth = 1.6;
-      g.setLineDash([5, 5]);
-      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(tp.x, tp.y); g.stroke();
-      g.setLineDash([]);
-      g.strokeStyle = '#e5a443';
-      g.beginPath(); g.ellipse(tp.x, tp.y, 12, 9, 0, 0, Math.PI * 2); g.stroke();
-    }
 
     g.save();
     g.translate(p.x, p.y);
     g.rotate(c.yaw);
 
-    // Мягкий рассеянный свет фар (без жёстких треугольников)
-    const hlG = g.createRadialGradient(14 * sc, 0, 2, 48 * sc, 0, 56 * sc);
-    hlG.addColorStop(0, 'rgba(255,242,202,0.40)');
-    hlG.addColorStop(0.45, 'rgba(255,232,175,0.14)');
+    // Мягкий свет фар
+    const hlG = g.createRadialGradient(20, 0, 2, 66, 0, 74);
+    hlG.addColorStop(0, 'rgba(255,244,205,0.44)');
+    hlG.addColorStop(0.5, 'rgba(255,232,175,0.14)');
     hlG.addColorStop(1, 'rgba(255,232,175,0)');
     g.fillStyle = hlG;
-    g.beginPath(); g.ellipse(46 * sc, 0, 44 * sc, 18 * sc, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(62, 0, 56, 22, 0, 0, Math.PI * 2); g.fill();
 
-    // Тень + мягкий неон днища
-    const neoG = g.createRadialGradient(0, 0, 4, 0, 0, 22 * sc);
-    neoG.addColorStop(0, 'rgba(77,163,255,0.32)'); neoG.addColorStop(1, 'rgba(77,163,255,0)');
-    g.fillStyle = neoG; g.beginPath(); g.arc(0, 0, 22 * sc, 0, Math.PI * 2); g.fill();
+    // Тень кузова
+    g.fillStyle = 'rgba(0,0,0,0.52)';
+    rrect(g, -20 + 4, -10 + 4, 40, 20, 6); g.fill();
 
-    const L = 30 * sc, Wd = 15 * sc;
-    g.fillStyle = 'rgba(0,0,0,0.55)';
-    rrect(g, -L * 0.5 + 3, -Wd * 0.5 + 3, L, Wd, 4 * sc); g.fill();
-
-    // Кузов 2.5D
+    // Кузов
     g.fillStyle = bodyCol;
-    rrect(g, -L * 0.5, -Wd * 0.5, L, Wd, 4.5 * sc); g.fill();
-    // Лобовое и заднее стекло
+    rrect(g, -20, -10, 40, 20, 6); g.fill();
     g.fillStyle = '#0e172a';
-    rrect(g, -L * 0.24, -Wd * 0.38, L * 0.54, Wd * 0.76, 2.5 * sc); g.fill();
-    // Крыша
+    rrect(g, -10, -7.5, 22, 15, 3); g.fill();
     g.fillStyle = roofCol;
-    rrect(g, -L * 0.14, -Wd * 0.34, L * 0.28, Wd * 0.68, 2 * sc); g.fill();
-    // Фары и стопы
+    rrect(g, -6, -6.5, 11, 13, 2); g.fill();
     g.fillStyle = '#fff5cf';
-    g.fillRect(L * 0.43, -Wd * 0.40, 3 * sc, 3.6 * sc);
-    g.fillRect(L * 0.43,  Wd * 0.16, 3 * sc, 3.6 * sc);
-    g.fillStyle = '#e63344';
-    g.fillRect(-L * 0.51, -Wd * 0.40, 2.5 * sc, 3.8 * sc);
-    g.fillRect(-L * 0.51,  Wd * 0.15, 2.5 * sc, 3.8 * sc);
+    g.fillRect(17, -8, 3.5, 4.5); g.fillRect(17, 3.5, 3.5, 4.5);
+    g.fillStyle = (ST.ctl.brake || ST.keys.ArrowDown || ST.keys.KeyS) ? '#ff2a3c' : '#9c1c28';
+    g.fillRect(-20.5, -8, 3, 5); g.fillRect(-20.5, 3, 3, 5);
 
-    g.restore();
-  }
-
-  function drawEdgeBeacons(g, W, H) {
-    const padX = 56, padY = 66;
-    const targets = [
-      ...ST.worldMarkers.map(m => ({ title: m.id === 'home' ? 'ДОМ' : (m.id === 'boss' ? 'БОСС' : (m.id === 'workshop' ? 'МАСТЕРСКАЯ' : (m.id === 'race' ? 'ЗАЕЗД' : 'ЗАКАЗ'))), x: m.x, y: m.y, col: m.col })),
-      { title: 'РАЙОН ДОМОВ', x: 260, y: 0, col: '#3cc47c' }
-    ];
-
-    for (const tg of targets) {
-      const sp = worldToScreen(tg.x, tg.y);
-      if (sp.x >= 32 && sp.x <= W - 32 && sp.y >= 38 && sp.y <= H - 38) continue;
-
-      const cx = W * 0.5, cy = H * 0.52;
-      const dx = sp.x - cx, dy = sp.y - cy;
-      const ang = Math.atan2(dy, dx);
-      const maxX = W * 0.5 - padX, maxY = H * 0.5 - padY;
-      const tScale = Math.min(Math.abs(maxX / (Math.cos(ang) || 1e-4)), Math.abs(maxY / (Math.sin(ang) || 1e-4)));
-      const bx = Math.max(58, Math.min(W - 58, cx + Math.cos(ang) * tScale));
-      const by = Math.max(56, Math.min(H - 68, cy + Math.sin(ang) * tScale));
-      const distM = Math.round(Math.hypot(tg.x - ST.car.x, tg.y - ST.car.y));
-
-      // Ненавязчивая метка направления по краю экрана (pointer-events: none)
-      const label = `${tg.title} · ${distM}м`;
-      g.font = '700 10px "JetBrains Mono",monospace';
-      const lw = g.measureText(label).width + 16;
-      g.fillStyle = 'rgba(10,15,25,0.86)';
-      rrect(g, bx - lw * 0.5, by - 11, lw, 22, 7); g.fill();
-      g.strokeStyle = tg.col; g.lineWidth = 1.4; g.stroke();
-      g.fillStyle = '#eef4ff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(label, bx, by);
-    }
-  }
-
-  function drawMiniRadar(g, W) {
-    const rw = 128, rh = 82;
-    const rx = W - rw - 14, ry = 50;
-    const mapX = wx => rx + ((wx - WORLD.minX) / (WORLD.maxX - WORLD.minX)) * rw;
-    const mapY = wy => ry + ((wy - WORLD.minY) / (WORLD.maxY - WORLD.minY)) * rh;
-
-    g.save();
-    g.fillStyle = 'rgba(9,13,22,0.86)';
-    rrect(g, rx, ry, rw, rh, 10); g.fill();
-    g.strokeStyle = 'rgba(140,170,220,0.28)'; g.lineWidth = 1.2; g.stroke();
-    g.clip();
-
-    // Дороги на радаре
-    g.fillStyle = 'rgba(155,180,220,0.28)';
-    for (const rd of ROADS) {
-      g.fillRect(mapX(rd.x), mapY(rd.y), Math.max(1.5, (rd.w / (WORLD.maxX - WORLD.minX)) * rw), Math.max(1.5, (rd.h / (WORLD.maxY - WORLD.minY)) * rh));
-    }
-
-    // Зона Района домов справа
-    g.fillStyle = 'rgba(60,196,124,0.14)';
-    g.fillRect(mapX(155), mapY(-310), mapX(950) - mapX(155), mapY(310) - mapY(-310));
-
-    // Маркеры на радаре
-    for (const mk of ST.worldMarkers) {
-      g.fillStyle = mk.col;
-      g.beginPath(); g.arc(mapX(mk.x), mapY(mk.y), 3.4, 0, Math.PI * 2); g.fill();
-    }
-
-    // Игрок на радаре
-    const px = mapX(ST.car.x), py = mapY(ST.car.y);
-    g.fillStyle = '#ffffff';
-    g.beginPath(); g.arc(px, py, 3.2, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#e5a443'; g.lineWidth = 1.4; g.stroke();
     g.restore();
   }
 
@@ -922,34 +1004,40 @@
   }
 
   // =========================================================================
-  // 6. ПОКАЗ / СКРЫТИЕ И СИНХРОНИЗАЦИЯ
+  // 7. ПОКАЗ / СКРЫТИЕ (ТОЛЬКО КОГДА ИГРОК В ЖИЛОМ РАЙОНЕ!)
   // =========================================================================
   function show(spawnAtHome = true) {
     ensureDom();
-    initPlotsAndMarkers();
+    if (!ST.plots.length) buildPlotsAndColliders();
     ST.visible = true;
-    ST.markerTriggerCD = 1.8;
     ST.container.classList.remove('hidden');
     window.NDMap?.setActive?.(false);
     window.NDWsSend?.({ t: 'houses_req' });
 
     if (spawnAtHome) {
-      const hp = getActiveHomeWorldPos();
-      ST.car.x = hp.x + 36;
-      ST.car.y = hp.y;
-      ST.car.vx = 0; ST.car.vy = 0; ST.car.yaw = 0;
-      ST.cam.x = ST.car.x; ST.cam.y = ST.car.y;
+      const hp = getActiveHomePlot();
+      if (hp) {
+        ST.car.x = hp.driveX;
+        ST.car.y = hp.driveY;
+        ST.car.yaw = 0;
+        ST.car.speed = 0;
+        ST.cam.x = ST.car.x;
+        ST.cam.y = ST.car.y;
+      }
     }
-    refreshHomeMarkerPosition();
     startLoop();
   }
 
   function hide() {
     ST.visible = false;
-    ST.drag.active = false;
+    ST.ctl.left = ST.ctl.right = ST.ctl.gas = ST.ctl.brake = false;
+    ST.activePlot = null;
+    ST.nearTrigger = '';
     if (ST.raf) { cancelAnimationFrame(ST.raf); ST.raf = 0; }
-    renderBuyCard(null);
+    ST.cardEl?.classList.add('hidden');
+    ST.actionBtnEl?.classList.add('hidden');
     ST.container?.classList.add('hidden');
+    window.NDAudio?.stopEngine?.();
   }
 
   function syncWithGameMode() {
@@ -957,7 +1045,8 @@
     const cl = document.body.classList;
     const busy = cl.contains('inrace') || cl.contains('city') || cl.contains('drift') || cl.contains('gar-open') || cl.contains('sheet-open') || window.NDDoorFlow?.isRunning?.() || window.NDPhone?.isOpen?.();
     const hs = window.NDPhone?.getHomeState?.();
-    const shouldShow = !busy && !hs?.hm?.atHome && ND.RT?.mode === 'map';
+    // Показываем 2.5D Жилой район СТРОГО когда hm.inDistrict === true (НЕ заменяем старую 2D-карту!)
+    const shouldShow = !busy && !hs?.hm?.atHome && !!hs?.hm?.inDistrict && ND.RT?.mode === 'map';
     if (shouldShow && !ST.visible) show(false);
     else if (!shouldShow && ST.visible) hide();
   }
@@ -967,14 +1056,8 @@
     if (window.NDWorldMap?._installed) return;
 
     ensureDom();
-    initPlotsAndMarkers();
+    buildPlotsAndColliders();
     new MutationObserver(syncWithGameMode).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-
-    window.NDWsOn?.(msg => {
-      if (!msg) return;
-      if (msg.t === 'house_buy_err' && msg.reason) getND()?.say?.(msg.reason, 2.2);
-    });
-
     setTimeout(syncWithGameMode, 160);
 
     window.NDWorldMap = {
@@ -982,9 +1065,9 @@
       show,
       hide,
       isVisible: () => ST.visible,
-      refreshHomeMarkerPosition,
-      refreshBossMarker: () => initPlotsAndMarkers(),
-      teleportToHousingDistrict: () => { ST.car.x = 240; ST.car.y = 0; ST.car.vx = 0; ST.car.vy = 0; }
+      refreshHomeMarkerPosition: () => {},
+      refreshBossMarker: () => {},
+      teleportToHousingDistrict: () => show(true)
     };
   }
 
