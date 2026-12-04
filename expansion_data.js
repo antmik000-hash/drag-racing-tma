@@ -440,7 +440,7 @@
       {
         id: 'boss_korshun', chapterId: 0, name: 'Коршун', title: 'Король Центра', dk: 0, dist: 402, wet: 0,
         carMatchRe: /350|silvia|skyline|mark|e36|bmw/i, carCol: 2, carExt: { sp: 2, tint: 2, hl: 2, kit: 2, exh: 1, hood: 1, low: 2, neo: 5, rim: 2 },
-        hpMul: 0.93, recPi: 130, mechanic: 'launch_pressure',
+        hpMul: 0.78, recPi: 105, mechanic: 'launch_pressure',
         mechanicName: 'Агрессивный лаунч',
         mechanicDesc: 'Сильно уходит со старта, но теряет тягу после 260 м.',
         tip: 'Три способа победить: идеальные зелёные шифты, экономия нитро до 200 м или мягкий старт без букса.',
@@ -452,7 +452,7 @@
       {
         id: 'boss_valera', chapterId: 1, name: 'Валера Дизель', title: 'Хозяин Промзоны', dk: 1, dist: 402, wet: 0,
         carMatchRe: /supra|chaser|evo|subaru|rx|gt-?r/i, carCol: 0, carExt: { sp: 3, tint: 2, hl: 3, kit: 3, exh: 2, hood: 2, low: 2, neo: 2, rim: 6 },
-        hpMul: 0.97, recPi: 220, mechanic: 'overboost_burst',
+        hpMul: 0.81, recPi: 175, mechanic: 'overboost_burst',
         mechanicName: 'Двойной передув',
         mechanicDesc: 'Два всплеска наддува в середине трассы.',
         tip: 'Сохрани Овербуст на 55-85% трассы и переключайся строго в зелёной зоне.',
@@ -464,7 +464,7 @@
       {
         id: 'boss_moryak', chapterId: 2, name: 'Моряк', title: 'Смотрящий Порта', dk: 4, dist: 402, wet: 1,
         carMatchRe: /gt-?r|sti|evo|audi|rs|m4|m3/i, carCol: 5, carExt: { sp: 2, tint: 2, hl: 1, kit: 2, exh: 1, hood: 0, low: 1, neo: 1, rim: 4 },
-        hpMul: 0.99, recPi: 320, mechanic: 'wet_grip',
+        hpMul: 0.83, recPi: 260, mechanic: 'wet_grip',
         mechanicName: 'Мокрый бетон Доков',
         mechanicDesc: 'Дождь на бетоне: перегазовка на старте срывает колёса в букс.',
         tip: 'Стартуй без красной зоны и смягчи подвеску до 3-6.',
@@ -476,7 +476,7 @@
       {
         id: 'boss_sneg', chapterId: 3, name: 'Снежный Барс', title: 'Призрак Перевала', dk: 2, dist: 402, wet: 1,
         carMatchRe: /porsche|gt-?r|r35|812|lambo|m5/i, carCol: 7, carExt: { sp: 3, tint: 3, hl: 1, kit: 2, exh: 3, hood: 1, low: 1, neo: 1, rim: 10 },
-        hpMul: 1.01, recPi: 440, mechanic: 'cold_precision',
+        hpMul: 0.85, recPi: 360, mechanic: 'cold_precision',
         mechanicName: 'Холодная точность',
         mechanicDesc: 'Босс почти не ошибается, но каждый твой идеальный шифт даёт усиленный рывок.',
         tip: 'Попадай в зелёную зону тахометра без ранних переключений.',
@@ -488,7 +488,7 @@
       {
         id: 'boss_voron', chapterId: 4, name: 'Ворон', title: 'Глава Синдиката', dk: 6, dist: 804, wet: 0,
         carMatchRe: /812|ferrari|bugatti|mclaren|koenig|gt-?r/i, carCol: 8, carExt: { sp: 4, tint: 2, hl: 3, kit: 3, exh: 3, hood: 1, low: 3, neo: 2, rim: 12 },
-        hpMul: 1.03, recPi: 620, mechanic: 'long_804_king',
+        hpMul: 0.87, recPi: 500, mechanic: 'long_804_king',
         mechanicName: 'Король прямой 804 м',
         mechanicDesc: 'Длинная трасса 804 м: мощный дожим после 400 м и поздний буст.',
         tip: 'Удлини главную пару под максималку и держи Овербуст на финальные 300 м.',
@@ -590,9 +590,330 @@
       { id: 'slp_quiet', name: 'Тихий выпуск + шильдик 1.3', hidePct: 25, pr: 52000 },
       { id: 'slp_ghost', name: 'Полный Слипер-пакет',       hidePct: 35, pr: 95000 }
     ],
+
+    WARDROBE_CATALOG: {
+      top: [
+        { id: 'top_hoodie_blk',    name: 'Базовый худи Street',        brand: 'Street',       pr: 0,      minRep: 0,   bossReq: '',             col: '#2d3b59', sub: '#1b2232', kind: 'hoodie', img: 'assets/wardrobe/hoodie_balenci.webp' },
+        { id: 'top_long_ovz',      name: 'Оверсайз-лонг Raw',          brand: 'Oversize',     pr: 18000,  minRep: 0,   bossReq: '',             col: '#3b4254', sub: '#232836', kind: 'long',   img: 'assets/wardrobe/long_rick.webp' },
+        { id: 'top_jacket_race',   name: 'Гоночная куртка Street Pro', brand: 'Street',       pr: 52000,  minRep: 10,  bossReq: '',             col: '#232c3d', sub: '#e5a443', kind: 'jacket', img: 'assets/wardrobe/jacket_street.webp' },
+        { id: 'top_balenci_zip',   name: 'Оверсайз-зипка Balenciaga',  brand: 'Balenciaga',   pr: 95000,  minRep: 18,  bossReq: '',             col: '#1d2029', sub: '#363c4d', kind: 'hoodie', img: 'assets/wardrobe/hoodie_balenci.webp' },
+        { id: 'top_balenci_heavy', name: 'Худи Balenciaga Heavy',      brand: 'Balenciaga',   pr: 135000, minRep: 30,  bossReq: 'boss_korshun', col: '#141720', sub: '#cfd6e4', kind: 'hoodie', img: 'assets/wardrobe/hoodie_balenci.webp' },
+        { id: 'top_rick_long',     name: 'Лонгслив Rick Owens Draped', brand: 'Rick Owens',   pr: 180000, minRep: 45,  bossReq: '',             col: '#24222b', sub: '#464152', kind: 'long',   img: 'assets/wardrobe/long_rick.webp' },
+        { id: 'top_goose_puffer',  name: 'Пуховик Canada Goose',       brand: 'Canada Goose', pr: 320000, minRep: 70,  bossReq: 'boss_valera',  col: '#b83242', sub: '#181c26', kind: 'puffer', img: 'assets/wardrobe/puffer_goose.webp' }
+      ],
+      bottom: [
+        { id: 'bot_cargo_blk',     name: 'Широкие карго Street',       brand: 'Street',       pr: 0,      minRep: 0,   bossReq: '',             col: '#1d2538', sub: '#141a29', kind: 'cargo',  img: 'assets/wardrobe/pants_cargo.webp' },
+        { id: 'bot_street_jog',    name: 'Уличные штаны Parachute',    brand: 'Street',       pr: 34000,  minRep: 5,   bossReq: '',             col: '#2a3140', sub: '#1c222e', kind: 'cargo',  img: 'assets/wardrobe/pants_cargo.webp' },
+        { id: 'bot_balenci_denim', name: 'Baggy Denim Balenciaga',     brand: 'Balenciaga',   pr: 88000,  minRep: 20,  bossReq: '',             col: '#2c3d59', sub: '#1c273b', kind: 'denim',  img: 'assets/wardrobe/pants_cargo.webp' },
+        { id: 'bot_rick_cargo',    name: 'Широкие карго Rick Owens',   brand: 'Rick Owens',   pr: 165000, minRep: 42,  bossReq: 'boss_korshun', col: '#17171d', sub: '#2e2d38', kind: 'cargo',  img: 'assets/wardrobe/pants_rick.webp' }
+      ],
+      shoes: [
+        { id: 'sh_af1_white',      name: 'Форсы Nike Air Force 1',     brand: 'Nike',         pr: 0,      minRep: 0,   bossReq: '',             col: '#e8edf7', sub: '#c4ccd9', kind: 'af1',    img: 'assets/wardrobe/shoes_af1.webp' },
+        { id: 'sh_lanvin_curb',    name: 'Ланвины Lanvin Curb',        brand: 'Lanvin',       pr: 110000, minRep: 20,  bossReq: '',             col: '#3a465e', sub: '#e5a443', kind: 'curb',   img: 'assets/wardrobe/shoes_lanvin.webp' },
+        { id: 'sh_dior_b22',       name: 'Диоры Dior B22',             brand: 'Dior',         pr: 195000, minRep: 40,  bossReq: '',             col: '#d9dfe8', sub: '#4da3ff', kind: 'b22',    img: 'assets/wardrobe/shoes_dior.webp' },
+        { id: 'sh_dior_b30',       name: 'Диоры Dior B30 Carbon',      brand: 'Dior',         pr: 235000, minRep: 55,  bossReq: 'boss_valera',  col: '#232733', sub: '#7db4e8', kind: 'b30',    img: 'assets/wardrobe/shoes_dior.webp' },
+        { id: 'sh_rick_ramones',   name: 'Рик Овенсы Ramones',         brand: 'Rick Owens',   pr: 265000, minRep: 65,  bossReq: '',             col: '#16181f', sub: '#f2f5fc', kind: 'rick',   img: 'assets/wardrobe/shoes_rick.webp' },
+        { id: 'sh_rick_geo',       name: 'Рик Овенсы Geobasket',       brand: 'Rick Owens',   pr: 310000, minRep: 80,  bossReq: 'boss_moryak',  col: '#1e1c24', sub: '#e6dfd3', kind: 'geo',    img: 'assets/wardrobe/shoes_rick.webp' },
+        { id: 'sh_balenci_track',  name: 'Траки Balenciaga Track',     brand: 'Balenciaga',   pr: 355000, minRep: 95,  bossReq: '',             col: '#2b303d', sub: '#e5a443', kind: 'track',  img: 'assets/wardrobe/shoes_track.webp' }
+      ],
+      head: [
+        { id: 'hd_none',           name: 'Без головного убора',        brand: 'База',         pr: 0,      minRep: 0,   bossReq: '',             col: '',        sub: '',        kind: 'none',   img: '' },
+        { id: 'hd_cap',            name: 'Кепка Street Snap',          brand: 'Street',       pr: 24000,  minRep: 0,   bossReq: '',             col: '#252d40', sub: '#e5a443', kind: 'cap',    img: 'assets/wardrobe/hat_cap.webp' },
+        { id: 'hd_beanie',         name: 'Шапка-бини Knit',            brand: 'Street',       pr: 32000,  minRep: 10,  bossReq: '',             col: '#3c4966', sub: '#252d40', kind: 'beanie', img: 'assets/wardrobe/hat_beanie.webp' },
+        { id: 'hd_balaclava',      name: 'Балаклава Night Ops',        brand: 'Syndicate',    pr: 95000,  minRep: 30,  bossReq: '',             col: '#151821', sub: '#d13b4c', kind: 'mask',   img: 'assets/wardrobe/mask_balaclava.webp' },
+        { id: 'hd_helmet',         name: 'Шлем Street Carbon',         brand: 'Pro',          pr: 185000, minRep: 55,  bossReq: 'boss_moryak',  col: '#1b2130', sub: '#4da3ff', kind: 'helmet', img: '' }
+      ],
+      glasses: [
+        { id: 'gl_none',           name: 'Без очков',                  brand: 'База',         pr: 0,      minRep: 0,   bossReq: '',             col: '',        kind: 'none' },
+        { id: 'gl_balenci',        name: 'Очки Balenciaga Shield',     brand: 'Balenciaga',   pr: 68000,  minRep: 15,  bossReq: '',             col: '#111520', kind: 'shield' },
+        { id: 'gl_amber',          name: 'Ночные очки Amber',          brand: 'Street',       pr: 42000,  minRep: 0,   bossReq: '',             col: '#e5a443', kind: 'aviator' },
+        { id: 'gl_cyber',          name: 'Визор Night Spec',           brand: 'Syndicate',    pr: 120000, minRep: 40,  bossReq: '',             col: '#4da3ff', kind: 'visor' }
+      ],
+      hair: [
+        { id: 'hr_short',          name: 'Короткий фейд',              brand: 'База',         pr: 0,      minRep: 0,   col: '#1a1514', kind: 'short' },
+        { id: 'hr_crop',           name: 'Текстурный кроп',            brand: 'Стиль',        pr: 12000,  minRep: 0,   col: '#261e1a', kind: 'crop' },
+        { id: 'hr_wave',           name: 'Средняя укладка',            brand: 'Стиль',        pr: 16000,  minRep: 0,   col: '#171413', kind: 'wave' },
+        { id: 'hr_blonde',         name: 'Пепельный блонд',            brand: 'Стиль',        pr: 22000,  minRep: 10,  col: '#d2cbb8', kind: 'crop' }
+      ],
+      gloves: [
+        { id: 'gv_none',           name: 'Без перчаток',               brand: 'База',         pr: 0,      minRep: 0,   col: '',        kind: 'none' },
+        { id: 'gv_leather',        name: 'Кожаные гоночные',           brand: 'Street',       pr: 28000,  minRep: 5,   col: '#1b1d24', kind: 'leather' },
+        { id: 'gv_carbon',         name: 'Тактические карбон',         brand: 'Syndicate',    pr: 64000,  minRep: 25,  col: '#2a2229', kind: 'carbon' }
+      ],
+      pose: [
+        { id: 'ps_chill',          name: 'На расслабоне',              desc: 'Свободная уличная стойка с телефоном.' },
+        { id: 'ps_ready',          name: 'Собранный гонщик',           desc: 'Подтянутая стойка перед выездом.' },
+        { id: 'ps_keys',           name: 'Крутит ключи от тачки',      desc: 'Непринуждённый перехват ключей в руке.' }
+      ]
+    },
+
+    INTERIOR_CATALOG: {
+      bed: [
+        { id: 'bed_base',    name: 'Базовая кровать',          pr: 0,      col: '#35486b', frame: '#3b2b22', style: 'bed' },
+        { id: 'bed_loft',    name: 'Широкая кровать Loft',     pr: 45000,  col: '#4a3a4f', frame: '#262129', style: 'bed' },
+        { id: 'bed_lounge',  name: 'Кожаный диван-лаунж',      pr: 115000, col: '#2b2524', frame: '#181517', style: 'sofa' },
+        { id: 'bed_synd',    name: 'Кинг-сайз Синдикат',       pr: 240000, col: '#5c222d', frame: '#1b1822', style: 'king' }
+      ],
+      desk: [
+        { id: 'desk_base',   name: 'Простой стол + монитор',   pr: 0,      wood: '#583f2e', scr: '#6cb8ff', monitors: 1 },
+        { id: 'desk_dual',   name: 'Игровой стол (2 экрана)',  pr: 65000,  wood: '#252936', scr: '#4da3ff', monitors: 2 },
+        { id: 'desk_tele',   name: 'Стрит-станция телеметрии', pr: 175000, wood: '#1c202c', scr: '#3cc47c', monitors: 3 }
+      ],
+      rug: [
+        { id: 'rug_base',    name: 'Классический ковёр',       pr: 0,      c1: '#472531', c2: '#8b4e60', c3: '#d4a35e' },
+        { id: 'rug_slate',   name: 'Графитовый минимал',       pr: 28000,  c1: '#232938', c2: '#394359', c3: '#4da3ff' },
+        { id: 'rug_street',  name: 'Ковёр Street Art',         pr: 72000,  c1: '#1d2433', c2: '#b83242', c3: '#e5a443' },
+        { id: 'rug_lux',     name: 'Премиум-ковёр Gold',       pr: 155000, c1: '#262228', c2: '#544530', c3: '#f2c86b' }
+      ],
+      light: [
+        { id: 'lt_warm',     name: 'Тёплый ламповый',          pr: 0,      lampCol: '#ffba6b', hemiTop: '#88a8d8', accent: '#e5a443' },
+        { id: 'lt_night',    name: 'Приглушённый ночной',      pr: 24000,  lampCol: '#9eb8e8', hemiTop: '#5c78a8', accent: '#4da3ff' },
+        { id: 'lt_cold',     name: 'Спокойный холодный',       pr: 42000,  lampCol: '#b8dcff', hemiTop: '#8cbce8', accent: '#7bc2ff' },
+        { id: 'lt_amber',    name: 'Атмосферный неон-янтарь',  pr: 95000,  lampCol: '#ff9654', hemiTop: '#7c6ba8', accent: '#e5a443' }
+      ],
+      poster: [
+        { id: 'pst_street',  name: 'Постер Street Night',      pr: 0,      kind: 'street' },
+        { id: 'pst_mycar',   name: 'Постер твоей текущей тачки', pr: 48000, kind: 'mycar' },
+        { id: 'pst_map',     name: 'Карта ночных маршрутов',   pr: 82000,  kind: 'map' }
+      ]
+    },
+
+    DEALERS_CATALOG: [
+      {
+        id: 'dealer_fast', name: 'Семён «Нал»', role: 'Быстрый скупщик',
+        avatar: 'assets/portraits/dealer_1.webp', initials: 'СН', accent: '#3cc47c',
+        baseOfferMul: 0.74, maxOfferMul: 0.84, maxPatience: 4,
+        desc: 'Берёт любую машину сразу и без лишних вопросов, но ниже рынка.'
+      },
+      {
+        id: 'dealer_tuner', name: 'Артур «Турбо»', role: 'Ценитель тюнинга',
+        avatar: 'assets/portraits/dealer_2.webp', initials: 'АТ', accent: '#e5a443',
+        baseOfferMul: 0.86, maxOfferMul: 1.16, maxPatience: 3,
+        desc: 'Хорошо доплачивает за прокачку мотора, турбину и стайлинг. Не любит наглый торг.'
+      },
+      {
+        id: 'dealer_collector', name: 'Виктор «Редкий»', role: 'Коллекционер',
+        avatar: 'assets/portraits/dealer_3.webp', initials: 'ВР', accent: '#8a6fe8',
+        baseOfferMul: 0.92, maxOfferMul: 1.32, maxPatience: 2,
+        desc: 'Охотится за спорткарами и классом A/S/X. Даёт максимум, но быстро уходит при отказе.'
+      }
+    ],
+
+    USED_DEFECTS: {
+      turbo_wear:   { id: 'turbo_wear',   name: 'Свистит турбина',      repairRatio: 0.14, desc: 'Потеря ~6% тяги на высоких оборотах и повышенный нагрев буста.' },
+      clutch_slip:  { id: 'clutch_slip',  name: 'Уставшее сцепление',   repairRatio: 0.11, desc: 'Повышенный букс и потеря темпа на переключениях.' },
+      bad_align:    { id: 'bad_align',    name: 'Сбит развал-схождение', repairRatio: 0.09, desc: 'Машину слегка тянет на кочках и влажном асфальте.' },
+      engine_knock: { id: 'engine_knock', name: 'Стук в поршневой',     repairRatio: 0.18, desc: 'Снижена максимальная отдача мотора на 7% до переборки.' }
+    },
+
+    DYNAMIC_SECTORS_BY_DK: {
+      0: [
+        { a: 0.00, b: 0.42, type: 'dry',    label: 'Сухой асфальт',   grip: 1.00, col: '#2a3345' },
+        { a: 0.42, b: 0.74, type: 'wet',    label: 'Влажный участок', grip: 0.84, col: '#274666' },
+        { a: 0.74, b: 1.00, type: 'sticky', label: 'Клейкий стрип',   grip: 1.09, col: '#3a2230' }
+      ],
+      1: [
+        { a: 0.00, b: 0.36, type: 'dry',    label: 'Прогретый бетон', grip: 1.00, col: '#2a3140' },
+        { a: 0.36, b: 0.70, type: 'joints', label: 'Стыки плит',      grip: 0.87, col: '#3b352c' },
+        { a: 0.70, b: 1.00, type: 'dry',    label: 'Ровный финиш',    grip: 1.03, col: '#252d3d' }
+      ],
+      2: [
+        { a: 0.00, b: 0.35, type: 'wet',    label: 'Сырой асфальт',   grip: 0.88, col: '#284562' },
+        { a: 0.35, b: 0.68, type: 'ice',    label: 'Наледь',          grip: 0.76, col: '#345d78' },
+        { a: 0.68, b: 1.00, type: 'dry',    label: 'Чистая полоса',   grip: 1.02, col: '#2a3345' }
+      ],
+      3: [
+        { a: 0.00, b: 0.45, type: 'sticky', label: 'Стрит-зацеп',     grip: 1.06, col: '#382330' },
+        { a: 0.45, b: 0.78, type: 'joints', label: 'Старые латки',    grip: 0.86, col: '#3a342c' },
+        { a: 0.78, b: 1.00, type: 'dry',    label: 'Ночной проспект', grip: 1.01, col: '#252d3d' }
+      ],
+      4: [
+        { a: 0.00, b: 0.38, type: 'dry',    label: 'Бетон причала',   grip: 0.98, col: '#2a3140' },
+        { a: 0.38, b: 0.76, type: 'wet',    label: 'Лужи доков',      grip: 0.80, col: '#224666' },
+        { a: 0.76, b: 1.00, type: 'sticky', label: 'Прорезиненный',   grip: 1.08, col: '#36222f' }
+      ]
+    },
+
     LEGEND_BOARD_SEED: [
       { ts: Date.now() - 3600000, dk: 0, type: 'record', text: 'Рекорд 402 м в Центре: 8.642 с (Nissan GT-R R35)' },
       { ts: Date.now() - 2400000, dk: 3, type: 'pink',   text: 'В Порту открыт сезон ставок и аукционов' }
     ]
+  };
+
+  // =========================================================================
+  // 5. ХЕЛПЕРЫ ГАРДЕРОБА, ИНТЕРЬЕРА, КОФЕ-БАФА, УЗНАВАЕМОСТИ, ДЕФЕКТОВ И СЕКТОРОВ
+  // =========================================================================
+  D.ensureWardrobe = saveObj => {
+    if (!saveObj) return null;
+    if (!saveObj.exp) saveObj.exp = {};
+    if (!saveObj.exp.wardrobe || typeof saveObj.exp.wardrobe !== 'object') {
+      saveObj.exp.wardrobe = {
+        owned: {
+          top_hoodie_blk: 1, bot_cargo_blk: 1, sh_af1_white: 1,
+          hd_none: 1, gl_none: 1, hr_short: 1, gv_none: 1
+        },
+        eq: {
+          top: 'top_hoodie_blk', bottom: 'bot_cargo_blk', shoes: 'sh_af1_white',
+          head: 'hd_none', glasses: 'gl_none', hair: 'hr_short', gloves: 'gv_none', pose: 'ps_chill'
+        }
+      };
+    }
+    const w = saveObj.exp.wardrobe;
+    if (!w.owned) w.owned = {};
+    if (!w.eq) w.eq = {};
+    ['top_hoodie_blk', 'bot_cargo_blk', 'sh_af1_white', 'hd_none', 'gl_none', 'hr_short', 'gv_none'].forEach(k => { w.owned[k] = 1; });
+    w.eq.top = w.eq.top || 'top_hoodie_blk';
+    w.eq.bottom = w.eq.bottom || 'bot_cargo_blk';
+    w.eq.shoes = w.eq.shoes || 'sh_af1_white';
+    w.eq.head = w.eq.head || 'hd_none';
+    w.eq.glasses = w.eq.glasses || 'gl_none';
+    w.eq.hair = w.eq.hair || 'hr_short';
+    w.eq.gloves = w.eq.gloves || 'gv_none';
+    w.eq.pose = w.eq.pose || 'ps_chill';
+    return w;
+  };
+
+  D.getEquippedOutfit = saveObj => {
+    const w = D.ensureWardrobe(saveObj || window.ND?.S);
+    const cat = D.EXP?.WARDROBE_CATALOG || {};
+    const find = (slot, id) => (cat[slot] || []).find(x => x.id === id) || (cat[slot] || [])[0] || {};
+    return {
+      top:     find('top', w?.eq?.top),
+      bottom:  find('bottom', w?.eq?.bottom),
+      shoes:   find('shoes', w?.eq?.shoes),
+      head:    find('head', w?.eq?.head),
+      glasses: find('glasses', w?.eq?.glasses),
+      hair:    find('hair', w?.eq?.hair),
+      gloves:  find('gloves', w?.eq?.gloves),
+      pose:    find('pose', w?.eq?.pose)
+    };
+  };
+
+  D.ensureInterior = saveObj => {
+    if (!saveObj) return null;
+    if (!saveObj.exp) saveObj.exp = {};
+    if (!saveObj.exp.interior || typeof saveObj.exp.interior !== 'object') {
+      saveObj.exp.interior = {
+        owned: { bed_base: 1, desk_base: 1, rug_base: 1, lt_warm: 1, pst_street: 1 },
+        eq: { bed: 'bed_base', desk: 'desk_base', rug: 'rug_base', light: 'lt_warm', poster: 'pst_street' }
+      };
+    }
+    const intr = saveObj.exp.interior;
+    if (!intr.owned) intr.owned = {};
+    if (!intr.eq) intr.eq = {};
+    ['bed_base', 'desk_base', 'rug_base', 'lt_warm', 'pst_street'].forEach(k => { intr.owned[k] = 1; });
+    intr.eq.bed = intr.eq.bed || 'bed_base';
+    intr.eq.desk = intr.eq.desk || 'desk_base';
+    intr.eq.rug = intr.eq.rug || 'rug_base';
+    intr.eq.light = intr.eq.light || 'lt_warm';
+    intr.eq.poster = intr.eq.poster || 'pst_street';
+    return intr;
+  };
+
+  D.getEquippedInterior = saveObj => {
+    const intr = D.ensureInterior(saveObj || window.ND?.S);
+    const cat = D.EXP?.INTERIOR_CATALOG || {};
+    const find = (slot, id) => (cat[slot] || []).find(x => x.id === id) || (cat[slot] || [])[0] || {};
+    return {
+      bed:    find('bed', intr?.eq?.bed),
+      desk:   find('desk', intr?.eq?.desk),
+      rug:    find('rug', intr?.eq?.rug),
+      light:  find('light', intr?.eq?.light),
+      poster: find('poster', intr?.eq?.poster)
+    };
+  };
+
+  // Узнаваемость ("слух" / ориентировка) машины в городе (0..100)
+  D.getCarNotoriety = (saveObj, carIdx) => {
+    const S = saveObj || window.ND?.S;
+    return Math.max(0, Math.min(100, Math.round(Number(S?.exp?.notoriety?.[carIdx]) || 0)));
+  };
+  D.addCarNotoriety = (saveObj, carIdx, delta) => {
+    const S = saveObj || window.ND?.S;
+    if (!S) return 0;
+    if (!S.exp) S.exp = {};
+    if (!S.exp.notoriety) S.exp.notoriety = {};
+    const next = Math.max(0, Math.min(100, Math.round((Number(S.exp.notoriety[carIdx]) || 0) + (Number(delta) || 0))));
+    S.exp.notoriety[carIdx] = next;
+    return next;
+  };
+  D.resetCarNotoriety = (saveObj, carIdx) => {
+    const S = saveObj || window.ND?.S;
+    if (!S?.exp?.notoriety) return 0;
+    S.exp.notoriety[carIdx] = 0;
+    return 0;
+  };
+
+  // Кофейный баф из квартиры (grip: +5% старт, rep: +10% репутация на 3 заезда)
+  D.getCoffeeBuff = saveObj => {
+    const b = (saveObj || window.ND?.S)?.exp?.coffeeBuff;
+    if (!b || (Number(b.racesLeft) || 0) <= 0) return null;
+    return b;
+  };
+  D.setCoffeeBuff = (saveObj, type) => {
+    const S = saveObj || window.ND?.S;
+    if (!S) return null;
+    if (!S.exp) S.exp = {};
+    S.exp.coffeeBuff = {
+      type: type === 'rep' ? 'rep' : 'grip',
+      label: type === 'rep' ? '+10% репутации' : '+5% зацеп на старте',
+      racesLeft: 3,
+      ts: Date.now()
+    };
+    return S.exp.coffeeBuff;
+  };
+  D.consumeCoffeeBuff = saveObj => {
+    const S = saveObj || window.ND?.S;
+    const b = S?.exp?.coffeeBuff;
+    if (!b || (Number(b.racesLeft) || 0) <= 0) return null;
+    b.racesLeft = Math.max(0, (Number(b.racesLeft) || 1) - 1);
+    if (b.racesLeft <= 0) delete S.exp.coffeeBuff;
+    return b;
+  };
+
+  // Скрытые дефекты б/у машин с авторынка
+  D.getCarDefect = (saveObj, carIdx) => {
+    const S = saveObj || window.ND?.S;
+    const rec = S?.exp?.defects?.[carIdx];
+    if (!rec || !rec.id) return null;
+    const meta = D.EXP?.USED_DEFECTS?.[rec.id];
+    return meta ? { ...meta, revealed: !!rec.revealed } : null;
+  };
+  D.setCarDefect = (saveObj, carIdx, defectId, revealed = false) => {
+    const S = saveObj || window.ND?.S;
+    if (!S) return;
+    if (!S.exp) S.exp = {};
+    if (!S.exp.defects) S.exp.defects = {};
+    if (!defectId) delete S.exp.defects[carIdx];
+    else S.exp.defects[carIdx] = { id: defectId, revealed: !!revealed };
+  };
+  D.revealCarDefect = (saveObj, carIdx) => {
+    const S = saveObj || window.ND?.S;
+    if (S?.exp?.defects?.[carIdx]) S.exp.defects[carIdx].revealed = true;
+    return D.getCarDefect(S, carIdx);
+  };
+  D.clearCarDefect = (saveObj, carIdx) => {
+    const S = saveObj || window.ND?.S;
+    if (S?.exp?.defects) delete S.exp.defects[carIdx];
+  };
+
+  // Динамические сектора покрытия по ходу драг-заезда
+  D.getDynamicSectors = (dk, distM = 402) => {
+    const map = D.EXP?.DYNAMIC_SECTORS_BY_DK || {};
+    const raw = map[(Number(dk) || 0) % 5] || map[0] || [];
+    const total = Math.max(100, Number(distM) || 402);
+    return raw.map(s => ({
+      ...s,
+      startM: Math.round(s.a * total),
+      endM: Math.round(s.b * total)
+    }));
+  };
+  D.getSectorAt = (dk, distM, xM) => {
+    const secs = D.getDynamicSectors(dk, distM);
+    const xm = Math.max(0, Number(xM) || 0);
+    for (const s of secs) {
+      if (xm >= s.startM && xm <= s.endM) return s;
+    }
+    return secs[secs.length - 1] || { type: 'dry', label: 'Сухой асфальт', grip: 1.0, startM: 0, endM: distM || 402 };
   };
 })();
