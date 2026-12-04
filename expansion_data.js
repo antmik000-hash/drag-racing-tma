@@ -2,7 +2,7 @@
   'use strict';
 
   const D = window.NDData;
-  if (!D || D._expLoaded) return;
+  if (!D) return;
   D._expLoaded = true;
 
   // Безлимитный гараж
@@ -10,7 +10,7 @@
   D.GARAGE_SLOT_MAX = 999;
   D.calcSlotCost = () => 0;
 
-  // Новые авто + фикс 350Z
+  // 3 новые машины + точная геометрия колёс для Nissan 350Z и новинок
   const NEW_CARS = [
     {
       id: 'nissan_350z',
@@ -119,7 +119,7 @@
     return hit ? hit.fix : null;
   };
 
-  // ВАЖНО: не ломаем длину D.DIST (0..7), пока render.js и city.js не обновлены под 12 трасс
+  // Держим D.DIST совместимым с 0..7, чтобы драг и рендер трасс никогда не падали
   D.EXP = {
     CLIENT_ORDERS: [
       { id: 'co_drift_dark', client: 'Артём «Боком»', car: 'Nissan 350Z', task: 'Жёсткая подвеска (8+), шины ур.3+.', req: { stiffMin: 8, tireLv: 3 }, pay: 28000, rep: 18 },
