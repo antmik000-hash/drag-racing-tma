@@ -1446,6 +1446,45 @@
       else if (zType === 'dragstrip') { m.fillStyle = 'rgba(158,38,52,.11)'; m.fillRect(x1, roadTop - 16, x2 - x1, roadBot - roadTop + 32); }
     }
 
+    // Динамические сектора покрытия по ходу прямой (влажный участок / стыки плит / наледь / клейкий стрип)
+    const dynSecs = DATA.getDynamicSectors ? DATA.getDynamicSectors(dk, RT.R?.D || 402) : [];
+    for (const sc of dynSecs) {
+      const sx1 = Math.max(0, toX(sc.startM)), sx2 = Math.min(w, toX(sc.endM));
+      if (sx2 <= sx1) continue;
+      if (sc.type === 'wet') {
+        m.fillStyle = 'rgba(56, 138, 212, 0.24)';
+        m.fillRect(sx1, roadTop - 12, sx2 - sx1, roadBot - roadTop + 24);
+        m.fillStyle = 'rgba(165, 220, 255, 0.16)';
+        m.fillRect(sx1, roadTop + (roadBot - roadTop) * 0.44, sx2 - sx1, 8);
+      } else if (sc.type === 'ice') {
+        m.fillStyle = 'rgba(155, 222, 255, 0.28)';
+        m.fillRect(sx1, roadTop - 12, sx2 - sx1, roadBot - roadTop + 24);
+      } else if (sc.type === 'joints') {
+        m.fillStyle = 'rgba(128, 108, 82, 0.18)';
+        m.fillRect(sx1, roadTop - 12, sx2 - sx1, roadBot - roadTop + 24);
+        m.fillStyle = 'rgba(10, 12, 18, 0.55)';
+        for (let jm = Math.ceil(sc.startM / 7) * 7; jm < sc.endM; jm += 7) {
+          const jx = toX(jm);
+          if (jx > -6 && jx < w + 6) m.fillRect(jx, roadTop - 8, 2.5, roadBot - roadTop + 16);
+        }
+      } else if (sc.type === 'sticky') {
+        m.fillStyle = 'rgba(18, 10, 22, 0.34)';
+        m.fillRect(sx1, roadTop - 12, sx2 - sx1, roadBot - roadTop + 24);
+        m.fillStyle = 'rgba(229, 164, 67, 0.28)';
+        m.fillRect(sx1, roadTop + 2, sx2 - sx1, 2.5);
+        m.fillRect(sx1, roadBot - 5, sx2 - sx1, 2.5);
+      }
+      // Линия смены покрытия и подпись на полосе
+      const bx = toX(sc.startM);
+      if (sc.startM > 15 && bx > -30 && bx < w + 30) {
+        m.fillStyle = sc.grip < 0.94 ? 'rgba(255, 110, 125, 0.72)' : 'rgba(63, 185, 119, 0.72)';
+        m.fillRect(bx, roadTop - 8, 2.5, roadBot - roadTop + 16);
+        m.font = '700 8.5px "JetBrains Mono",monospace';
+        m.textAlign = 'left';
+        m.fillText(sc.label.toUpperCase(), bx + 5, roadBot - 10);
+      }
+    }
+
     if (RT.MARKS && RT.MARKS.length) {
       for (const mk of RT.MARKS) {
         const mx = toX(mk.x); if (mx < -40 || mx > w + 40) continue;
@@ -1798,6 +1837,18 @@
               m.fillStyle = '#fff'; m.font = '700 9.5px "JetBrains Mono",monospace'; m.textAlign = 'center';
               m.fillText('КОЛЕСО ПРОБИТО! (-30% ЗАЦЕП)', w * 0.5, 61);
               m.restore();
+            } else {
+              const upSec = (DATA.getDynamicSectors?.(R.dk, R.D) || []).find(sc => sc.startM > me.x + 3 && sc.startM - me.x < 55 && sc.type !== 'dry');
+              if (upSec) {
+                const dSec = Math.max(1, Math.round(upSec.startM - me.x));
+                const isSlip = upSec.grip < 0.94;
+                m.save();
+                m.fillStyle = isSlip ? 'rgba(32, 74, 118, .92)' : 'rgba(24, 92, 58, .92)';
+                rrect(m, w * 0.5 - 106, 48, 212, 20, 5); m.fill();
+                m.fillStyle = '#fff'; m.font = '700 9.5px "JetBrains Mono",monospace'; m.textAlign = 'center';
+                m.fillText(`${upSec.label.toUpperCase()} ЧЕРЕЗ ${dSec}м`, w * 0.5, 61);
+                m.restore();
+              }
             }
           }
 
