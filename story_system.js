@@ -287,13 +287,14 @@
         position:fixed;inset:0;z-index:180;
         background:rgba(6,8,14,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
         color:#f0f3fa;font:400 14px/1.45 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-        display:flex;flex-direction:column;justify-content:center;align-items:center;
-        padding:calc(16px + env(safe-area-inset-top, 0px)) 16px calc(20px + env(safe-area-inset-bottom, 0px));
-        overflow-y:auto;opacity:0;pointer-events:none;transition:opacity .32s ease;
+        display:flex;flex-direction:column;justify-content:flex-start;align-items:center;
+        padding:calc(18px + env(safe-area-inset-top, 0px)) 16px calc(28px + env(safe-area-inset-bottom, 0px));
+        overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;
+        opacity:0;pointer-events:none;transition:opacity .32s ease;
       }
       .nd-story-ov.is-on{opacity:1;pointer-events:auto}
       .nd-story-box{
-        width:100%;max-width:440px;max-height:100%;overflow-y:auto;
+        width:100%;max-width:440px;margin:auto 0;flex-shrink:0;
         display:flex;flex-direction:column;gap:12px;
       }
 
@@ -424,11 +425,58 @@
     window.__ND_UG_OPEN = false;
   }
 
+  function renderPlayerOutfitSvg() {
+    const out = window.NDData?.getEquippedOutfit?.(getND()?.S) || {};
+    const topCol = out.top?.col || '#2d3b59';
+    const topSub = out.top?.sub || '#1b2232';
+    const hairCol = out.hair?.col || '#1a1514';
+    const headKind = out.head?.kind || 'none';
+    const headCol = out.head?.col || '#252d40';
+    const headSub = out.head?.sub || '#e5a443';
+    const glKind = out.glasses?.kind || 'none';
+    const glCol = out.glasses?.col || '#111520';
+    const brandTag = String(out.top?.brand || 'STREET').slice(0, 10).toUpperCase();
+
+    const headSvg = headKind === 'mask'
+      ? `<rect x="21" y="13" width="22" height="23" rx="9" fill="${headCol}"/><rect x="25" y="21" width="14" height="5" rx="2" fill="#d8a684"/>`
+      : headKind === 'helmet'
+        ? `<rect x="19" y="11" width="26" height="24" rx="11" fill="${headCol}"/><rect x="23" y="19" width="18" height="7" rx="3" fill="${headSub}" opacity="0.85"/>`
+        : headKind === 'cap'
+          ? `<path d="M21 19c0-6 5-9 11-9s11 3 11 9z" fill="${headCol}"/><rect x="20" y="18" width="27" height="3.5" rx="1.5" fill="${headSub}"/>`
+          : headKind === 'beanie'
+            ? `<path d="M21 20c0-7 5-11 11-11s11 4 11 11z" fill="${headCol}"/><rect x="20" y="17" width="24" height="4" rx="2" fill="${headSub}"/>`
+            : `<path d="M22 19c0-6 4-8 10-8s10 2 10 8z" fill="${hairCol}"/>`;
+
+    const glSvg = glKind === 'none' || headKind === 'helmet' ? ''
+      : glKind === 'visor'
+        ? `<rect x="23" y="21" width="18" height="5" rx="2" fill="${glCol}" opacity="0.9"/>`
+        : `<rect x="23" y="21" width="7.5" height="4.8" rx="1.5" fill="${glCol}"/><rect x="33.5" y="21" width="7.5" height="4.8" rx="1.5" fill="${glCol}"/><rect x="30.5" y="22.6" width="3" height="1.4" fill="${glCol}"/>`;
+
+    const isPuffer = out.top?.kind === 'puffer';
+    const bodySvg = isPuffer
+      ? `<rect x="11" y="38" width="42" height="26" rx="10" fill="${topCol}"/><line x1="13" y1="46" x2="51" y2="46" stroke="${topSub}" stroke-width="2"/><line x1="13" y1="54" x2="51" y2="54" stroke="${topSub}" stroke-width="2"/><rect x="29" y="38" width="6" height="26" fill="${topSub}"/>`
+      : `<rect x="13" y="39" width="38" height="25" rx="9" fill="${topCol}"/><rect x="27" y="39" width="10" height="25" fill="${topSub}" opacity="0.72"/>`;
+
+    return `
+      <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" style="display:block;width:100%;height:100%">
+        <rect width="64" height="64" fill="#101726"/>
+        ${bodySvg}
+        <rect x="28" y="33" width="8" height="7" rx="3" fill="#d8a684"/>
+        <rect x="22" y="15" width="20" height="20" rx="8" fill="#d8a684"/>
+        ${headSvg}
+        ${glSvg}
+        <rect x="6" y="52" width="52" height="10" rx="3" fill="rgba(8,11,18,0.82)"/>
+        <text x="32" y="59.5" text-anchor="middle" fill="#f5d593" font-family="JetBrains Mono,monospace" font-size="6.2" font-weight="700">${escHtml(brandTag)}</text>
+      </svg>`;
+  }
+
   function renderPortraitHtml(whoId, accentOverride = '') {
     const p = PORTRAITS[whoId] || PORTRAITS.sanka;
     const col = accentOverride || p.col || '#e5a443';
+    if (whoId === 'player') {
+      return `<div class="st-portrait" style="border-color:${col}">${renderPlayerOutfitSvg()}</div>`;
+    }
     const initials = String(p.name || '??').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-    // Загружаем реальный портрет WebP, если добавлен; при ошибке — чистое типографическое досье (без примитивных лиц!)
     return `
       <div class="st-portrait" style="border-color:${col}">
         <img src="${escHtml(p.img)}" alt="${escHtml(p.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
@@ -478,7 +526,7 @@
           </div>
           <div class="st-quote">${escHtml(sl.text)}</div>
           <div class="st-grid2">
-            <button class="st-btn" id="stDlgSkip">Пропустить</button>
+            <button class="st-btn" id="stDlgSkip">${escHtml(opts.skipBtn || 'Пропустить')}</button>
             <button class="st-btn primary" id="stDlgNext">${isLast ? (opts.lastBtn || 'Продолжить') : 'Далее'}</button>
           </div>
         </div>`);
@@ -496,7 +544,8 @@
       box.querySelector('#stDlgSkip').onclick = () => {
         window.NDAudio?.click?.();
         hideOverlay();
-        onDone?.();
+        if (typeof opts.onSkip === 'function') opts.onSkip();
+        else onDone?.();
       };
     };
 
@@ -681,6 +730,9 @@
       <div class="st-dlg-card">
         <div class="st-car-prev"><img id="stBossCarImg" src="${escHtml(bossCar.src || ('cars/car_' + String(bossCarIdx + 1).padStart(2, '0') + '.webp'))}" alt="${escHtml(bossCar.n)}"></div>
         <div class="st-quote">«${escHtml(boss.intro)}»</div>
+        ${(window.NDData?.getCarNotoriety?.(ND.S, ND.S.cur) || 0) >= 50
+          ? `<div class="st-tactic" style="border-color:rgba(229,164,67,.48)"><b>Слух о твоей машине (${window.NDData.getCarNotoriety(ND.S, ND.S.cur)}%)</b><span>«Твоя тачка уже на слуху по всему району — за победу получишь бонус репутации.»</span></div>`
+          : ''}
 
         <div class="st-row">
           <div>
@@ -845,7 +897,7 @@
     // Резерв при реванше («ЕЩЁ РАЗ» -> имя «РЕВАНШ: ...») или потере контекста: сопоставляем с текущим этапом сюжета!
     const nxt = getNextStep();
     if (!nxt || nxt.allDone) return null;
-    const rn = String(R.name || '').toLowerCase();
+    const rn = String(R.nm || R.name || '').toLowerCase();
     if (nxt.step.kind === 'boss') {
       const b = getBossById(nxt.step.bossId);
       if (b && (R.boss || rn.includes(String(b.name || '').toLowerCase()))) {
@@ -897,9 +949,18 @@
       };
     }
 
+    // Сохраняем обе стандартные кнопки («На карту» и «Ещё раз») и ставим «Продолжить сюжет →» перед ними в скроллящейся карточке
+    card.style.overflowY = 'auto';
+    card.style.webkitOverflowScrolling = 'touch';
     const btns = card.querySelector('.grid2');
-    if (btns) card.insertBefore(btn, btns);
-    else card.appendChild(btn);
+    if (btns) {
+      btns.style.display = 'grid';
+      btns.style.gridTemplateColumns = '1fr 1fr';
+      btns.style.gap = '8px';
+      card.insertBefore(btn, btns);
+    } else {
+      card.appendChild(btn);
+    }
   }
 
   function onRaceFinishCheck() {
@@ -974,7 +1035,7 @@
         injectFinishStoryButton();
         const nxt = getNextStep();
         const nextLabel = nxt.allDone ? 'К досье сюжета' : `Далее: ${nxt.step.title}`;
-        const onPostDone = () => {
+        const onPostNext = () => {
           if (!nxt.allDone) {
             if (ND.RT) { ND.RT.res = null; ND.RT.R = null; ND.RT.mode = 'map'; }
             document.body.classList.remove('inrace');
@@ -982,7 +1043,12 @@
           }
         };
         if (ctx.step.postCutscene?.length) {
-          setTimeout(() => playCutscene(ctx.step.postCutscene, onPostDone, { badge: 'СЮЖЕТ · ЭТАП ПРОЙДЕН', lastBtn: nextLabel }), 750);
+          setTimeout(() => playCutscene(ctx.step.postCutscene, onPostNext, {
+            badge: 'СЮЖЕТ · ЭТАП ПРОЙДЕН',
+            lastBtn: nextLabel,
+            skipBtn: 'К результатам',
+            onSkip: () => { injectFinishStoryButton(); }
+          }), 750);
         }
       } else {
         injectFinishStoryButton();
