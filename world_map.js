@@ -244,7 +244,7 @@
     const cd = document.createElement('canvas'), ch = document.createElement('canvas'), cr = document.createElement('canvas');
     cd.width = cd.height = ch.width = ch.height = cr.width = cr.height = sz;
     const xd = cd.getContext('2d'), xh = ch.getContext('2d'), xr = cr.getContext('2d');
-    xd.fillStyle = '#151a24'; xd.fillRect(0, 0, sz, sz);
+    xd.fillStyle = '#242c3d'; xd.fillRect(0, 0, sz, sz);
     xh.fillStyle = '#808080'; xh.fillRect(0, 0, sz, sz);
     xr.fillStyle = '#b6b6b6'; xr.fillRect(0, 0, sz, sz);
 
@@ -501,8 +501,8 @@
     ST.renderer = renderer;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#060913');
-    scene.fog = new THREE.FogExp2('#070b15', 0.0046);
+    scene.background = new THREE.Color('#0b1322');
+    scene.fog = new THREE.FogExp2('#0c1526', 0.0020);
     ST.scene = scene;
 
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
@@ -530,8 +530,8 @@
     }
 
     // Ночное освещение карты (холодная луна + тёплая дымка)
-    scene.add(new THREE.HemisphereLight('#5c82ba', '#161b26', 0.62));
-    const moon = new THREE.DirectionalLight('#86b0e8', 1.15);
+    scene.add(new THREE.HemisphereLight('#8db4ec', '#2c3548', 1.48));
+    const moon = new THREE.DirectionalLight('#bfd7f8', 1.55);
     moon.position.set(60, 110, 45);
     scene.add(moon);
 
@@ -546,7 +546,7 @@
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(1150, 820),
-      new THREE.MeshStandardMaterial({ color: '#0c1518', roughness: 0.92, metalness: 0.02 })
+      new THREE.MeshStandardMaterial({ color: '#14202b', roughness: 0.90, metalness: 0.04 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(110, -0.05, 0);
@@ -597,10 +597,106 @@
     };
     addPark(230, -2, 420, 14); // Центральный парковый бульвар
 
+    // ---------- 3D ГОРОДСКИЕ КВАРТАЛЫ, ФОНАРИ И УКАЗАТЕЛИ (ЧТОБЫ НЕ БЫЛО «ТЬМЫ») ----------
+    const makeWindowFacadeTex = (lit = true, tone = '#253147') => {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const gx = c.getContext('2d');
+      gx.fillStyle = tone; gx.fillRect(0, 0, 128, 128);
+      gx.fillStyle = 'rgba(0,0,0,0.22)'; gx.fillRect(0, 0, 128, 10);
+      for (let r = 0; r < 4; r++) {
+        for (let col = 0; col < 4; col++) {
+          const wx = 10 + col * 29, wy = 16 + r * 27;
+          const isWarm = lit && ((r * 5 + col * 7) % 3 !== 0);
+          gx.fillStyle = isWarm ? (((r + col) % 4 === 0) ? '#98ccff' : '#ffd285') : '#141c2c';
+          gx.fillRect(wx, wy, 17, 17);
+        }
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+
+    const cityWallMat1 = new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(true, '#243045'), roughness: 0.72 });
+    const cityWallMat2 = new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(true, '#2c293d'), roughness: 0.72 });
+    const cityRoofMat  = new THREE.MeshStandardMaterial({ color: '#1b2232', roughness: 0.85 });
+    const lampGlowTex  = makeRadialTex(THREE, 'rgba(255,212,135,0.62)', 'rgba(229,164,67,0.16)');
+
+    // Городские здания вдоль проспектов Центра, Промзоны и Порта
+    const cityBlocks = [
+      [-140, 12, 24, 16, 16], [-95, 12, 22, 22, 16], [-140, 68, 26, 18, 18],
+      [-95, 68, 22, 14, 16],  [-20, 12, 20, 20, 16], [-20, 68, 20, 16, 16],
+      [-140, -68, 28, 14, 22],[-95, -68, 24, 18, 18],[-140, 128, 26, 16, 18],
+      [-95, 128, 22, 20, 16], [-20, -68, 20, 24, 18],[-20, 128, 22, 16, 18]
+    ];
+    cityBlocks.forEach(([bx, bz, bw, bh, bd], idx) => {
+      const mWall = idx % 2 === 0 ? cityWallMat1 : cityWallMat2;
+      const bMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), [mWall, mWall, cityRoofMat, cityRoofMat, mWall, mWall]);
+      bMesh.position.set(bx, bh * 0.5, bz);
+      scene.add(bMesh);
+    });
+
+    // Тёплые пятна уличных фонарей вдоль главного проспекта (от Центра до Района домов)
+    const lampMat = new THREE.MeshBasicMaterial({ map: lampGlowTex, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
+    for (let lx = -180; lx <= 380; lx += 32) {
+      const lp = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), lampMat);
+      lp.rotation.x = -Math.PI / 2;
+      lp.position.set(lx, 0.04, 31);
+      scene.add(lp);
+    }
+
+    // Дорожный указатель в сторону «Района домов» прямо на главном проспекте
+    const dirSign = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeSignTexture(THREE, 'РАЙОН ДОМОВ →', '160 участков · Покупка', '#e5a443'), transparent: true, depthWrite: false }));
+    dirSign.position.set(-18, 10.5, 40);
+    dirSign.scale.set(13, 3.8, 1);
+    scene.add(dirSign);
+
+    // Материалы встроенных 3D-домов (свободных и с горящими окнами, автозамена на .GLB при наличии)
+    const houseMats = {
+      apt_free:     new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(false, '#2b3447'), roughness: 0.75 }),
+      apt_lit:      new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(true,  '#323d54'), roughness: 0.72 }),
+      house_free:   new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(false, '#363242'), roughness: 0.74 }),
+      house_lit:    new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(true,  '#413b4f'), roughness: 0.70 }),
+      mansion_free: new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(false, '#2b3847'), roughness: 0.65 }),
+      mansion_lit:  new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(true,  '#36475c'), roughness: 0.62 }),
+      roofApt:      new THREE.MeshStandardMaterial({ color: '#1f2636', roughness: 0.85 }),
+      roofHouse:    new THREE.MeshStandardMaterial({ color: '#6b323d', roughness: 0.78 }),
+      roofMansion:  new THREE.MeshStandardMaterial({ color: '#2b3e54', roughness: 0.52, metalness: 0.2 })
+    };
+
+    const buildProceduralHouse = (cls, facingZ) => {
+      const hg = new THREE.Group();
+      if (cls === 'mansion') {
+        const main = new THREE.Mesh(new THREE.BoxGeometry(14.5, 6.2, 9.6), houseMats.mansion_free);
+        main.position.set(0, 3.1, 0);
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(6.8, 4.2, 7.2), houseMats.mansion_free);
+        wing.position.set(4.5, 2.1, facingZ * 1.4);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.55, 10.6), houseMats.roofMansion);
+        roof.position.set(0, 6.45, 0);
+        hg.add(main, wing, roof);
+        hg.userData = { bodyMeshes: [main, wing], cls };
+      } else if (cls === 'house') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(11.2, 5.2, 8.6), houseMats.house_free);
+        body.position.set(0, 2.6, 0);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(8.2, 3.2, 4), houseMats.roofHouse);
+        roof.position.set(0, 6.8, 0);
+        roof.rotation.y = Math.PI * 0.25;
+        hg.add(body, roof);
+        hg.userData = { bodyMeshes: [body], cls };
+      } else {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(9.6, 7.6, 8.2), houseMats.apt_free);
+        body.position.set(0, 3.8, 0);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.5, 8.8), houseMats.roofApt);
+        roof.position.set(0, 7.85, 0);
+        hg.add(body, roof);
+        hg.userData = { bodyMeshes: [body], cls };
+      }
+      return hg;
+    };
+
     // ---------- ПОСТРОЕНИЕ 160 УЧАСТКОВ «РАЙОНА ДОМОВ» С ПРОЕКЦИЕЙ СОСТОЯНИЙ ----------
     const plotDefs = getExp().DISTRICT_PLOTS || [];
-    const padMat = new THREE.MeshStandardMaterial({ color: '#1b2232', roughness: 0.82, metalness: 0.05 });
-    const driveMat = new THREE.MeshStandardMaterial({ color: '#252c3d', roughness: 0.78 });
+    const padMat = new THREE.MeshStandardMaterial({ color: '#243044', roughness: 0.82, metalness: 0.05 });
+    const driveMat = new THREE.MeshStandardMaterial({ color: '#313c52', roughness: 0.78 });
     const ringGeo = new THREE.RingGeometry(2.6, 3.3, 28);
     const winGlowTex = makeRadialTex(THREE, 'rgba(255,212,130,0.85)', 'rgba(229,164,67,0.22)');
 
@@ -644,12 +740,14 @@
       // Входная табличка дома (создаётся/обновляется при попадании в радиус видимости)
       const signMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
       const signSprite = new THREE.Sprite(signMat);
-      signSprite.position.set(0, 4.4, pos.facingZ * 5.6);
+      signSprite.position.set(0, 9.6, pos.facingZ * 3.8);
       signSprite.scale.set(9.5, 2.75, 1);
       grp.add(signSprite);
 
+      const procHouse = buildProceduralHouse(def.cls, pos.facingZ);
+      grp.add(procHouse);
       scene.add(grp);
-      return { def, ...pos, group: grp, stateKey: '', glbAttached: false, signSprite, winMesh, glowRing };
+      return { def, ...pos, group: grp, procHouse, stateKey: '', glbAttached: false, signSprite, winMesh, glowRing };
     });
 
     // ---------- МИРОВЫЕ МАРКЕРЫ (СВЕТОВЫЕ СТОЛБЫ + ВЫВЕСКИ, БЕЗ КНОПОК) ----------
@@ -687,15 +785,26 @@
     carRoot.add(spriteMesh);
     ST.car.spriteMesh = spriteMesh;
 
-    // Конус фар + SpotLight по мокрому асфальту
+    // Мягкий полупрозрачный свет фар (две фары с плавным рассеиванием, без жёсткого треугольника)
     const beamCn = document.createElement('canvas'); beamCn.width = 256; beamCn.height = 128;
     const bx = beamCn.getContext('2d');
-    const bg = bx.createLinearGradient(0, 64, 256, 64);
-    bg.addColorStop(0, 'rgba(255,240,190,0.68)'); bg.addColorStop(0.5, 'rgba(255,228,162,0.22)'); bg.addColorStop(1, 'rgba(0,0,0,0)');
-    bx.fillStyle = bg; bx.beginPath(); bx.moveTo(0, 44); bx.lineTo(256, 2); bx.lineTo(256, 126); bx.lineTo(0, 84); bx.closePath(); bx.fill();
+    const drawSoftBeam = cy => {
+      bx.save();
+      bx.translate(0, cy);
+      const rg = bx.createRadialGradient(8, 0, 2, 118, 0, 128);
+      rg.addColorStop(0, 'rgba(255,242,202,0.52)');
+      rg.addColorStop(0.35, 'rgba(255,232,175,0.18)');
+      rg.addColorStop(0.75, 'rgba(255,224,155,0.04)');
+      rg.addColorStop(1, 'rgba(255,224,155,0)');
+      bx.fillStyle = rg;
+      bx.beginPath(); bx.ellipse(112, 0, 112, 34, 0, 0, Math.PI * 2); bx.fill();
+      bx.restore();
+    };
+    drawSoftBeam(44);
+    drawSoftBeam(84);
     const beamMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(16, 7.5),
-      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(beamCn), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending })
+      new THREE.PlaneGeometry(15, 7.2),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(beamCn), transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending })
     );
     beamMesh.rotation.x = -Math.PI / 2;
     beamMesh.position.set(10.2, 0.08, 0);
@@ -731,8 +840,23 @@
       carRoot.add(inst);
       spriteMesh.visible = false;
     });
+    const procTrees = new THREE.Group();
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#3b2b20', roughness: 0.9 });
+    const leafMat  = new THREE.MeshStandardMaterial({ color: '#1e4a34', roughness: 0.85 });
+    for (let tx = 44; tx <= 410; tx += 28) {
+      [[-6.5, tx], [3.0, tx + 12]].forEach(([tz, px]) => {
+        const tg = new THREE.Group(); tg.position.set(px, 0, tz);
+        const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 2.8, 7), trunkMat); tr.position.y = 1.4;
+        const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4.4, 7), leafMat); c1.position.y = 4.2;
+        const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.7, 3.4, 7), leafMat); c2.position.y = 6.2;
+        tg.add(tr, c1, c2);
+        procTrees.add(tg);
+      });
+    }
+    scene.add(procTrees);
+
     loadTemplate('street_tree', ASSETS.models.street_tree, treeModel => {
-      // Расставляем деревья вдоль центрального паркового бульвара Района домов
+      procTrees.visible = false;
       for (let tx = 44; tx <= 410; tx += 28) {
         const t1 = treeModel.clone(); t1.position.set(tx, 0, -6.5); scene.add(t1);
         const t2 = treeModel.clone(); t2.position.set(tx + 12, 0, 3.0); scene.add(t2);
@@ -856,12 +980,20 @@
         const inst = tpl.clone();
         inst.rotation.y = plot.facingZ > 0 ? 0 : Math.PI;
         plot.group.add(inst);
+        if (plot.procHouse) plot.procHouse.visible = false;
         plot.glbAttached = true;
       }
     }
 
     if (plot.stateKey === key) return;
     plot.stateKey = key;
+
+    // Переключаем свет в окнах 3D-здания (свободный — тёмные окна, купленный — горят окна)
+    if (plot.procHouse && plot.procHouse.userData?.bodyMeshes) {
+      const litKey = `${plot.def.cls}_${own.state === 'free' ? 'free' : 'lit'}`;
+      const bMat = houseMats[litKey] || houseMats.house_free;
+      plot.procHouse.userData.bodyMeshes.forEach(m => { m.material = bMat; });
+    }
 
     // Обновляем свечение окон, подсветку подъезда и входную табличку
     plot.signSprite.material.map?.dispose?.();
