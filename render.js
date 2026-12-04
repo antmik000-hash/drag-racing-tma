@@ -1784,6 +1784,121 @@
     if (e.pointerId === RT.jy.id) RT.jy = { on: false, id: -1, x0: 0, y0: 0, x: 0, y: 0 };
   }));
 
+  // ===== ОТДЕЛЬНАЯ ЛОКАЦИЯ: ПОДПОЛЬНАЯ МАСТЕРСКАЯ И СВАЛКА =====
+  function drawUndergroundStage(targetCtx, w, h) {
+    if (!targetCtx || !w || !h) return;
+    const x = targetCtx;
+    const flY = h * 0.74;
+
+    // 1. Тёмный бетонный бункер и ржавые гофростены
+    const wg = x.createLinearGradient(0, 0, 0, flY);
+    wg.addColorStop(0, '#070609');
+    wg.addColorStop(0.55, '#130e13');
+    wg.addColorStop(1, '#0d0b0e');
+    x.fillStyle = wg;
+    x.fillRect(0, 0, w, flY);
+
+    // Вертикальные рёбра ржавого профнастила и бетонные балки
+    x.strokeStyle = 'rgba(255, 165, 90, 0.045)';
+    x.lineWidth = 1;
+    for (let px = 14; px < w; px += 18) {
+      x.beginPath(); x.moveTo(px, h * 0.08); x.lineTo(px, flY); x.stroke();
+    }
+    // Мощные стальные балки и потолок бункера
+    x.fillStyle = '#09080c';
+    x.fillRect(0, 0, w, h * 0.10);
+    x.fillStyle = '#1c1518';
+    x.fillRect(w * 0.05, h * 0.10, w * 0.045, flY - h * 0.10);
+    x.fillRect(w * 0.905, h * 0.10, w * 0.045, flY - h * 0.10);
+    // Жёлто-чёрная предупредительная полоса на балках
+    x.fillStyle = '#b45309';
+    x.fillRect(w * 0.05, flY - 22, w * 0.045, 8);
+    x.fillRect(w * 0.905, flY - 22, w * 0.045, 8);
+
+    // Стеллаж с ржавыми запчастями / шинами слева и кран-балка справа
+    x.fillStyle = '#161215';
+    x.fillRect(w * 0.11, h * 0.34, w * 0.14, flY - h * 0.34);
+    x.strokeStyle = '#3b2622'; x.lineWidth = 1.4;
+    x.strokeRect(w * 0.11, h * 0.34, w * 0.14, flY - h * 0.34);
+    for (let s = 1; s <= 3; s++) {
+      const sy = h * 0.34 + s * ((flY - h * 0.34) / 4);
+      x.beginPath(); x.moveTo(w * 0.11, sy); x.lineTo(w * 0.25, sy); x.stroke();
+    }
+    // Стопка шин на полу слева
+    for (let t = 0; t < 3; t++) {
+      x.fillStyle = '#0c0e13';
+      rrect(x, w * 0.12, flY - 12 - t * 9, w * 0.09, 8, 3); x.fill();
+      x.strokeStyle = '#2d3342'; x.lineWidth = 1; x.stroke();
+    }
+    // Цепная лебёдка / гусь для свапа моторов справа
+    x.strokeStyle = '#6b2c2c'; x.lineWidth = 3;
+    x.beginPath(); x.moveTo(w * 0.85, flY); x.lineTo(w * 0.85, h * 0.32); x.lineTo(w * 0.72, h * 0.26); x.stroke();
+    x.strokeStyle = '#94a3b8'; x.lineWidth = 1.4;
+    x.setLineDash([3, 3]);
+    x.beginPath(); x.moveTo(w * 0.72, h * 0.26); x.lineTo(w * 0.72, h * 0.48); x.stroke();
+    x.setLineDash([]);
+
+    // Две подвесные лампы с тёплым янтарным и багровым светом
+    const lamp1 = x.createRadialGradient(w * 0.35, h * 0.12, 4, w * 0.35, h * 0.55, w * 0.42);
+    lamp1.addColorStop(0, 'rgba(245, 130, 48, 0.22)'); lamp1.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = lamp1; x.fillRect(0, h * 0.08, w, flY - h * 0.08);
+    const lamp2 = x.createRadialGradient(w * 0.68, h * 0.12, 4, w * 0.68, h * 0.55, w * 0.42);
+    lamp2.addColorStop(0, 'rgba(201, 42, 62, 0.20)'); lamp2.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = lamp2; x.fillRect(0, h * 0.08, w, flY - h * 0.08);
+
+    x.fillStyle = '#f59e0b'; rrect(x, w * 0.29, h * 0.095, w * 0.12, 3.5, 2); x.fill();
+    x.fillStyle = '#e11d48'; rrect(x, w * 0.61, h * 0.095, w * 0.12, 3.5, 2); x.fill();
+
+    // Подпольная неоновая табличка UNDERGROUND · СВАЛКА
+    const nw = Math.min(w * 0.48, 195), nh = 22, nx = (w - nw) * 0.5, ny = h * 0.16;
+    x.fillStyle = '#0d090c'; rrect(x, nx, ny, nw, nh, 5); x.fill();
+    x.strokeStyle = '#c93446'; x.lineWidth = 1.6; x.stroke();
+    x.fillStyle = '#fde68a'; x.font = '800 9.5px "JetBrains Mono",monospace';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('UNDERGROUND · СВАЛКА', w * 0.5, ny + nh * 0.54);
+
+    // Потрескавшийся бетонный пол с масляным отблеском
+    const fg = x.createLinearGradient(0, flY, 0, h);
+    fg.addColorStop(0, '#1a1518'); fg.addColorStop(0.5, '#110f14'); fg.addColorStop(1, '#08080c');
+    x.fillStyle = fg; x.fillRect(0, flY, w, h - flY);
+    x.fillStyle = 'rgba(201, 52, 70, 0.38)'; x.fillRect(0, flY, w, 1.5);
+    // Яма / подъёмник под машиной
+    x.fillStyle = '#07080c'; rrect(x, w * 0.24, flY + 8, w * 0.52, h * 0.12, 4); x.fill();
+    x.strokeStyle = 'rgba(245, 158, 11, 0.45)'; x.lineWidth = 1.3; x.stroke();
+
+    // Отрисовка текущей машины игрока внутри подпольного бокса!
+    const q = st(S.cur);
+    const sp = sprite(S.cur, q.c, q.ext, true, q.stickers, q.vinyl);
+    if (sp) {
+      const gw = Math.min(w * 0.72, h * 1.52) * ((CARS[S.cur]?.len || 4.4) / 4.5);
+      const gy = h * 0.84;
+      const sc = gw / sp.cw, fullW = sp.body.width * sc, fullH = sp.body.height * sc;
+      const ox = (w - gw) * 0.5 - sp.pad * sc, oy = gy - (sp.M.wy + sp.M.wr) * sc;
+      // Тень под днищем
+      const sh = x.createRadialGradient(w * 0.5, gy + 2, gw * 0.08, w * 0.5, gy + 2, gw * 0.48);
+      sh.addColorStop(0, 'rgba(0,0,0,0.88)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = sh; x.beginPath(); x.ellipse(w * 0.5, gy + 2, gw * 0.48, Math.max(4, gw * 0.045), 0, 0, Math.PI * 2); x.fill();
+      // Кузов
+      x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+      x.drawImage(sp.body, ox, oy, fullW, fullH);
+      // Кастомные диски, если установлены
+      const rimIdx = q.ext?.rim || 0;
+      if (rimIdx > 0) {
+        const wImg = getWheelSprite(rimIdx, sp.M.stockTone, S.cur);
+        const wr = sp.M.wr * sc * 1.015;
+        [sp.M.wx1, sp.M.wx2].forEach(wx => {
+          x.drawImage(wImg, ox + wx * sc - wr, oy + sp.M.wy * sc - wr, wr * 2, wr * 2);
+        });
+      }
+    }
+
+    // Плашка названия авто и статус чипа
+    x.fillStyle = 'rgba(10,8,12,0.86)'; rrect(x, 8, 8, Math.min(w - 110, 210), 22, 5); x.fill();
+    x.fillStyle = '#f8fafc'; x.font = '700 10px "JetBrains Mono",monospace'; x.textAlign = 'left'; x.textBaseline = 'middle';
+    x.fillText((CARS[S.cur]?.n || 'Авто') + (q.chipped === 1 ? ' [CHIP]' : ''), 14, 19);
+    drawPlateCanvas(x, w - 98, 9, q.plate, 0.92);
+  }
+
   window.NDR = {
     draw,
     cityStep: dt => window.NDCity?.step(dt),
@@ -1796,6 +1911,7 @@
     startWash: own => window.NDCity?.startWash(own),
     triggerNearSpot: () => window.NDCity?.triggerNearSpot(),
     drawPlateCanvas,
+    drawUndergroundStage,
     drawTopCar: carTop,
     rrect,
     getCityAsphalt,
