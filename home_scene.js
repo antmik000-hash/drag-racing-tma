@@ -1,8 +1,41 @@
 (() => {
   'use strict';
 
-  const THREE_VER = '0.164.1';
-  const CDN_BASE = `https://cdn.jsdelivr.net/npm/three@${THREE_VER}`;
+  const ESM_THREE = 'https://esm.sh/three@0.164.1';
+  async function loadThreeBundle() {
+    let THREE = null;
+    try {
+      THREE = await import(ESM_THREE);
+    } catch {
+      try {
+        THREE = await import('https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js');
+      } catch {
+        return null;
+      }
+    }
+    const opt = async path => {
+      try { return await import(`${ESM_THREE}/${path}`); } catch { return {}; }
+    };
+    const [gl, dr, rg, ec, rp, ub, op] = await Promise.all([
+      opt('examples/jsm/loaders/GLTFLoader.js'),
+      opt('examples/jsm/loaders/DRACOLoader.js'),
+      opt('examples/jsm/loaders/RGBELoader.js'),
+      opt('examples/jsm/postprocessing/EffectComposer.js'),
+      opt('examples/jsm/postprocessing/RenderPass.js'),
+      opt('examples/jsm/postprocessing/UnrealBloomPass.js'),
+      opt('examples/jsm/postprocessing/OutputPass.js')
+    ]);
+    return {
+      THREE,
+      GLTFLoader: gl.GLTFLoader || null,
+      DRACOLoader: dr.DRACOLoader || null,
+      RGBELoader: rg.RGBELoader || null,
+      EffectComposer: ec.EffectComposer || null,
+      RenderPass: rp.RenderPass || null,
+      UnrealBloomPass: ub.UnrealBloomPass || null,
+      OutputPass: op.OutputPass || null
+    };
+  }
   const DRACO_CDN = 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/';
 
   const QUALITY_CFG = {
@@ -69,6 +102,8 @@
     raf: 0,
     container: null,
     canvas: null,
+    fbCanvas: null,
+    fbCtx: null,
     missingAssets: [],
     loadedAssets: {},
 
@@ -467,21 +502,12 @@
     ST.quality = detectInitialQuality();
     const qCfg = QUALITY_CFG[ST.quality];
 
-    let THREE, GLTFLoader, DRACOLoader, RGBELoader, EffectComposer, RenderPass, UnrealBloomPass, OutputPass;
-    try {
-      THREE = await import(`${CDN_BASE}/build/three.module.js`);
-      ({ GLTFLoader }      = await import(`${CDN_BASE}/examples/jsm/loaders/GLTFLoader.js`));
-      ({ DRACOLoader }     = await import(`${CDN_BASE}/examples/jsm/loaders/DRACOLoader.js`));
-      ({ RGBELoader }      = await import(`${CDN_BASE}/examples/jsm/loaders/RGBELoader.js`));
-      ({ EffectComposer }  = await import(`${CDN_BASE}/examples/jsm/postprocessing/EffectComposer.js`));
-      ({ RenderPass }      = await import(`${CDN_BASE}/examples/jsm/postprocessing/RenderPass.js`));
-      ({ UnrealBloomPass } = await import(`${CDN_BASE}/examples/jsm/postprocessing/UnrealBloomPass.js`));
-      ({ OutputPass }      = await import(`${CDN_BASE}/examples/jsm/postprocessing/OutputPass.js`));
-    } catch (err) {
-      console.warn('[NDHomeScene] Three.js module load failed:', err);
+    const bundle = await loadThreeBundle();
+    if (!bundle || !bundle.THREE) {
       ST.booting = false;
       return;
     }
+    const { THREE, GLTFLoader, DRACOLoader, RGBELoader, EffectComposer, RenderPass, UnrealBloomPass, OutputPass } = bundle;
 
     ST.THREE = THREE;
     ST.clock = new THREE.Clock();
@@ -513,7 +539,7 @@
     ST.camera = camera;
 
     // HDRI окружение (Poly Haven CC0) через PMREMGenerator
-    if (qCfg.hdri) {
+    if (qCfg.hdri && RGBELoader) {
       const pmrem = new THREE.PMREMGenerator(renderer);
       const rgbe = new RGBELoader();
       rgbe.load(
@@ -534,7 +560,7 @@
     }
 
     // Пост-обработка: Bloom на источниках света + OutputPass
-    if (qCfg.bloom) {
+    if (qCfg.bloom && EffectComposer && RenderPass && UnrealBloomPass && OutputPass) {
       const composer = new EffectComposer(renderer);
       composer.addPass(new RenderPass(scene, camera));
       const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.34, 0.65, 0.78);
@@ -704,10 +730,8 @@
     ST.floorMarker = marker;
 
     // ---------- ЗАГРУЗЧИК GLTF/GLB + DRACO (БЕЗ ПРИМИТИВНЫХ ЗАГЛУШЕК!) ----------
-    const draco = new DRACOLoader();
-    draco.setDecoderPath(DRACO_CDN);
-    const gltfLoader = new GLTFLoader();
-    gltfLoader.setDRACOLoader(draco);
+    const gltfLoader = GLTFLoader ? new GLTFLoader() : null;
+    if (gltfLoader && DRACOLoader) { const draco = new DRACOLoader(); draco.setDecoderPath(DRACO_CDN); gltfLoader.setDRACOLoader(draco); }
 
     const shadowTex = makeSoftContactShadowTex(THREE, false);
     const addBakedContactShadow = (x, z, sx, sz) => {
@@ -722,6 +746,7 @@
     };
 
     const loadGlbAsset = (key, url, onLoaded) => {
+      if (!gltfLoader) return;
       gltfLoader.load(
         url,
         gltf => {
@@ -847,6 +872,7 @@
 
     ST.ready = true;
     ST.booting = false;
+    if (ST.fbCanvas) ST.fbCanvas.style.display = 'none';
     window.addEventListener('resize', onResize);
     if (ST.visible) startLoop();
   }
@@ -885,15 +911,65 @@
   }
 
   function screenToFloor(clientX, clientY) {
-    if (!ST.THREE || !ST.camera || !ST.raycaster) return null;
-    const ndc = new ST.THREE.Vector2(
-      (clientX / window.innerWidth) * 2 - 1,
-      -(clientY / window.innerHeight) * 2 + 1
-    );
-    ST.raycaster.setFromCamera(ndc, ST.camera);
-    const hit = new ST.THREE.Vector3();
-    if (!ST.raycaster.ray.intersectPlane(ST.floorPlane, hit)) return null;
-    return clampWalkPoint(hit.x, hit.z);
+    if (ST.ready && ST.THREE && ST.camera && ST.raycaster) {
+      const ndc = new ST.THREE.Vector2(
+        (clientX / window.innerWidth) * 2 - 1,
+        -(clientY / window.innerHeight) * 2 + 1
+      );
+      ST.raycaster.setFromCamera(ndc, ST.camera);
+      const hit = new ST.THREE.Vector3();
+      if (!ST.raycaster.ray.intersectPlane(ST.floorPlane, hit)) return null;
+      return clampWalkPoint(hit.x, hit.z);
+    }
+    const nx = (clientX / Math.max(1, window.innerWidth) - 0.5) * 6.0;
+    const ny = ((clientY / Math.max(1, window.innerHeight)) - 0.72) / 0.24;
+    return clampWalkPoint(nx, Math.max(ROOM.walkMinZ, Math.min(ROOM.walkMaxZ, ny * 1.8)));
+  }
+
+  function fallbackWorldToScreen(wx, wy, wz) {
+    const w = window.innerWidth, h = window.innerHeight;
+    const depth = (wz - ROOM.walkMinZ) / Math.max(0.1, ROOM.walkMaxZ - ROOM.walkMinZ);
+    return {
+      x: w * 0.5 + (wx / 3.2) * (w * (0.36 + depth * 0.10)),
+      y: h * (0.71 + depth * 0.16) - wy * (h * 0.14),
+      visible: true
+    };
+  }
+
+  function drawFallbackHome() {
+    const cv = ST.fbCanvas, g = ST.fbCtx;
+    if (!cv || !g) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const w = window.innerWidth, h = window.innerHeight;
+    const tw = Math.round(w * dpr), th = Math.round(h * dpr);
+    if (cv.width !== tw || cv.height !== th) { cv.width = tw; cv.height = th; }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+
+    const hs = window.NDPhone?.getHomeState?.();
+    if (window.NDR?.drawHomeStage) {
+      window.NDR.drawHomeStage(g, w, h, hs?.def, hs?.hasHomeWs);
+    } else {
+      g.fillStyle = '#0e131f'; g.fillRect(0, 0, w, h);
+    }
+
+    // Кольцо цели под пальцем на полу
+    if (ST.floorMarkerAlpha > 0.02) {
+      const mPos = fallbackWorldToScreen(ST.player.targetX, 0, ST.player.targetZ);
+      g.strokeStyle = `rgba(229,164,67,${ST.floorMarkerAlpha.toFixed(2)})`;
+      g.lineWidth = 2;
+      g.beginPath(); g.ellipse(mPos.x, mPos.y, 18, 7, 0, 0, Math.PI * 2); g.stroke();
+    }
+
+    // Контактная тень позиции персонажа + свечение телефона (без примитивных фигур!)
+    const pPos = fallbackWorldToScreen(ST.player.x, 0, ST.player.z);
+    const shG = g.createRadialGradient(pPos.x, pPos.y, 2, pPos.x, pPos.y, 26);
+    shG.addColorStop(0, 'rgba(0,0,0,0.72)'); shG.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = shG; g.beginPath(); g.ellipse(pPos.x, pPos.y, 26, 9, 0, 0, Math.PI * 2); g.fill();
+
+    const phG = g.createRadialGradient(pPos.x + 12, pPos.y - 52, 2, pPos.x + 12, pPos.y - 52, 28);
+    phG.addColorStop(0, 'rgba(110,196,255,0.65)'); phG.addColorStop(1, 'rgba(110,196,255,0)');
+    g.fillStyle = phG; g.beginPath(); g.arc(pPos.x + 12, pPos.y - 52, 28, 0, Math.PI * 2); g.fill();
   }
 
   function getHandWorldPos(outVec) {
@@ -1034,6 +1110,7 @@
     el.className = 'nd-home-stage hidden';
     el.innerHTML = `
       <canvas id="ndHomeCv"></canvas>
+      <canvas id="ndHomeFb" style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none"></canvas>
       <div class="nd-home-toptag" id="ndHomeTopTag"><b>Однушка</b> · Центр, д. 1</div>
       <div class="nd-walk-hint" id="ndWalkHint">Ведите пальцем по полу, чтобы идти · Коснитесь телефона в руке</div>
 
@@ -1061,6 +1138,8 @@
 
     ST.container = el;
     ST.canvas = el.querySelector('#ndHomeCv');
+    ST.fbCanvas = el.querySelector('#ndHomeFb');
+    ST.fbCtx = ST.fbCanvas ? ST.fbCanvas.getContext('2d') : null;
     ST.promptPhone = el.querySelector('#ndWorldPhone');
     ST.promptDoor = el.querySelector('#ndWorldDoor');
 
@@ -1205,16 +1284,16 @@
     }
 
     // Обновляем мировые координаты подсказок (над телефоном в руке и над дверью)
-    if (ST.THREE && ST.promptPhone && ST.promptDoor) {
+    if (ST.promptPhone && ST.promptDoor) {
       const phoneOpen = !!window.NDPhone?.isOpen?.();
 
       // Подсказка над телефоном в руке
       const showPhonePrompt = !phoneOpen && !p.walking && !ST.door.near && !ST.door.busy;
       ST.promptPhone.classList.toggle('is-hidden', !showPhonePrompt);
       if (showPhonePrompt) {
-        const hp = getHandWorldPos(new ST.THREE.Vector3());
-        hp.y += 0.36;
-        const sc = worldToScreen(hp);
+        const sc = (ST.ready && ST.THREE)
+          ? worldToScreen(getHandWorldPos(new ST.THREE.Vector3()).add(new ST.THREE.Vector3(0, 0.36, 0)))
+          : fallbackWorldToScreen(p.x + 0.2, 1.48, p.z);
         const clampedX = Math.max(76, Math.min(window.innerWidth - 76, sc.x));
         const clampedY = Math.max(88, Math.min(window.innerHeight - 92, sc.y));
         ST.promptPhone.style.transform = `translate(${Math.round(clampedX)}px, ${Math.round(clampedY)}px) translate(-50%, -100%)`;
@@ -1224,8 +1303,9 @@
       const showDoorCard = ST.door.near && !phoneOpen && !ST.door.busy;
       ST.promptDoor.classList.toggle('is-hidden', !showDoorCard);
       if (showDoorCard) {
-        const dp = new ST.THREE.Vector3(ROOM.door.x, ROOM.door.h + 0.08, ROOM.door.z + 0.1);
-        const sc = worldToScreen(dp);
+        const sc = (ST.ready && ST.THREE)
+          ? worldToScreen(new ST.THREE.Vector3(ROOM.door.x, ROOM.door.h + 0.08, ROOM.door.z + 0.1))
+          : fallbackWorldToScreen(ROOM.door.x, 1.9, ROOM.door.z);
         const clampedX = Math.max(122, Math.min(window.innerWidth - 122, sc.x));
         const clampedY = Math.max(176, Math.min(window.innerHeight - 108, sc.y));
         ST.promptDoor.style.transform = `translate(${Math.round(clampedX)}px, ${Math.round(clampedY)}px) translate(-50%, -100%)`;
@@ -1233,22 +1313,29 @@
     }
   }
 
-  function frame() {
+  let lastHomeFbT = performance.now();
+  function frame(now) {
     if (!ST.visible) { ST.raf = 0; return; }
     ST.raf = requestAnimationFrame(frame);
-    if (document.hidden || !ST.ready) return;
+    if (document.hidden) { lastHomeFbT = now; return; }
 
-    const dt = Math.min(0.05, ST.clock.getDelta());
-    stepQualityWatchdog(dt);
-    updateSimulation(dt);
-
-    if (ST.composer) ST.composer.render();
-    else ST.renderer.render(ST.scene, ST.camera);
+    const dt = ST.ready && ST.clock ? Math.min(0.05, ST.clock.getDelta()) : Math.min(0.05, (now - lastHomeFbT) / 1000);
+    lastHomeFbT = now;
+    if (ST.ready) {
+      stepQualityWatchdog(dt);
+      updateSimulation(dt);
+      if (ST.composer) ST.composer.render();
+      else ST.renderer.render(ST.scene, ST.camera);
+    } else {
+      updateSimulation(dt);
+      drawFallbackHome();
+    }
   }
 
   function startLoop() {
-    if (ST.raf || !ST.ready) return;
-    ST.clock.start();
+    if (ST.raf) return;
+    lastHomeFbT = performance.now();
+    if (ST.clock) ST.clock.start();
     ST.raf = requestAnimationFrame(frame);
   }
 
@@ -1267,8 +1354,9 @@
     window.NDMap?.setActive?.(false);
     // Край телефона внизу экрана остаётся единственным постоянным элементом (плюс прямое касание телефона в руке)
     window.NDPhone?.setHandPhoneMounted?.(false);
+    startLoop();
     bootThreeScene();
-    if (ST.ready) { onResize(); startLoop(); }
+    if (ST.ready) onResize();
     setTimeout(() => window.NDStory?.maybeStartPrologue?.(), 360);
   }
 
@@ -1298,17 +1386,17 @@
     setTimeout(syncWithGameMode, 120);
     if (!window.NDDoorFlow && !document.querySelector('script[src*="door_exit.js"]')) {
       const sc = document.createElement('script');
-      sc.src = './door_exit.js?v=33';
+      sc.src = './door_exit.js?v=38';
       document.body.appendChild(sc);
     }
     if (!window.NDWorldMap && !document.querySelector('script[src*="world_map.js"]')) {
       const sc2 = document.createElement('script');
-      sc2.src = './world_map.js?v=34';
+      sc2.src = './world_map.js?v=38';
       document.body.appendChild(sc2);
     }
     if (!window.NDStory && !document.querySelector('script[src*="story_system.js"]')) {
       const sc3 = document.createElement('script');
-      sc3.src = './story_system.js?v=37';
+      sc3.src = './story_system.js?v=38';
       document.body.appendChild(sc3);
     }
 
