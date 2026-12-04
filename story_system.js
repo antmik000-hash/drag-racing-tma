@@ -189,7 +189,6 @@
     if (!ND.S.exp || typeof ND.S.exp !== 'object') ND.S.exp = {};
     const E = ND.S.exp;
     if (!E.story || typeof E.story !== 'object') {
-      // Если старое сохранение уже с прогрессом (>1 машины или >3 гонок) — не ломаем прологом, но оставляем сюжет доступным
       const hasOldProgress = Object.keys(ND.S.o || {}).filter(k => ND.S.o[k]).length > 1 || (ND.S.wins || 0) >= 3;
       E.story = {
         prologueDone: hasOldProgress,
@@ -203,7 +202,53 @@
     if (!E.story.defeatedBosses) E.story.defeatedBosses = {};
     if (!E.story.bossAttempts) E.story.bossAttempts = {};
     if (!E.story.completedSteps) E.story.completedSteps = {};
+
+    // Миграция от старого бага: если босс главы уже побеждён — вся его глава считается пройденной (никакого возврата на Коршуна!)
+    for (const ch of CHAPTERS) {
+      if (E.story.defeatedBosses[ch.bossId]) {
+        for (const stp of ch.steps) E.story.completedSteps[stp.id] = 1;
+      }
+    }
+    syncLinearIndices(E.story);
     return E.story;
+  }
+
+  function isStepDone(stSave, step) {
+    if (!stSave || !step) return false;
+    if (step.kind === 'boss') return !!stSave.defeatedBosses?.[step.bossId];
+    return !!stSave.completedSteps?.[step.id];
+  }
+
+  function syncLinearIndices(stSave) {
+    if (!stSave) return;
+    for (let ci = 0; ci < CHAPTERS.length; ci++) {
+      const ch = CHAPTERS[ci];
+      for (let si = 0; si < ch.steps.length; si++) {
+        if (!isStepDone(stSave, ch.steps[si])) {
+          stSave.chapterIdx = ci;
+          stSave.stepIdx = si;
+          return;
+        }
+      }
+    }
+    stSave.chapterIdx = CHAPTERS.length - 1;
+    stSave.stepIdx = CHAPTERS[CHAPTERS.length - 1].steps.length - 1;
+  }
+
+  function getNextStep() {
+    const stSave = ensureStorySave();
+    if (!stSave) return { allDone: false, chapterIdx: 0, stepIdx: 0, chapter: CHAPTERS[0], step: CHAPTERS[0].steps[0] };
+    for (let ci = 0; ci < CHAPTERS.length; ci++) {
+      const ch = CHAPTERS[ci];
+      for (let si = 0; si < ch.steps.length; si++) {
+        const stp = ch.steps[si];
+        if (!isStepDone(stSave, stp)) {
+          return { allDone: false, chapterIdx: ci, stepIdx: si, chapter: ch, step: stp };
+        }
+      }
+    }
+    const lastCh = CHAPTERS[CHAPTERS.length - 1];
+    return { allDone: true, chapterIdx: CHAPTERS.length - 1, stepIdx: lastCh.steps.length - 1, chapter: lastCh, step: lastCh.steps[lastCh.steps.length - 1] };
   }
 
   function getBossById(bossId) {
@@ -212,9 +257,7 @@
   }
 
   function getCurrentChapter() {
-    const st = ensureStorySave();
-    const idx = Math.max(0, Math.min(CHAPTERS.length - 1, Number(st?.chapterIdx) || 0));
-    return CHAPTERS[idx];
+    return getNextStep().chapter || CHAPTERS[0];
   }
 
   function getCurrentBoss() {
@@ -668,7 +711,10 @@
       if (typeof onBack === 'function') onBack();
       else {
         const hs = window.NDPhone?.getHomeState?.();
-        if (!hs?.hm?.atHome) window.NDWorldMap?.show?.(false);
+        if (!hs?.hm?.atHome) {
+          if (hs?.hm?.inDistrict) window.NDWorldMap?.show?.(false);
+          else window.NDMap?.setActive?.(true);
+        }
       }
     };
     box.querySelector('#stBossFight').onclick = () => {
@@ -730,11 +776,11 @@
           const q = ND.st(ND.S.cur);
           if (q) q.plate = { ...boss.rewardPlate };
         }
-        if (stSave.chapterIdx <= (boss.chapterId || 0) && stSave.chapterIdx < CHAPTERS.length - 1) {
-          stSave.chapterIdx = (boss.chapterId || 0) + 1;
-          stSave.stepIdx = 0;
-        }
+        const chObj = CHAPTERS.find(c => c.bossId === boss.id);
+        if (chObj) chObj.steps.forEach(s => { stSave.completedSteps[s.id] = 1; });
+        syncLinearIndices(stSave);
         ND.save();
+        updateGlobalMapStoryBar();
         window.NDWorldMap?.refreshBossMarker?.();
         rewardNote = `Получено: +${boss.rewardRep} реп., 1 кейс (Браузер → Кейсер), номер ${boss.rewardPlate?.txt || ''} и титул «${boss.rewardTag || ''}».`;
       } else {
@@ -829,11 +875,9 @@
         const stSave = ensureStorySave();
         if (stSave) {
           stSave.completedSteps[ctx.step.id] = 1;
-          const ch = CHAPTERS[ctx.chapterId];
-          if (ch && stSave.chapterIdx === ctx.chapterId) {
-            stSave.stepIdx = Math.min(ch.steps.length - 1, (stSave.stepIdx || 0) + 1);
-          }
+          syncLinearIndices(stSave);
           ND.save();
+          updateGlobalMapStoryBar();
         }
         if (ctx.step.postCutscene?.length) {
           setTimeout(() => playCutscene(ctx.step.postCutscene, null, { badge: 'СЮЖЕТ · ДАЛЕЕ' }), 950);
@@ -887,33 +931,50 @@
     }
   }
 
+  function startNextStoryStep() {
+    const nxt = getNextStep();
+    if (nxt.allDone) {
+      openStoryDossier();
+      return;
+    }
+    launchStoryStep(nxt.chapterIdx, nxt.step);
+  }
+
   function openStoryDossier() {
     const ND = getND(); if (!ND) return;
     const stSave = ensureStorySave();
-    const curCh = getCurrentChapter();
+    const nxt = getNextStep();
     const myPi = Math.round(ND.stats?.(ND.S.cur)?.pi || 100);
 
     const box = showOverlay(`
       <div class="st-dlg-card">
         <div class="st-row">
-          <div><b style="font-size:17px;color:#fff">Сюжетная кампания</b><div style="font-size:13px;color:#9aa6be">Ваш текущий PI: ${myPi}</div></div>
+          <div>
+            <b style="font-size:17px;color:#fff">Сюжетная кампания</b>
+            <div style="font-size:13px;color:#9aa6be">${nxt.allDone ? 'Все 5 глав пройдены!' : `Текущая цель: ${escHtml(nxt.step.title)}`} · PI: ${myPi}</div>
+          </div>
           <button class="st-btn" style="min-height:40px;padding:0 12px" id="stDosClose">Закрыть</button>
         </div>
 
-        ${CHAPTERS.map((ch, idx) => {
-          const unlocked = idx <= (stSave?.chapterIdx || 0);
+        ${!nxt.allDone ? `<button class="st-btn primary" id="stDosGoNext">Продолжить сюжет: ${escHtml(nxt.step.title)}</button>` : ''}
+
+        ${CHAPTERS.map((ch, ci) => {
+          const chUnlocked = ci <= nxt.chapterIdx;
           const boss = getBossById(ch.bossId);
           const bossDown = !!stSave?.defeatedBosses?.[ch.bossId];
           return `
-            <div class="st-starter-card" style="opacity:${unlocked ? 1 : 0.56};border-color:${idx === stSave?.chapterIdx ? '#e5a443' : '#2a344c'}">
+            <div class="st-starter-card" style="opacity:${chUnlocked ? 1 : 0.50};border-color:${ci === nxt.chapterIdx && !nxt.allDone ? '#e5a443' : (bossDown ? '#3cc47c' : '#2a344c')}">
               <div class="st-row">
                 <b style="font-size:15px;color:#fff">${escHtml(ch.title)}</b>
-                <span class="st-pill ${bossDown ? 'ok' : (unlocked ? 'amb' : 'red')}">${bossDown ? 'ПРОЙДЕНА' : (unlocked ? `PI ${boss?.recPi || 130}` : 'ЗАКРЫТА')}</span>
+                <span class="st-pill ${bossDown ? 'ok' : (chUnlocked ? 'amb' : 'red')}">${bossDown ? 'ПРОЙДЕНА' : (chUnlocked ? `PI ${boss?.recPi || 130}` : 'ЗАКРЫТА')}</span>
               </div>
               <div style="font-size:13px;color:#a5b2c9">${escHtml(ch.summary)}</div>
-              ${unlocked ? ch.steps.map(stp => {
-                const done = stp.kind === 'boss' ? bossDown : !!stSave?.completedSteps?.[stp.id];
-                return `<button class="st-btn ${stp.kind === 'boss' ? 'primary' : (done ? 'good' : '')}" data-ch="${idx}" data-step="${escHtml(stp.id)}">${escHtml(stp.title)}${done ? ' · Пройдено' : ''}</button>`;
+              ${chUnlocked ? ch.steps.map((stp, si) => {
+                const done = isStepDone(stSave, stp);
+                const isCurrent = !nxt.allDone && ci === nxt.chapterIdx && si === nxt.stepIdx;
+                const isLocked = !done && !isCurrent;
+                const badge = done ? ' · Пройдено' : (isCurrent ? ' · Текущий этап' : ' · Заблокировано');
+                return `<button class="st-btn ${isCurrent ? 'primary' : (done ? 'good' : '')}" ${isLocked ? 'disabled style="opacity:0.42;cursor:not-allowed"' : ''} data-ch="${ci}" data-step="${escHtml(stp.id)}">${si + 1}. ${escHtml(stp.title)}${badge}</button>`;
               }).join('') : ''}
             </div>`;
         }).join('')}
@@ -921,15 +982,101 @@
         <button class="st-btn" id="stReplayPro">Переиграть пролог с Санькой</button>
       </div>`);
 
-    box.querySelector('#stDosClose').onclick = () => { window.NDAudio?.click?.(); hideOverlay(); };
+    box.querySelector('#stDosClose').onclick = () => {
+      window.NDAudio?.click?.();
+      hideOverlay();
+      const hs = window.NDPhone?.getHomeState?.();
+      if (!hs?.hm?.atHome && !hs?.hm?.inDistrict) window.NDMap?.setActive?.(true);
+    };
+    const goNextBtn = box.querySelector('#stDosGoNext');
+    if (goNextBtn) {
+      goNextBtn.onclick = () => { window.NDAudio?.click?.(); startNextStoryStep(); };
+    }
     box.querySelector('#stReplayPro').onclick = () => { window.NDAudio?.click?.(); playAwakeningPrologue(); };
     box.addEventListener('click', e => {
       const b = e.target.closest('[data-step]');
-      if (!b) return;
+      if (!b || b.disabled) return;
       const ci = Number(b.dataset.ch);
       const stp = CHAPTERS[ci]?.steps.find(x => x.id === b.dataset.step);
       if (stp) { window.NDAudio?.click?.(); launchStoryStep(ci, stp); }
     });
+  }
+
+  // Компактная плашка сюжета и возврата в Жилой район (2.5D) СТРОГО на старой 2D глобальной карте!
+  function ensureGlobalMapStoryBar() {
+    let bar = document.getElementById('ndGlobalStoryBar');
+    if (!bar) {
+      if (!document.getElementById('ndGlobalStoryBarCss')) {
+        const st = document.createElement('style');
+        st.id = 'ndGlobalStoryBarCss';
+        st.textContent = `
+          .nd-gmap-bar{
+            position:fixed;left:10px;right:10px;top:calc(52px + env(safe-area-inset-top, 0px));z-index:74;
+            display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none;
+          }
+          .nd-gmap-bar.hidden{display:none!important}
+          .nd-gmap-btn{
+            pointer-events:auto;min-height:42px;padding:6px 12px;border-radius:11px;
+            background:rgba(12,17,28,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+            border:1px solid #2b3650;color:#f0f3fa;
+            font:600 12.5px/1.2 "Inter",-apple-system,sans-serif;
+            display:inline-flex;align-items:center;gap:6px;cursor:pointer;
+            box-shadow:0 8px 22px rgba(0,0,0,.55);
+          }
+          .nd-gmap-btn:active{transform:scale(.96)}
+          .nd-gmap-btn.story{
+            flex:1;justify-content:space-between;
+            border-color:rgba(229,164,67,.58);background:rgba(24,20,14,.92);color:#f7dfa3;
+          }
+          .nd-gmap-btn.home{
+            flex-shrink:0;border-color:rgba(60,196,124,.55);background:rgba(16,36,26,.92);color:#c2f7dc;
+          }
+        `;
+        document.head.appendChild(st);
+      }
+      bar = document.createElement('div');
+      bar.id = 'ndGlobalStoryBar';
+      bar.className = 'nd-gmap-bar hidden';
+      bar.innerHTML = `
+        <button class="nd-gmap-btn home" id="ndGmHomeBtn">Мой дом (2.5D)</button>
+        <button class="nd-gmap-btn story" id="ndGmStoryBtn"><span id="ndGmStoryTxt">Сюжет</span><b>Открыть</b></button>`;
+      document.body.appendChild(bar);
+      bar.querySelector('#ndGmHomeBtn').onclick = () => {
+        window.NDAudio?.init?.(); window.NDAudio?.click?.();
+        window.NDPhone?.setLocation?.('district');
+      };
+      bar.querySelector('#ndGmStoryBtn').onclick = () => {
+        window.NDAudio?.init?.(); window.NDAudio?.click?.();
+        openStoryDossier();
+      };
+    }
+    return bar;
+  }
+
+  function updateGlobalMapStoryBar() {
+    const ND = getND(); if (!ND) return;
+    const bar = ensureGlobalMapStoryBar();
+    const cl = document.body.classList;
+    const hs = window.NDPhone?.getHomeState?.();
+    const onGlobal2D = ND.RT?.mode === 'map'
+      && !hs?.hm?.atHome
+      && !hs?.hm?.inDistrict
+      && !cl.contains('inrace') && !cl.contains('city') && !cl.contains('drift')
+      && !cl.contains('gar-open') && !cl.contains('sheet-open')
+      && !window.NDPhone?.isOpen?.()
+      && !window.NDDoorFlow?.isRunning?.()
+      && !(ST.overlay && ST.overlay.classList.contains('is-on'));
+
+    bar.classList.toggle('hidden', !onGlobal2D);
+    if (onGlobal2D) {
+      const nxt = getNextStep();
+      const txtEl = document.getElementById('ndGmStoryTxt');
+      if (txtEl) {
+        txtEl.textContent = nxt.allDone
+          ? 'Сюжет: все 5 глав пройдены'
+          : `Сюжет · Гл.${nxt.chapterIdx + 1} (${nxt.stepIdx + 1}/${nxt.chapter.steps.length}): ${nxt.step.title}`;
+      }
+    }
   }
 
   function maybeStartPrologue() {
@@ -948,6 +1095,10 @@
     if (window.NDStory?._installed) return;
     ensureStorySave();
 
+    new MutationObserver(updateGlobalMapStoryBar).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    setInterval(updateGlobalMapStoryBar, 700);
+    setTimeout(updateGlobalMapStoryBar, 200);
+
     window.NDStory = {
       _installed: true,
       CHAPTERS,
@@ -956,8 +1107,11 @@
       playAwakeningPrologue,
       openBossIntro,
       openStoryDossier,
+      startNextStoryStep,
+      getNextStep,
       getCurrentChapter,
       getCurrentBoss,
+      updateGlobalMapStoryBar,
       onRaceFinishCheck
     };
   }
