@@ -21,6 +21,8 @@
       .hub-fab{position:fixed;left:10px;right:auto!important;bottom:76px;width:auto!important;max-width:128px!important;z-index:24;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 12px;border-radius:10px;cursor:pointer;background:linear-gradient(180deg,#24151c,#141017);border:1.5px solid #b83242;color:#f5e6e8;box-shadow:0 6px 18px rgba(0,0,0,.6);font-family:"JetBrains Mono",monospace;font-size:10px;font-weight:800}
       .hub-fab span{color:#d99a38}
       .hub-fab.hidden{display:none!important}
+      .hub-ws-fab{position:fixed;left:128px;right:auto!important;bottom:76px;width:auto!important;max-width:142px!important;z-index:24;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:7px 11px;border-radius:10px;cursor:pointer;background:linear-gradient(180deg,#2b2012,#17130e);border:1.5px solid #f59e0b;color:#fde68a;box-shadow:0 6px 18px rgba(0,0,0,.6);font-family:"JetBrains Mono",monospace;font-size:10px;font-weight:800}
+      .hub-ws-fab.hidden{display:none!important}
       .hub-inline-card{padding:9px;border-radius:9px;background:linear-gradient(180deg,#181c2a,#121622);border:1px solid #b83242;display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
       .hub-overlay{position:fixed;inset:0;z-index:95;background:rgba(6,8,13,.84);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:10px}
       .hub-overlay.hidden{display:none!important}
@@ -137,10 +139,11 @@
 
   function updateFabVisibility() {
     const fab = document.getElementById('hubFab');
-    if (!fab) return;
+    const wsFab = document.getElementById('hubWsFab');
     const cl = document.body.classList;
     const onBareMap = cl.contains('mapmode') && !cl.contains('sheet-open') && !cl.contains('inrace') && !cl.contains('city') && !cl.contains('drift') && !cl.contains('poi-open') && !cl.contains('gar-open');
-    fab.classList.toggle('hidden', !onBareMap);
+    if (fab) fab.classList.toggle('hidden', !onBareMap);
+    if (wsFab) wsFab.classList.toggle('hidden', !onBareMap);
   }
 
   function decorateActiveSheet() {
@@ -202,6 +205,24 @@
       fab.innerHTML = '<span>★</span> РЕЖИМЫ';
       fab.onclick = () => { window.NDAudio?.init?.(); openHub('streets'); };
       document.body.appendChild(fab);
+    }
+    if (!document.getElementById('hubWsFab')) {
+      const wsf = document.createElement('button');
+      wsf.id = 'hubWsFab';
+      wsf.className = 'hub-ws-fab hidden';
+      wsf.innerHTML = '<span>🔧</span> МАСТЕРСКАЯ';
+      wsf.onclick = () => {
+        window.NDAudio?.init?.();
+        const ND = getND();
+        if (!ND) return;
+        ND.enterGarage?.();
+        setTimeout(() => {
+          if (ND.RT) ND.RT.sheet = 'workshop';
+          document.querySelector('[data-a="openws"], [data-tab="workshop"], [data-sh="workshop"]')?.click();
+          ND.ui?.();
+        }, 60);
+      };
+      document.body.appendChild(wsf);
     }
     if (!document.getElementById('hubOverlay')) {
       const ov = document.createElement('div');
@@ -295,13 +316,15 @@
 
     if (HUB.tab === 'streets') {
       const myTax = Object.values(E.districtKings).reduce((a, k) => a + (k.nick === S.nick ? (k.taxBank || 0) : 0), 0);
-      h += `<div class="hub-sec"><h3>СПЕЦОПЕРАЦИИ В ГОРОДЕ (С GPS ПО ДОРОГАМ)</h3>
+      h += `<div class="hub-sec"><h3>ЖИВЫЕ СПЕЦОПЕРАЦИИ В ГОРОДЕ (С ФИЗИКОЙ И GPS)</h3>
         <div class="hub-grid2">
-          <button class="b crim" data-ha="cityop" data-v="heist">УГОН (GPS)</button>
-          <button class="b on" data-ha="cityop" data-v="vip">VIP-ЭСКОРТ (GPS)</button>
-          <button class="b blu" data-ha="cityop" data-v="convoy">КАРАВАН (GPS)</button>
-          <button class="b" data-ha="cityop" data-v="purge">СУДНАЯ НОЧЬ</button>
-        </div></div>
+          <button class="b crim" data-ha="cityop" data-v="heist">УГОН · ВЗЛОМ + ПОБЕГ</button>
+          <button class="b on" data-ha="cityop" data-v="convoy">КАРАВАН · ТАРАН БОЙ</button>
+          <button class="b blu" data-ha="cityop" data-v="vip">VIP · ЖИВЫЕ ЗАСАДЫ</button>
+          <button class="b" data-ha="cityop" data-v="purge">СУДНАЯ НОЧЬ (3 БОТА)</button>
+        </div>
+        <button class="b go" data-ha="cityop" data-v="sprint">ЖИВОЙ УЛИЧНЫЙ СПРИНТ ПО ГОРОДУ (4 КТ) ▸</button>
+      </div>
         <div class="hub-sec"><div class="row"><h3>КОРОЛЬ УЛИЦЫ</h3>${myTax > 0 ? `<button class="b go" style="padding:4px 8px;font-size:9px" data-ha="claimtax">НАЛОГ ${fmt(myTax, true)}</button>` : ''}</div>
         <div class="hub-grid2">` + (window.NDData?.DIST || []).map((d, dk) => {
           const king = E.districtKings[dk], isMe = king && king.nick === S.nick;
@@ -357,9 +380,10 @@
     });
     pendingSpecial = opts;
     const maxDk = Math.max(0, (window.NDData?.DIST?.length || 8) - 1);
+    const boostMul = (opts.hpMul || 1) * 1.12;
     ND.startRace(null, {
       name: opts.name, car: bestCi,
-      hp: Math.max(75, Math.round((s.pi * (opts.hpMul || 1) * (cars[bestCi]?.w || 1200)) / 1000)),
+      hp: Math.max(95, Math.round((s.pi * boostMul * (cars[bestCi]?.w || 1200)) / 1000)),
       prize: opts.prize, dist: opts.dist || 402, wet: opts.wet || 0, dk: Math.min(maxDk, opts.dk || 0)
     });
   }
