@@ -5,6 +5,61 @@
   if (!D) return;
   D._expLoaded = true;
 
+  // =========================================================================
+  // 0. ПРОЗРАЧНЫЙ МОСТ WEBSOCKET (РАБОТАЕТ ПОВЕРХ СОЕДИНЕНИЯ online.js БЕЗ ДУБЛЕЙ)
+  // =========================================================================
+  if (!window.__ND_WS_HOOKED && typeof window.WebSocket === 'function') {
+    window.__ND_WS_HOOKED = true;
+    const OrigWS = window.WebSocket;
+    const listeners = new Set();
+    window.__ND_WS = null;
+    window.__ND_WS_QUEUE = [];
+
+    window.NDWsOn = fn => {
+      if (typeof fn === 'function') listeners.add(fn);
+      return () => listeners.delete(fn);
+    };
+    window.NDWsSend = obj => {
+      try {
+        const ws = window.__ND_WS;
+        const raw = JSON.stringify(obj);
+        if (ws && ws.readyState === 1) {
+          ws.send(raw);
+          return true;
+        }
+        if (window.__ND_WS_QUEUE.length < 24) window.__ND_WS_QUEUE.push(raw);
+      } catch {}
+      return false;
+    };
+
+    function WrappedWS(url, protocols) {
+      const ws = protocols !== undefined ? new OrigWS(url, protocols) : new OrigWS(url);
+      if (typeof url === 'string' && (!window.ND_WS_URL || url.includes('onrender.com') || url === window.ND_WS_URL)) {
+        window.__ND_WS = ws;
+        ws.addEventListener('open', () => {
+          while (window.__ND_WS_QUEUE.length && ws.readyState === 1) {
+            try { ws.send(window.__ND_WS_QUEUE.shift()); } catch { break; }
+          }
+          for (const fn of listeners) { try { fn({ t: '__ws_open' }); } catch {} }
+        });
+        ws.addEventListener('message', ev => {
+          let msg;
+          try { msg = JSON.parse(ev.data); } catch { return; }
+          if (!msg || !msg.t) return;
+          for (const fn of listeners) { try { fn(msg); } catch {} }
+        });
+      }
+      return ws;
+    }
+    WrappedWS.prototype = OrigWS.prototype;
+    WrappedWS.CONNECTING = OrigWS.CONNECTING;
+    WrappedWS.OPEN = OrigWS.OPEN;
+    WrappedWS.CLOSING = OrigWS.CLOSING;
+    WrappedWS.CLOSED = OrigWS.CLOSED;
+    try { Object.setPrototypeOf(WrappedWS, OrigWS); } catch {}
+    window.WebSocket = WrappedWS;
+  }
+
   // Безлимитный гараж
   D.GARAGE_SLOT_BASE = 999;
   D.GARAGE_SLOT_MAX = 999;
