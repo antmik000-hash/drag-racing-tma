@@ -175,12 +175,17 @@
   }
 
   function roadClearance(px, py) {
-    const list = SEG_GRID.get(segKey(Math.floor(px / CELL), Math.floor(py / CELL)));
-    if (!list) return 999;
     let best = 999;
-    for (let i = 0; i < list.length; i++) {
-      const s = list[i];
-      const d = pointToSegDist(px, py, s) - s.hw;
+    const list = SEG_GRID.get(segKey(Math.floor(px / CELL), Math.floor(py / CELL)));
+    if (list) {
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        const d = pointToSegDist(px, py, s) - s.hw;
+        if (d < best) best = d;
+      }
+    }
+    for (let i = 0; i < NODES.length; i++) {
+      const d = Math.hypot(px - NODES[i].x, py - NODES[i].y) - 114;
       if (d < best) best = d;
     }
     return best;
@@ -247,12 +252,12 @@
     JUMPS.length = 0; BUMPS.length = 0; SPECIAL_SPOTS.length = 0;
     BLD_GRID.clear();
 
-    // 1. Главный Гараж и 4 АЗС / Сервиса (на удобных карманах у дорог)
-    SPECIAL_SPOTS.push({ id: 'garage', label: 'ВОЙТИ В GARAGE', x: 165, y: -160, r: 72, col: '#c93446', tag: 'GARAGE' });
-    SPECIAL_SPOTS.push({ id: 'gas', label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО', x: -175, y: 165, r: 72, col: '#d99a38', tag: 'GAS / PIT' });
-    SPECIAL_SPOTS.push({ id: 'gas', label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО', x: -120, y: -1020, r: 72, col: '#d99a38', tag: 'GAS / PIT' });
-    SPECIAL_SPOTS.push({ id: 'gas', label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО', x: 1020, y: 780, r: 72, col: '#d99a38', tag: 'GAS / PIT' });
-    SPECIAL_SPOTS.push({ id: 'gas', label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО', x: 1460, y: -40, r: 72, col: '#d99a38', tag: 'GAS / PIT' });
+    // 1. Главный Гараж и 4 АЗС на своих площадках СТРОГО ВНЕ ПРОЕЗЖЕЙ ЧАСТИ (клиренс > 90px от асфальта)
+    SPECIAL_SPOTS.push({ id: 'garage', label: 'ВОЙТИ В GARAGE', x: 399, y: -32, r: 92, col: '#c93446', tag: 'GARAGE' });
+    SPECIAL_SPOTS.push({ id: 'gas', label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО', x: -293, y: 206, r: 92, col: '#d99a38', tag: 'GAS / PIT' });
+    SPECIAL_SPOTS.push({ id: 'gas', label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО', x: -261, y: -1055, r: 92, col: '#d99a38', tag: 'GAS / PIT' });
+    SPECIAL_SPOTS.push({ id: 'gas', label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО', x: 1191, y: 1137, r: 92, col: '#d99a38', tag: 'GAS / PIT' });
+    SPECIAL_SPOTS.push({ id: 'gas', label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО', x: 1578, y: -196, r: 92, col: '#d99a38', tag: 'GAS / PIT' });
 
     // 2. Трамплины (подлёты) и кочки прямо на дорогах
     const jumpEdges = [6, 11, 14, 17, 21, 24, 26, 29];
@@ -272,12 +277,12 @@
     const shopNames = ['24/7 SHOP', 'COFFEE', 'TIRE PRO', 'AUTO PARTS', 'STREET CAFE', 'DONUTS', 'TURBO LAB', 'BURGER'];
     const shopCols = ['#9e2634', '#2d6ea3', '#b87f1c', '#2e7d52', '#6c42b0', '#b84b2c'];
     const occupied = [];
-    const canPlaceRect = (x, y, w, h, padRoad = 36) => {
-      // Проверяем 5 точек (углы + центр), чтобы здание никогда не налезало на асфальт
+    const canPlaceRect = (x, y, w, h, padRoad = 58) => {
       const pts = [
         [x + w * 0.5, y + h * 0.5],
-        [x, y], [x + w, y], [x, y + h], [x + w, y + h],
-        [x + w * 0.5, y], [x + w * 0.5, y + h]
+        [x - 8, y - 8], [x + w + 8, y - 8], [x - 8, y + h + 8], [x + w + 8, y + h + 8],
+        [x + w * 0.5, y - 8], [x + w * 0.5, y + h + 8],
+        [x - 8, y + h * 0.5], [x + w + 8, y + h * 0.5]
       ];
       for (const [px, py] of pts) {
         if (Math.abs(px) > WORLD_HALF_X - 80 || Math.abs(py) > WORLD_HALF_Y - 80) return false;
@@ -287,7 +292,18 @@
         if (Math.hypot(x + w * 0.5 - sp.x, y + h * 0.5 - sp.y) < 155) return false;
       }
       for (const o of occupied) {
-        if (x < o.x + o.w + 18 && x + w + 18 > o.x && y < o.y + o.h + 18 && y + h + 18 > o.y) return false;
+        if (x < o.x + o.w + 22 && x + w + 22 > o.x && y < o.y + o.h + 22 && y + h + 22 > o.y) return false;
+      }
+      // Дополнительная проверка всех сегментов дорог рядом с прямоугольником здания
+      const padBox = padRoad;
+      const list = SEG_GRID.get(segKey(Math.floor((x + w * 0.5) / CELL), Math.floor((y + h * 0.5) / CELL))) || ROAD_SEGS;
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        const midX = (s.x1 + s.x2) * 0.5, midY = (s.y1 + s.y2) * 0.5;
+        if (midX > x - s.hw - padBox - 40 && midX < x + w + s.hw + padBox + 40 &&
+            midY > y - s.hw - padBox - 40 && midY < y + h + s.hw + padBox + 40) {
+          if (pointToSegDist(x + w * 0.5, y + h * 0.5, s) < s.hw + Math.max(w, h) * 0.62 + padBox) return false;
+        }
       }
       return true;
     };
@@ -310,11 +326,12 @@
             }
           }
 
-          // Сугробы вдоль обочины (зимой — белые сугробы, летом — зелёные островки)
-          const sx = p.x + p.nx * side * (e.hw + 26 + r * 14);
-          const sy = p.y + p.ny * side * (e.hw + 26 + r * 14);
-          if (roadClearance(sx, sy) >= 12) {
-            SNOWDRIFTS.push({ x: sx, y: sy, rx: 24 + r * 22, ry: 12 + hHash(seed + 2) * 10, ang: p.ang });
+          // Сугробы строго за обочиной (не вылезают на проезжую часть)
+          const sRx = 16 + r * 12, sRy = 9 + hHash(seed + 2) * 6;
+          const sx = p.x + p.nx * side * (e.hw + 38 + sRx);
+          const sy = p.y + p.ny * side * (e.hw + 38 + sRy);
+          if (roadClearance(sx, sy) >= sRx + 14) {
+            SNOWDRIFTS.push({ x: sx, y: sy, rx: sRx, ry: sRy, ang: p.ang });
           }
 
           // Вторая полоса от дороги: магазинчики, деревья, снеговики, кусты
