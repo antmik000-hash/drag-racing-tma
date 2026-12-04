@@ -372,7 +372,7 @@
         if (d[p4 + 3] < 12) return true;
         const r = d[p4], g = d[p4 + 1], b = d[p4 + 2];
         const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-        return mn > 220 && (mx - mn) < 32;
+        return mn > 205 && (mx - mn) < 36;
       };
 
       const pushIf = idx => {
@@ -380,55 +380,105 @@
         if (isBgLight(idx * 4)) { visited[idx] = 1; q[tail++] = idx; }
       };
 
+      const runBfs = () => {
+        while (head < tail) {
+          const idx = q[head++];
+          const x = idx % w, y = (idx - x) / w;
+          if (x > 0) pushIf(idx - 1);
+          if (x < w - 1) pushIf(idx + 1);
+          if (y > 0) pushIf(idx - w);
+          if (y < h - 1) pushIf(idx + w);
+        }
+      };
+
       for (let x = 0; x < w; x++) { pushIf(x); pushIf((h - 1) * w + x); }
       for (let y = 0; y < h; y++) { pushIf(y * w); pushIf(y * w + (w - 1)); }
-      // Пробиваем замкнутый белый фон под днищем (запертый чёрной линией тени на JPG)
-      const yLow0 = Math.floor(h * 0.68);
-      for (let y = yLow0; y < h; y++) {
-        for (let x = Math.floor(w * 0.14); x < Math.floor(w * 0.86); x++) {
-          const idx = y * w + x, p4 = idx * 4;
-          if (d[p4 + 3] > 20 && d[p4] > 236 && d[p4 + 1] > 236 && d[p4 + 2] > 236) {
-            pushIf(idx);
+      runBfs();
+
+      // Вычисляем реальный bbox кузова (независимо от пропорций 16:9 и padding)
+      let minX = w, maxX = 0, minY = h, maxY = 0;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const idx = y * w + x;
+          if (!visited[idx] && d[idx * 4 + 3] > 20) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
           }
         }
       }
 
-      while (head < tail) {
-        const idx = q[head++];
-        const x = idx % w, y = (idx - x) / w;
-        if (x > 0) pushIf(idx - 1);
-        if (x < w - 1) pushIf(idx + 1);
-        if (y > 0) pushIf(idx - w);
-        if (y < h - 1) pushIf(idx + w);
+      if (maxX > minX && maxY > minY) {
+        const bw = maxX - minX, bh = maxY - minY;
+        const yUnder0 = minY + Math.floor(bh * 0.78);
+        const w1L = minX + bw * 0.14, w1R = minX + bw * 0.28;
+        const w2L = minX + bw * 0.72, w2R = minX + bw * 0.86;
+
+        // Пробиваем замкнутый белый фон под днищем и бамперами (не трогая хром спиц колёс!)
+        for (let y = yUnder0; y <= maxY; y++) {
+          for (let x = minX; x <= maxX; x++) {
+            const inWheel = (x >= w1L && x <= w1R) || (x >= w2L && x <= w2R);
+            if (inWheel) continue;
+            const idx = y * w + x, p4 = idx * 4;
+            if (!visited[idx] && d[p4 + 3] > 20) {
+              const mn = Math.min(d[p4], d[p4 + 1], d[p4 + 2]);
+              const mx = Math.max(d[p4], d[p4 + 1], d[p4 + 2]);
+              if (mn > 212 && (mx - mn) < 34) pushIf(idx);
+            }
+          }
+        }
+        runBfs();
       }
 
       for (let idx = 0; idx < total; idx++) {
-        if (visited[idx]) {
-          d[idx * 4 + 3] = 0;
-        } else {
-          const x = idx % w, y = (idx - x) / w;
-          const nearBg = (x > 0 && visited[idx - 1]) || (x < w - 1 && visited[idx + 1]) || (y > 0 && visited[idx - w]) || (y < h - 1 && visited[idx + w]);
-          if (nearBg) {
-            const p4 = idx * 4;
-            const mn = Math.min(d[p4], d[p4 + 1], d[p4 + 2]);
-            if (mn > 202) d[p4 + 3] = Math.max(0, Math.min(255, Math.round((255 - mn) * 4.8)));
+        if (visited[idx]) d[idx * 4 + 3] = 0;
+      }
+
+      // Срезаем горизонтальную чёрную линию-тень на полу у JPG-рендеров (высота <= 16px с воздухом сверху)
+      if (maxX > minX && maxY > minY) {
+        for (let x = minX; x <= maxX; x++) {
+          let bot = -1;
+          for (let y = maxY; y >= Math.max(minY, maxY - 18); y--) {
+            if (d[(y * w + x) * 4 + 3] > 0) { bot = y; break; }
+          }
+          if (bot < 0 || bot < maxY - 8) continue;
+          let top = bot;
+          while (top > minY && d[((top - 1) * w + x) * 4 + 3] > 0) top--;
+          const runH = bot - top + 1;
+          if (runH <= 16) {
+            let maxSat = 0, maxCol = 0;
+            for (let y = top; y <= bot; y++) {
+              const p4 = (y * w + x) * 4;
+              const mx = Math.max(d[p4], d[p4 + 1], d[p4 + 2]);
+              const mn = Math.min(d[p4], d[p4 + 1], d[p4 + 2]);
+              if (mx - mn > maxSat) maxSat = mx - mn;
+              if (mx > maxCol) maxCol = mx;
+            }
+            if (maxSat < 38 && maxCol < 225) {
+              for (let y = top; y <= bot; y++) d[(y * w + x) * 4 + 3] = 0;
+            }
           }
         }
       }
-      // Убираем тонкую чёрную полосу-тень на полу у JPG-рендеров (если выше и ниже неё пустота)
-      const yBar0 = Math.floor(h * 0.72);
-      for (let y = yBar0; y < h - 3; y++) {
-        for (let x = 2; x < w - 2; x++) {
+
+      // Мягко подчищаем белую кайму по контуру
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
           const idx = y * w + x, p4 = idx * 4;
           if (d[p4 + 3] === 0) continue;
-          const upEmpty = (y >= 4 && d[((y - 4) * w + x) * 4 + 3] === 0) || (y >= 3 && d[((y - 3) * w + x) * 4 + 3] === 0);
-          const dnEmpty = (y + 4 < h && d[((y + 4) * w + x) * 4 + 3] === 0) || (y + 3 < h && d[((y + 3) * w + x) * 4 + 3] === 0);
-          if (upEmpty && dnEmpty) {
-            const mx = Math.max(d[p4], d[p4 + 1], d[p4 + 2]), mn = Math.min(d[p4], d[p4 + 1], d[p4 + 2]);
-            if (mx - mn < 26) d[p4 + 3] = 0;
+          const nearEmpty = d[(idx - 1) * 4 + 3] === 0 || d[(idx + 1) * 4 + 3] === 0 ||
+                            d[(idx - w) * 4 + 3] === 0 || d[(idx + w) * 4 + 3] === 0;
+          if (nearEmpty) {
+            const mx = Math.max(d[p4], d[p4 + 1], d[p4 + 2]);
+            const mn = Math.min(d[p4], d[p4 + 1], d[p4 + 2]);
+            if (mn > 188 && (mx - mn) < 34) {
+              d[p4 + 3] = Math.max(0, Math.min(255, Math.round((255 - mn) * 3.2)));
+            }
           }
         }
       }
+
       ctx.putImageData(img, 0, 0);
     } catch {}
   }
