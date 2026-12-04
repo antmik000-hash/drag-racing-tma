@@ -2158,6 +2158,36 @@
     m.restore();
   }
 
+  // Кэш-спрайты света фонарей и виньетки (вместо createRadialGradient каждый кадр!)
+  let _lampWarmCv = null, _lampSnowCv = null, _vigCv = null, _vigKey = '';
+  function getLampGlowSprite(isSnow) {
+    if (isSnow && _lampSnowCv) return _lampSnowCv;
+    if (!isSnow && _lampWarmCv) return _lampWarmCv;
+    const cn = document.createElement('canvas'); cn.width = cn.height = 128;
+    const x = cn.getContext('2d');
+    const lg = x.createRadialGradient(64, 64, 2, 64, 64, 60);
+    lg.addColorStop(0, isSnow ? 'rgba(205,232,255,.22)' : 'rgba(255,215,130,.20)');
+    lg.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = lg; x.fillRect(0, 0, 128, 128);
+    x.fillStyle = '#ffe9a8'; x.beginPath(); x.arc(64, 64, 2.2, 0, Math.PI * 2); x.fill();
+    if (isSnow) _lampSnowCv = cn; else _lampWarmCv = cn;
+    return cn;
+  }
+  function getCityVignette(w, h) {
+    const key = `${w}|${h}`;
+    if (_vigCv && _vigKey === key) return _vigCv;
+    const cn = _vigCv || document.createElement('canvas');
+    cn.width = Math.max(2, Math.round(w * 0.5));
+    cn.height = Math.max(2, Math.round(h * 0.5));
+    const vx = cn.getContext('2d'), cw = cn.width, ch = cn.height;
+    const vig = vx.createRadialGradient(cw * 0.5, ch * 0.5, Math.min(cw, ch) * 0.36, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.72);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(5,8,14,0.34)');
+    vx.fillStyle = vig; vx.fillRect(0, 0, cw, ch);
+    _vigCv = cn; _vigKey = key;
+    return cn;
+  }
+
   function draw(m, w, h) {
     const ND = window.ND; if (!ND) return;
     const RT = ND.RT, S = ND.S, c = RT.C; if (!c) return;
@@ -2176,7 +2206,21 @@
     m.fillStyle = snow ? '#2b394c' : '#131d19';
     m.fillRect(0, 0, w, h);
 
-    // 2. Плавные кривые дороги на сплайнах (3 слоя: бордюр, асфальт, разметка)
+    // 2. Плавные кривые дороги на сплайнах с отсечением невидимых сегментов (frustum culling)
+    const padW = 240 / Math.max(0.25, z);
+    const vMinX = cam.x - padW, vMaxX = cam.x + w / Math.max(0.25, z) + padW;
+    const vMinY = cam.y - padW, vMaxY = cam.y + h / Math.max(0.25, z) + padW;
+    const visEdges = [];
+    for (const e of EDGES) {
+      if (e._bbx0 === undefined) {
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (const p of e.pts) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
+        e._bbx0 = x0; e._bby0 = y0; e._bbx1 = x1; e._bby1 = y1;
+      }
+      if (e._bbx1 < vMinX || e._bbx0 > vMaxX || e._bby1 < vMinY || e._bby0 > vMaxY) continue;
+      visEdges.push(e);
+    }
+
     m.save();
     m.lineCap = 'round'; m.lineJoin = 'round';
     const traceEdge = e => {
@@ -2186,33 +2230,33 @@
         i ? m.lineTo(px, py) : m.moveTo(px, py);
       }
     };
-    // Бордюр / тротуар вдоль дорог
-    for (const e of EDGES) {
+    // Бордюр / тротуар вдоль видимых дорог
+    m.strokeStyle = snow ? '#6f849c' : '#3a4252';
+    for (const e of visEdges) {
       traceEdge(e);
-      m.strokeStyle = snow ? '#6f849c' : '#3a4252';
       m.lineWidth = (e.hw * 2 + 34) * z;
       m.stroke();
     }
     // Полотно асфальта
-    for (const e of EDGES) {
+    m.strokeStyle = snow ? '#2a3342' : '#1e2330';
+    for (const e of visEdges) {
       traceEdge(e);
-      m.strokeStyle = snow ? '#2a3342' : '#1e2330';
       m.lineWidth = e.hw * 2 * z;
       m.stroke();
     }
     // Площади перекрёстков (без колец-ловушек!)
+    m.fillStyle = snow ? '#2a3342' : '#1e2330';
     for (const nd of NODES) {
       const [nx, ny] = P2(nd.x, nd.y);
       if (nx < -200 || nx > w + 200 || ny < -200 || ny > h + 200) continue;
-      m.fillStyle = snow ? '#2a3342' : '#1e2330';
       m.beginPath(); m.arc(nx, ny, 108 * z, 0, Math.PI * 2); m.fill();
     }
     // Пунктирная осевая разметка
     m.setLineDash([16 * z, 16 * z]);
-    for (const e of EDGES) {
+    m.lineWidth = Math.max(1.4, 2.2 * z);
+    for (const e of visEdges) {
       traceEdge(e);
       m.strokeStyle = e.type === 'hwy' ? 'rgba(232,186,74,0.62)' : 'rgba(220,228,244,0.34)';
-      m.lineWidth = Math.max(1.4, 2.2 * z);
       m.stroke();
     }
     m.setLineDash([]);
@@ -2380,14 +2424,12 @@
     }
 
     if (!isDay && !lowQ) {
+      const lSp = getLampGlowSprite(snow);
+      const lRad = 58 * z, lDiam = lRad * 2;
       for (const lp of LAMPS) {
         const [lx, ly] = P2(lp.x, lp.y);
         if (lx < -70 || lx > w + 70 || ly < -70 || ly > h + 70) continue;
-        const lg = m.createRadialGradient(lx, ly, 2, lx, ly, 58 * z);
-        lg.addColorStop(0, snow ? 'rgba(205,232,255,.20)' : 'rgba(255,215,130,.18)');
-        lg.addColorStop(1, 'rgba(0,0,0,0)');
-        m.fillStyle = lg; m.beginPath(); m.arc(lx, ly, 58 * z, 0, Math.PI * 2); m.fill();
-        m.fillStyle = '#ffe9a8'; m.beginPath(); m.arc(lx, ly, 1.8 * z, 0, Math.PI * 2); m.fill();
+        m.drawImage(lSp, lx - lRad, ly - lRad, lDiam, lDiam);
       }
     }
 
@@ -2638,24 +2680,26 @@
       }
     }
 
-    // Падающий снег / дождь
+    // Падающий снег / дождь (батчинг для стабильных 60 FPS)
     if (snow) {
       m.fillStyle = 'rgba(235,245,255,.78)';
-      for (const f of citySnowflakes) { m.beginPath(); m.arc(f.x * w, f.y * h, f.r, 0, Math.PI * 2); m.fill(); }
-    } else if (D.wet && (lowQ || !window.NDShaders?.isEnabled())) {
-      m.strokeStyle = 'rgba(155,205,245,.34)'; m.lineWidth = 1;
-      for (let k = 0; k < 30; k++) {
-        const rx = (hHash(k * 3) * w + RT.T * 70) % w, ry = (hHash(k * 9) * h + RT.T * 420) % h;
-        m.beginPath(); m.moveTo(rx, ry); m.lineTo(rx - 3, ry + 10); m.stroke();
+      const step = lowQ ? 2 : 1;
+      for (let i = 0; i < citySnowflakes.length; i += step) {
+        const f = citySnowflakes[i], sz = f.r * 1.9;
+        m.fillRect(f.x * w, f.y * h, sz, sz);
       }
+    } else if (D.wet) {
+      m.strokeStyle = 'rgba(155,205,245,.34)'; m.lineWidth = 1;
+      m.beginPath();
+      for (let k = 0; k < 26; k++) {
+        const rx = (hHash(k * 3) * w + RT.T * 70) % w, ry = (hHash(k * 9) * h + RT.T * 420) % h;
+        m.moveTo(rx, ry); m.lineTo(rx - 3, ry + 10);
+      }
+      m.stroke();
     }
 
     if (!lowQ) {
-      const vig = m.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.36, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-      vig.addColorStop(0, 'rgba(0,0,0,0)');
-      vig.addColorStop(1, 'rgba(5,8,14,0.34)');
-      m.fillStyle = vig;
-      m.fillRect(0, 0, w, h);
+      m.drawImage(getCityVignette(w, h), 0, 0, w, h);
     }
     drawMinimap(m, w, c, gpsPts, peers);
   }
