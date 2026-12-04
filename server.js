@@ -62,6 +62,151 @@ function scheduleLbSave() {
   }, 3000);
 }
 const clans = new Map();          // tag -> clanObj
+const CLANS_FILE = path.join(__dirname, 'clans_cache.json');
+const territories = new Map();    // dk (0..7) -> { dk, ownerKey, ownerNick, ownerClan, ownerClanCol, hp, bestTime, car, col, capturedAt }
+const TERR_FILE = path.join(__dirname, 'territories_cache.json');
+
+try {
+  if (fs.existsSync(CLANS_FILE)) {
+    const savedClans = JSON.parse(fs.readFileSync(CLANS_FILE, 'utf8'));
+    if (Array.isArray(savedClans)) {
+      for (const cl of savedClans) {
+        if (!cl || !cl.tag) continue;
+        const mMap = new Map();
+        (cl.members || []).forEach(m => { if (m && (m.ukey || m.id)) mMap.set(m.ukey || m.id, { ...m, on: false }); });
+        clans.set(cl.tag, {
+          tag: cl.tag, name: cl.name || cl.tag, col: cl.col || '#9e2634',
+          lvl: Math.max(1, Number(cl.lvl) || 1),
+          bank: Math.max(0, Number(cl.bank) || 0),
+          rep: Math.max(0, Number(cl.rep) || 0),
+          leader: cl.leader || '', leaderNick: cl.leaderNick || '',
+          members: mMap, chat: Array.isArray(cl.chat) ? cl.chat.slice(-30) : []
+        });
+      }
+    }
+  }
+} catch {}
+
+try {
+  if (fs.existsSync(TERR_FILE)) {
+    const savedTerr = JSON.parse(fs.readFileSync(TERR_FILE, 'utf8'));
+    if (Array.isArray(savedTerr)) {
+      for (const t of savedTerr) {
+        if (t && Number.isInteger(t.dk) && t.dk >= 0 && t.dk <= 7 && t.ownerKey) {
+          territories.set(t.dk, t);
+        }
+      }
+    }
+  }
+} catch {}
+
+let clansSaveTimer = null;
+function scheduleClansSave() {
+  if (clansSaveTimer) return;
+  clansSaveTimer = setTimeout(() => {
+    clansSaveTimer = null;
+    try {
+      const arr = [...clans.values()].map(cl => ({
+        tag: cl.tag, name: cl.name, col: cl.col, lvl: cl.lvl,
+        bank: cl.bank, rep: cl.rep, leader: cl.leader, leaderNick: cl.leaderNick,
+        members: [...cl.members.values()], chat: (cl.chat || []).slice(-30)
+      }));
+      fs.writeFileSync(CLANS_FILE, JSON.stringify(arr));
+    } catch {}
+  }, 2500);
+}
+
+let terrSaveTimer = null;
+function scheduleTerrSave() {
+  if (terrSaveTimer) return;
+  terrSaveTimer = setTimeout(() => {
+    terrSaveTimer = null;
+    try { fs.writeFileSync(TERR_FILE, JSON.stringify([...territories.values()])); } catch {}
+  }, 1500);
+}
+
+function getTerritoriesObj() {
+  const out = {};
+  for (const [dk, rec] of territories.entries()) {
+    const connId = byUserKey.get(rec.ownerKey);
+    out[dk] = { ...rec, online: !!(connId && clients.has(connId)) };
+  }
+  return out;
+}
+
+function buildClanList() {
+  const terrByClan = {};
+  for (const t of territories.values()) {
+    if (t.ownerClan) terrByClan[t.ownerClan] = (terrByClan[t.ownerClan] || 0) + 1;
+  }
+  return [...clans.values()].map(cl => {
+    const mems = [...cl.members.values()].map(m => {
+      const k = m.ukey || m.id;
+      const cid = byUserKey.get(k);
+      const liveC = cid ? clients.get(cid) : (clients.get(m.id) || null);
+      return {
+        id: liveC ? liveC.id : (m.id || ''),
+        ukey: k,
+        nick: liveC ? liveC.nick : (m.nick || 'RACER'),
+        lvl: liveC ? liveC.lvl : (m.lvl || 1),
+        on: !!liveC
+      };
+    });
+    const terrCount = terrByClan[cl.tag] || 0;
+    const score = terrCount * 250 + (cl.rep || 0) + Math.floor((cl.bank || 0) / 25000);
+    return {
+      tag: cl.tag, name: cl.name, col: cl.col, lvl: cl.lvl || 1,
+      bank: cl.bank || 0, rep: cl.rep || 0,
+      terrCount, score,
+      leader: cl.leader || '', leaderNick: cl.leaderNick || (mems[0]?.nick || ''),
+      onlineCount: mems.filter(x => x.on).length,
+      membersCount: Math.max(1, mems.length),
+      members: mems
+    };
+  }).sort((a, b) => b.score - a.score || b.rep - a.rep || b.bank - a.bank);
+}
+
+function ensureClanRecordForPlayer(c, extra = {}) {
+  const tag = String(extra.tag || c.clan || '').toUpperCase().trim().slice(0, 5);
+  if (!tag || !c || !c.ukey || c.ukey.startsWith('tmp_')) return null;
+  let cl = clans.get(tag);
+  if (!cl) {
+    cl = {
+      tag,
+      name: String(extra.name || tag).slice(0, 20),
+      col: extra.col || c.clanCol || '#9e2634',
+      lvl: Math.max(1, Number(extra.lvl) || 1),
+      bank: Math.max(0, Number(extra.bank) || 0),
+      rep: Math.max(0, Number(extra.rep) || 0),
+      leader: c.ukey,
+      leaderNick: c.nick || 'RACER',
+      members: new Map(),
+      chat: []
+    };
+    clans.set(tag, cl);
+  } else {
+    if (extra.name && cl.name === cl.tag) cl.name = String(extra.name).slice(0, 20);
+    if (extra.col) cl.col = extra.col;
+    if (Number(extra.bank) > cl.bank) cl.bank = Math.round(Number(extra.bank));
+    if (Number(extra.rep) > cl.rep) cl.rep = Math.round(Number(extra.rep));
+    if (Number(extra.lvl) > cl.lvl) cl.lvl = Math.round(Number(extra.lvl));
+  }
+  cl.members.set(c.ukey, { ukey: c.ukey, id: c.id, nick: c.nick || 'RACER', lvl: c.lvl || 1, on: true });
+  c.clan = tag;
+  c.clanCol = cl.col;
+  scheduleClansSave();
+  return cl;
+}
+
+function broadcastGlobal(payload) {
+  const raw = JSON.stringify(payload);
+  for (const cl of clients.values()) {
+    if (cl.ws && cl.ws.readyState === 1) {
+      try { cl.ws.send(raw); } catch {}
+    }
+  }
+}
+
 const friendsDB = new Map();      // userKey -> { friends: Set, incoming: Map, meta: {} }
 const challenges = new Map();     // chalId -> chalObj
 const raceRooms = new Map();      // raceId -> raceObj
@@ -168,6 +313,7 @@ function applyProfileFields(c, msg) {
     c.ukey = newKey;
     byUserKey.set(c.ukey, c.id);
   }
+  if (c.clan) ensureClanRecordForPlayer(c, { tag: c.clan, name: msg.clanName, col: c.clanCol, bank: msg.clanBank, rep: msg.clanRep, lvl: msg.clanLvl });
   updateLeaderboardEntry(c);
 }
 
@@ -210,12 +356,8 @@ function flushPresence() {
     players.push(publicProfile(c));
     byLoc[c.loc || 0] = (byLoc[c.loc || 0] || 0) + 1;
   }
-  const clanList = [...clans.values()].map(cl => ({
-    tag: cl.tag, name: cl.name, col: cl.col, lvl: cl.lvl,
-    bank: cl.bank, rep: cl.rep, leader: cl.leader,
-    members: [...cl.members.values()]
-  }));
-  const msg = JSON.stringify({ t: 'world', players, byLoc, totalOnline: clients.size, clans: clanList });
+  const clanList = buildClanList();
+  const msg = JSON.stringify({ t: 'world', players, byLoc, totalOnline: clients.size, clans: clanList, territories: getTerritoriesObj() });
   for (const c of clients.values()) {
     if (c.ws.readyState === 1) {
       try { c.ws.send(msg); } catch {}
@@ -354,39 +496,77 @@ setInterval(() => {
   }
 }, 500);
 
-// ===== ГОНКИ 1 НА 1 =====
+// ===== ГОНКИ 1 НА 1 (НАДЁЖНЫЙ СТАРТ ДЛЯ ОБОИХ ИГРОКОВ С UKEY-РЕЗЕРВОМ И ACK-ПОВТОРОМ) =====
+function resolveLiveClient(connId, ukey) {
+  let cl = connId ? clients.get(connId) : null;
+  if (cl && cl.ws && cl.ws.readyState === 1) return cl;
+  if (ukey) {
+    const cid = byUserKey.get(ukey);
+    cl = cid ? clients.get(cid) : null;
+    if (cl && cl.ws && cl.ws.readyState === 1) return cl;
+  }
+  return null;
+}
+
 function startRaceRoom(a, b, opts) {
   const roomId = 'r_' + (nextId++);
-  const startAt = Date.now() + 1600;
+  const startAt = Date.now() + 1700;
   const actualCarA = Math.max(0, Number(a.car) || 0);
   const actualCarB = Math.max(0, Number(b.car) || 0);
+  const safeDk = Math.max(0, Math.min(7, Number(opts.dk) || 0));
+
+  const profA = publicProfile(a);
+  const profB = publicProfile(b);
+
+  const payloadA = {
+    t: 'race_start', roomId, startAt, srvTs: Date.now(),
+    dk: safeDk, dist: opts.dist === 804 ? 804 : 402, wet: opts.wet ? 1 : 0,
+    wagerType: opts.wagerType || 'cash', wagerAmt: Math.max(0, Number(opts.wagerAmt) || 0),
+    myCar: actualCarA, opp: { ...profB, car: actualCarB }
+  };
+  const payloadB = {
+    t: 'race_start', roomId, startAt, srvTs: Date.now(),
+    dk: safeDk, dist: opts.dist === 804 ? 804 : 402, wet: opts.wet ? 1 : 0,
+    wagerType: opts.wagerType || 'cash', wagerAmt: Math.max(0, Number(opts.wagerAmt) || 0),
+    myCar: actualCarB, opp: { ...profA, car: actualCarA }
+  };
 
   const race = {
-    id: roomId, a: a.id, b: b.id,
-    dk: opts.dk || 0, dist: opts.dist || 402, wet: opts.wet ? 1 : 0,
-    wagerType: opts.wagerType || 'cash', wagerAmt: Math.max(0, Number(opts.wagerAmt) || 0),
+    id: roomId, a: a.id, b: b.id, aUkey: a.ukey, bUkey: b.ukey,
+    dk: safeDk, dist: payloadA.dist, wet: payloadA.wet,
+    wagerType: payloadA.wagerType, wagerAmt: payloadA.wagerAmt,
     carA: actualCarA, carB: actualCarB,
+    payloadA, payloadB, ack: {},
     fin: {}, resolved: false, startAt
   };
   raceRooms.set(roomId, race);
   a.raceId = roomId; b.raceId = roomId;
   a.status = 'race'; b.status = 'race';
 
-  const profA = publicProfile(a);
-  const profB = publicProfile(b);
+  send(a.ws, payloadA);
+  send(b.ws, payloadB);
 
-  send(a.ws, {
-    t: 'race_start', roomId, startAt, srvTs: Date.now(),
-    dk: race.dk, dist: race.dist, wet: race.wet,
-    wagerType: race.wagerType, wagerAmt: race.wagerAmt,
-    myCar: actualCarA, opp: { ...profB, car: actualCarB }
+  // Повторная доставка race_start тем, кто ещё не подтвердил старт (чинит баг «не зашёл тот, кто кинул вызов»)
+  [650, 1350].forEach(delay => {
+    setTimeout(() => {
+      if (race.resolved) return;
+      if (!race.ack.a) {
+        const liveA = resolveLiveClient(race.a, race.aUkey);
+        if (liveA) {
+          race.a = liveA.id; liveA.raceId = roomId; liveA.status = 'race';
+          send(liveA.ws, { ...race.payloadA, srvTs: Date.now(), retry: 1 });
+        }
+      }
+      if (!race.ack.b) {
+        const liveB = resolveLiveClient(race.b, race.bUkey);
+        if (liveB) {
+          race.b = liveB.id; liveB.raceId = roomId; liveB.status = 'race';
+          send(liveB.ws, { ...race.payloadB, srvTs: Date.now(), retry: 1 });
+        }
+      }
+    }, delay);
   });
-  send(b.ws, {
-    t: 'race_start', roomId, startAt, srvTs: Date.now(),
-    dk: race.dk, dist: race.dist, wet: race.wet,
-    wagerType: race.wagerType, wagerAmt: race.wagerAmt,
-    myCar: actualCarB, opp: { ...profA, car: actualCarA }
-  });
+
   broadcastPresence();
 }
 
@@ -395,8 +575,8 @@ function finalizeRace(race, forfeitId = null) {
   race.resolved = true;
   clearTimeout(race.timer);
 
-  const ca = clients.get(race.a);
-  const cb = clients.get(race.b);
+  const ca = resolveLiveClient(race.a, race.aUkey) || clients.get(race.a);
+  const cb = resolveLiveClient(race.b, race.bUkey) || clients.get(race.b);
   let tA = race.fin[race.a] || 999;
   let tB = race.fin[race.b] || 999;
   if (forfeitId === race.a) tA = 9999;
@@ -474,7 +654,9 @@ wss.on('connection', (ws, req) => {
 
     if (msg.t === 'rstate' && c.raceId) {
       const race = raceRooms.get(c.raceId); if (!race) return;
-      const opp = clients.get(race.a === c.id ? race.b : race.a);
+      const isA = race.a === c.id || race.aUkey === c.ukey;
+      if (isA) { race.a = c.id; race.ack.a = true; } else { race.b = c.id; race.ack.b = true; }
+      const opp = isA ? resolveLiveClient(race.b, race.bUkey) : resolveLiveClient(race.a, race.aUkey);
       if (opp && opp.ws.readyState === 1) {
         try { opp.ws.send(JSON.stringify({ t: 'rstate', s: msg.s, srvTs: Date.now() })); } catch {}
       }
@@ -500,6 +682,7 @@ wss.on('connection', (ws, req) => {
         const saved = cloudSaves.get(c.ukey);
         if (saved) send(ws, { t: 'cloud_data', save: saved });
         send(ws, buildLeaderboardPayload());
+        send(ws, { t: 'terr_sync', territories: getTerritoriesObj(), clans: buildClanList() });
         pushFriends(c);
         notifyFriendsOf(c);
       }
@@ -570,15 +753,90 @@ wss.on('connection', (ws, req) => {
       return;
     }
 
+    if (msg.t === 'race_ack') {
+      const rid = msg.roomId || c.raceId;
+      const race = rid ? raceRooms.get(rid) : null;
+      if (race) {
+        if (race.a === c.id || race.aUkey === c.ukey) { race.a = c.id; race.ack.a = true; c.raceId = race.id; }
+        if (race.b === c.id || race.bUkey === c.ukey) { race.b = c.id; race.ack.b = true; c.raceId = race.id; }
+      }
+      return;
+    }
+
+    if (msg.t === 'terr_req') {
+      send(ws, { t: 'terr_sync', territories: getTerritoriesObj(), clans: buildClanList() });
+      return;
+    }
+
+    if (msg.t === 'terr_claim') {
+      if (msg.profile) applyProfileFields(c, msg.profile);
+      const dk = Number(msg.dk);
+      if (!Number.isInteger(dk) || dk < 0 || dk > 7) return;
+      if (!c.ukey || c.ukey.startsWith('tmp_')) return;
+      const prev = territories.get(dk);
+      const rec = {
+        dk,
+        ownerKey: c.ukey,
+        ownerNick: c.nick || 'RACER',
+        ownerClan: c.clan || '',
+        ownerClanCol: c.clanCol || '#465066',
+        hp: Math.max(80, Math.round(Number(msg.hp) || c.hp || 150)),
+        bestTime: +(Math.max(2.5, Math.min(45, Number(msg.time) || 12.5))).toFixed(3),
+        car: Math.max(0, Number(msg.car ?? c.car) || 0),
+        col: Number(msg.col ?? c.col) || 0,
+        capturedAt: Date.now()
+      };
+      territories.set(dk, rec);
+      scheduleTerrSave();
+
+      if (c.clan) {
+        const cl = ensureClanRecordForPlayer(c, { tag: c.clan, col: c.clanCol });
+        if (cl) { cl.rep = (cl.rep || 0) + 30; scheduleClansSave(); }
+      }
+      if (prev && prev.ownerKey && prev.ownerKey !== c.ukey) {
+        const prevC = resolveLiveClient(null, prev.ownerKey);
+        if (prevC) {
+          send(prevC.ws, { t: 'toast', msg: `⚔ ${c.nick} ОТЖАЛ У ТЕБЯ РАЙОН #${dk + 1}!` });
+        }
+      }
+      broadcastGlobal({
+        t: 'terr_sync',
+        territories: getTerritoriesObj(),
+        clans: buildClanList(),
+        event: { dk, nick: c.nick, clan: c.clan || '', prevNick: prev?.ownerNick || '' }
+      });
+      broadcastPresence();
+      return;
+    }
+
+    if (msg.t === 'clan_sync') {
+      if (msg.tag) {
+        ensureClanRecordForPlayer(c, {
+          tag: msg.tag, name: msg.name, col: msg.col,
+          bank: msg.bank, rep: msg.rep, lvl: msg.lvl
+        });
+        broadcastGlobal({ t: 'clan_lb', clans: buildClanList() });
+        broadcastPresence();
+      }
+      return;
+    }
+
+    if (msg.t === 'clan_lb_req') {
+      send(ws, { t: 'clan_lb', clans: buildClanList(), territories: getTerritoriesObj() });
+      return;
+    }
+
     if (msg.t === 'chal') {
       if (msg.profile) applyProfileFields(c, msg.profile);
-      const target = clients.get(msg.to) || (byUserKey.get(msg.to) ? clients.get(byUserKey.get(msg.to)) : null);
-      if (!target || target.id === c.id) { send(ws, { t: 'toast', msg: 'ИГРОК СЕЙЧАС НЕ В СЕТИ' }); return; }
+      if (c.raceId && !raceRooms.has(c.raceId)) c.raceId = null;
+      const target = resolveLiveClient(msg.to, msg.to) || (byUserKey.get(msg.to) ? resolveLiveClient(byUserKey.get(msg.to), msg.to) : null);
+      if (!target || target.id === c.id || target.ukey === c.ukey) { send(ws, { t: 'toast', msg: 'ИГРОК СЕЙЧАС НЕ В СЕТИ' }); return; }
+      if (target.raceId && !raceRooms.has(target.raceId)) target.raceId = null;
       if (target.raceId) { send(ws, { t: 'toast', msg: 'ИГРОК УЖЕ В ЗАЕЗДЕ' }); return; }
       const chId = 'ch_' + (nextId++);
       const ch = {
-        id: chId, from: c.id, to: target.id,
-        dk: Number(msg.dk) || 0, dist: Number(msg.dist) === 804 ? 804 : 402, wet: msg.wet ? 1 : 0,
+        id: chId, from: c.id, fromUkey: c.ukey, to: target.id, toUkey: target.ukey,
+        dk: Math.max(0, Math.min(7, Number(msg.dk) || 0)), dist: Number(msg.dist) === 804 ? 804 : 402, wet: msg.wet ? 1 : 0,
         wagerType: msg.wagerType === 'car' ? 'car' : 'cash',
         wagerAmt: Math.max(0, Math.round(Number(msg.wagerAmt) || 0)),
         ts: Date.now()
@@ -593,11 +851,13 @@ wss.on('connection', (ws, req) => {
     if (msg.t === 'chal_rep') {
       if (msg.profile) applyProfileFields(c, msg.profile);
       const ch = challenges.get(msg.id);
-      if (!ch || ch.to !== c.id) return;
+      if (!ch || (ch.to !== c.id && ch.toUkey !== c.ukey)) return;
       challenges.delete(ch.id);
-      const fromC = clients.get(ch.from);
+      const fromC = resolveLiveClient(ch.from, ch.fromUkey);
       if (!fromC) { send(ws, { t: 'toast', msg: 'СОПЕРНИК ВЫШЕЛ ИЗ СЕТИ' }); return; }
       if (!msg.ok) { send(fromC.ws, { t: 'toast', msg: c.nick + ' ОТКЛОНИЛ ВЫЗОВ' }); return; }
+      if (fromC.raceId && !raceRooms.has(fromC.raceId)) fromC.raceId = null;
+      if (c.raceId && !raceRooms.has(c.raceId)) c.raceId = null;
       leaveCoopRoom(fromC);
       leaveCoopRoom(c);
       startRaceRoom(fromC, c, ch);
@@ -701,24 +961,42 @@ wss.on('connection', (ws, req) => {
     if (msg.t === 'clan_act') {
       const a = msg.act;
       if (a === 'create' && msg.tag && msg.name) {
-        const tag = String(msg.tag).toUpperCase().slice(0, 4);
+        const tag = String(msg.tag).toUpperCase().slice(0, 5);
         if (!clans.has(tag)) {
-          const cl = { tag, name: String(msg.name).slice(0, 18), col: msg.col || '#9e2634', lvl: 1, bank: 0, rep: 0, leader: c.id, members: new Map(), chat: [] };
-          cl.members.set(c.id, { id: c.id, nick: c.nick, lvl: c.lvl, on: true });
+          const cl = { tag, name: String(msg.name).slice(0, 20), col: msg.col || '#9e2634', lvl: 1, bank: 0, rep: 0, leader: c.ukey, leaderNick: c.nick, members: new Map(), chat: [] };
+          cl.members.set(c.ukey, { ukey: c.ukey, id: c.id, nick: c.nick, lvl: c.lvl, on: true });
           clans.set(tag, cl); c.clan = tag; c.clanCol = cl.col;
+          scheduleClansSave();
           updateLeaderboardEntry(c);
           send(ws, { t: 'clan_joined', clan: { tag: cl.tag, name: cl.name, col: cl.col, lvl: cl.lvl, bank: cl.bank, rep: cl.rep, leader: cl.leader, members: [...cl.members.values()] } });
+          broadcastGlobal({ t: 'clan_lb', clans: buildClanList() });
           broadcastPresence();
         }
-      } else if (a === 'join' && msg.tag && clans.has(msg.tag)) {
-        const cl = clans.get(msg.tag); cl.members.set(c.id, { id: c.id, nick: c.nick, lvl: c.lvl, on: true }); c.clan = cl.tag; c.clanCol = cl.col;
-        updateLeaderboardEntry(c);
-        send(ws, { t: 'clan_joined', clan: { tag: cl.tag, name: cl.name, col: cl.col, lvl: cl.lvl, bank: cl.bank, rep: cl.rep, leader: cl.leader, members: [...cl.members.values()] } });
-        broadcastPresence();
+      } else if (a === 'join' && msg.tag) {
+        const tag = String(msg.tag).toUpperCase().slice(0, 5);
+        if (clans.has(tag)) {
+          const cl = clans.get(tag);
+          cl.members.set(c.ukey, { ukey: c.ukey, id: c.id, nick: c.nick, lvl: c.lvl, on: true });
+          c.clan = cl.tag; c.clanCol = cl.col;
+          scheduleClansSave();
+          updateLeaderboardEntry(c);
+          send(ws, { t: 'clan_joined', clan: { tag: cl.tag, name: cl.name, col: cl.col, lvl: cl.lvl, bank: cl.bank, rep: cl.rep, leader: cl.leader, members: [...cl.members.values()] } });
+          broadcastGlobal({ t: 'clan_lb', clans: buildClanList() });
+          broadcastPresence();
+        }
       } else if (a === 'leave' && c.clan && clans.has(c.clan)) {
-        clans.get(c.clan).members.delete(c.id); c.clan = ''; updateLeaderboardEntry(c); broadcastPresence();
+        const cl = clans.get(c.clan);
+        cl.members.delete(c.ukey); cl.members.delete(c.id);
+        c.clan = '';
+        scheduleClansSave();
+        updateLeaderboardEntry(c);
+        broadcastGlobal({ t: 'clan_lb', clans: buildClanList() });
+        broadcastPresence();
       } else if (a === 'donate' && c.clan && clans.has(c.clan)) {
-        const cl = clans.get(c.clan); cl.bank += Math.max(0, Number(msg.amt) || 0); cl.rep += 8; broadcastPresence();
+        const cl = clans.get(c.clan); cl.bank += Math.max(0, Number(msg.amt) || 0); cl.rep += 8;
+        scheduleClansSave();
+        broadcastGlobal({ t: 'clan_lb', clans: buildClanList() });
+        broadcastPresence();
       }
       return;
     }
@@ -726,7 +1004,7 @@ wss.on('connection', (ws, req) => {
     if (msg.t === 'clan_chat' && c.clan && clans.has(c.clan)) {
       const cl = clans.get(c.clan), item = { nick: c.nick, txt: String(msg.txt || '').slice(0, 120), ts: Date.now() };
       cl.chat.push(item); if (cl.chat.length > 40) cl.chat.shift();
-      for (const cid of cl.members.keys()) { const mc = clients.get(cid); if (mc) send(mc.ws, { t: 'clan_chat', item }); }
+      for (const [mk, mv] of cl.members.entries()) { const mc = resolveLiveClient(mv?.id || mk, mk); if (mc) send(mc.ws, { t: 'clan_chat', item }); } scheduleClansSave();
       return;
     }
 
