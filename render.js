@@ -1489,6 +1489,10 @@
       const tTxt = `LV${lvl()} · ★${S.rep} · ●${onl}${pingStr}`;
       if (tTxt !== lastTroTxt) { lastTroTxt = tTxt; const el = $('#tro'); if (el) el.textContent = tTxt; }
 
+      if (window.__ND_UG_OPEN) {
+        window.NDShaders?.hide(cv);
+        return;
+      }
       if (RT.mode === 'map' && !RT.garOpen) {
         if (cv.width > 2 || cv.height > 2) { cv.width = 1; cv.height = 1; }
         window.NDShaders?.hide(cv);
@@ -1784,10 +1788,13 @@
     if (e.pointerId === RT.jy.id) RT.jy = { on: false, id: -1, x0: 0, y0: 0, x: 0, y: 0 };
   }));
 
-  // ===== ОТДЕЛЬНАЯ ЛОКАЦИЯ: ПОДПОЛЬНАЯ МАСТЕРСКАЯ И СВАЛКА =====
-  function drawUndergroundStage(targetCtx, w, h) {
-    if (!targetCtx || !w || !h) return;
-    const x = targetCtx;
+  // ===== ОТДЕЛЬНАЯ ЛОКАЦИЯ: ПОДПОЛЬНАЯ МАСТЕРСКАЯ И СВАЛКА (С ОФФСКРИН-КЭШЕМ) =====
+  let ugBgCache = null, ugBgKey = '';
+  function buildUndergroundBg(w, h) {
+    const oc = document.createElement('canvas');
+    oc.width = Math.max(1, Math.round(w));
+    oc.height = Math.max(1, Math.round(h));
+    const x = oc.getContext('2d');
     const flY = h * 0.74;
 
     // 1. Тёмный бетонный бункер и ржавые гофростены
@@ -1866,6 +1873,20 @@
     x.fillStyle = '#07080c'; rrect(x, w * 0.24, flY + 8, w * 0.52, h * 0.12, 4); x.fill();
     x.strokeStyle = 'rgba(245, 158, 11, 0.45)'; x.lineWidth = 1.3; x.stroke();
 
+    return oc;
+  }
+
+  function drawUndergroundStage(targetCtx, w, h) {
+    if (!targetCtx || !w || !h) return;
+    const x = targetCtx;
+    const key = Math.round(w) + '_' + Math.round(h);
+    if (!ugBgCache || ugBgKey !== key) {
+      ugBgCache = buildUndergroundBg(w, h);
+      ugBgKey = key;
+    }
+    x.clearRect(0, 0, w, h);
+    x.drawImage(ugBgCache, 0, 0, w, h);
+
     // Отрисовка текущей машины игрока внутри подпольного бокса!
     const q = st(S.cur);
     const sp = sprite(S.cur, q.c, q.ext, true, q.stickers, q.vinyl);
@@ -1895,7 +1916,7 @@
     // Плашка названия авто и статус чипа
     x.fillStyle = 'rgba(10,8,12,0.86)'; rrect(x, 8, 8, Math.min(w - 110, 210), 22, 5); x.fill();
     x.fillStyle = '#f8fafc'; x.font = '700 10px "JetBrains Mono",monospace'; x.textAlign = 'left'; x.textBaseline = 'middle';
-    x.fillText((CARS[S.cur]?.n || 'Авто') + (q.chipped === 1 ? ' [CHIP]' : ''), 14, 19);
+    x.fillText((CARS[S.cur]?.n || 'Авто') + (q.ugBonusHp ? ' [+' + q.ugBonusHp + ']' : '') + (q.chipped === 1 ? ' [CHIP]' : ''), 14, 19);
     drawPlateCanvas(x, w - 98, 9, q.plate, 0.92);
   }
 
