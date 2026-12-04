@@ -206,148 +206,70 @@
   // 3. СИСТЕМА ДОМОВ, РАЙОН ДОМОВ (160 ПРОНУМЕРОВАННЫХ УЧАСТКОВ) И ГАРАЖ
   // =========================================================================
   const HOME_CLASSES = {
-    apt:     { id: 'apt',     label: 'Квартира', baseSlots: 2,  maxSlots: 4,  slotUpgradeCost: 18000,  workshopCost: 85000,  theme: 'box' },
-    house:   { id: 'house',   label: 'Дом',      baseSlots: 6,  maxSlots: 12, slotUpgradeCost: 65000,  workshopCost: 190000, theme: 'loft' },
-    mansion: { id: 'mansion', label: 'Особняк',  baseSlots: 16, maxSlots: 40, slotUpgradeCost: 220000, workshopCost: 0,      theme: 'bunker', hasBuiltInWorkshop: true }
+    econ:      { id: 'econ',      label: 'Эконом',    baseSlots: 2,  maxSlots: 4,  slotUpgradeCost: 18000,  workshopCost: 85000,  theme: 'box' },
+    townhouse: { id: 'townhouse', label: 'Таунхаус',  baseSlots: 5,  maxSlots: 9,  slotUpgradeCost: 48000,  workshopCost: 165000, theme: 'loft' },
+    loft:      { id: 'loft',      label: 'Лофт',      baseSlots: 8,  maxSlots: 14, slotUpgradeCost: 85000,  workshopCost: 260000, theme: 'loft' },
+    cottage:   { id: 'cottage',   label: 'Коттедж',   baseSlots: 12, maxSlots: 20, slotUpgradeCost: 140000, workshopCost: 360000, theme: 'club' },
+    penthouse: { id: 'penthouse', label: 'Пентхаус',  baseSlots: 18, maxSlots: 30, slotUpgradeCost: 240000, workshopCost: 0,      theme: 'club',   hasBuiltInWorkshop: true },
+    mansion:   { id: 'mansion',   label: 'Особняк',   baseSlots: 24, maxSlots: 40, slotUpgradeCost: 360000, workshopCost: 0,      theme: 'bunker', hasBuiltInWorkshop: true }
   };
 
-  const HOMES = [
-    {
-      id: 'apt_1',
-      plotNo: 1,
-      cls: 'apt',
-      clsLabel: 'Квартира',
-      name: 'Однушка · Центр, д. 1',
-      short: 'Однушка · д. 1',
-      dk: 0,
-      cost: 0,
-      baseSlots: 2,
-      maxSlots: 4,
-      slotUpgradeCost: 18000,
-      hasBuiltInWorkshop: false,
-      workshopCost: 85000,
-      theme: 'box',
-      roomStyle: 'apt',
-      desc: 'Стартовая однокомнатная квартира. Двор на 2 машины, мастерская находится в городе.'
-    },
-    {
-      id: 'house_14',
-      plotNo: 14,
-      cls: 'house',
-      clsLabel: 'Дом',
-      name: 'Таунхаус · Стрит, уч. 14',
-      short: 'Таунхаус · уч. 14',
-      dk: 3,
-      cost: 185000,
-      baseSlots: 6,
-      maxSlots: 10,
-      slotUpgradeCost: 55000,
-      hasBuiltInWorkshop: false,
-      workshopCost: 185000,
-      theme: 'loft',
-      roomStyle: 'town',
-      desc: 'Двухэтажный дом с крытым тёплым боксом на 6 машин и площадкой под подъёмник.'
-    },
-    {
-      id: 'house_42',
-      plotNo: 42,
-      cls: 'house',
-      clsLabel: 'Дом',
-      name: 'Лофт-резиденция · уч. 42',
-      short: 'Лофт · уч. 42',
-      dk: 4,
-      cost: 540000,
-      baseSlots: 10,
-      maxSlots: 16,
-      slotUpgradeCost: 95000,
-      hasBuiltInWorkshop: false,
-      workshopCost: 290000,
-      theme: 'loft',
-      roomStyle: 'loft',
-      desc: 'Индустриальный лофт с ангаром на 10 автомобилей и видом на ночной порт.'
-    },
-    {
-      id: 'mansion_108',
-      plotNo: 108,
-      cls: 'mansion',
-      clsLabel: 'Особняк',
-      name: 'Коттедж Побережья · уч. 108',
-      short: 'Коттедж · уч. 108',
-      dk: 6,
-      cost: 1850000,
-      baseSlots: 16,
-      maxSlots: 24,
-      slotUpgradeCost: 195000,
-      hasBuiltInWorkshop: false,
-      workshopCost: 460000,
-      theme: 'club',
-      roomStyle: 'villa',
-      desc: 'Панорамный особняк со стеклянным шоурумом и подземным паркингом.'
-    },
-    {
-      id: 'mansion_155',
-      plotNo: 155,
-      cls: 'mansion',
-      clsLabel: 'Особняк',
-      name: 'Особняк Синдиката · уч. 155',
-      short: 'Особняк · уч. 155',
-      dk: 6,
-      cost: 6500000,
-      baseSlots: 24,
-      maxSlots: 40,
-      slotUpgradeCost: 380000,
-      hasBuiltInWorkshop: true,
-      workshopCost: 0,
-      theme: 'bunker',
-      roomStyle: 'mansion',
-      desc: 'Закрытая резиденция с подземным паркингом и встроенной про-мастерской.'
-    }
-  ];
+  // 18 просторных проработанных участков 6 разных архитектур в 2.5D Жилом районе
+  const DISTRICT_PLOTS = [
+    // Квартал Эконом (левая сторона, ул. Тихая)
+    { id: 'apt_1',    plotNo: 1,  cls: 'econ',      clsLabel: 'Эконом',   name: 'Однушка · ул. Тихая, д. 1',       short: 'Однушка · д. 1',   street: 'ул. Тихая',          dk: 0, cost: 0,        x: 340,  y: 340,  facing: 's', desc: 'Стартовая однушка с металлическим гаражом во дворе.' },
+    { id: 'plot_2',   plotNo: 2,  cls: 'econ',      clsLabel: 'Эконом',   name: 'Эконом-блок · ул. Тихая, д. 2',   short: 'Эконом · д. 2',    street: 'ул. Тихая',          dk: 0, cost: 75000,    x: 680,  y: 340,  facing: 's', desc: 'Уютная панелька с расширенной парковкой на 4 авто.' },
+    { id: 'plot_3',   plotNo: 3,  cls: 'econ',      clsLabel: 'Эконом',   name: 'Эконом-блок · ул. Тихая, д. 3',   short: 'Эконом · д. 3',    street: 'ул. Тихая',          dk: 0, cost: 92000,    x: 340,  y: 780,  facing: 'n', desc: 'Кирпичный дом эконом-класса рядом со сквером.' },
 
-  // Генерация 160 пронумерованных участков для Района домов (Часть 4)
-  function buildHousingDistrictPlots(total = 160) {
-    const plots = [];
-    const streets = ['Северный проезд', 'Каштановая аллея', 'Береговая улица', 'Линия Синдиката', 'Парковый бульвар'];
-    for (let i = 1; i <= total; i++) {
-      const tier = i <= 60 ? 'apt' : (i <= 125 ? 'house' : 'mansion');
-      const cfg = HOME_CLASSES[tier];
-      const baseCost = tier === 'apt'
-        ? (65000 + (i % 15) * 6500)
-        : (tier === 'house' ? (240000 + ((i - 60) % 20) * 18000) : (1650000 + ((i - 125) % 15) * 240000));
-      const col = (i - 1) % 16;
-      const row = Math.floor((i - 1) / 16);
-      plots.push({
-        id: 'plot_' + i,
-        plotNo: i,
-        cls: tier,
-        clsLabel: cfg.label,
-        name: `${cfg.label} №${i}`,
-        short: `${cfg.label} №${i}`,
-        street: streets[row % streets.length],
-        dk: 6,
-        gx: col,
-        gy: row,
-        cost: baseCost,
-        baseSlots: cfg.baseSlots,
-        maxSlots: cfg.maxSlots,
-        slotUpgradeCost: cfg.slotUpgradeCost,
-        workshopCost: cfg.workshopCost,
-        hasBuiltInWorkshop: !!cfg.hasBuiltInWorkshop,
-        theme: cfg.theme,
-        roomStyle: tier === 'apt' ? 'apt' : (tier === 'house' ? 'town' : 'mansion')
-      });
-    }
-    return plots;
-  }
+    // Квартал Таунхаусов (ул. Каштановая)
+    { id: 'house_14', plotNo: 4,  cls: 'townhouse', clsLabel: 'Таунхаус', name: 'Таунхаус · Каштановая, д. 4',     short: 'Таунхаус · д. 4',  street: 'Каштановая аллея',   dk: 3, cost: 185000,   x: 680,  y: 780,  facing: 'n', desc: 'Кирпичный двухэтажный дом с крытым гаражом и двором.' },
+    { id: 'plot_5',   plotNo: 5,  cls: 'townhouse', clsLabel: 'Таунхаус', name: 'Таунхаус · Каштановая, д. 5',     short: 'Таунхаус · д. 5',  street: 'Каштановая аллея',   dk: 3, cost: 220000,   x: 340,  y: 1180, facing: 's', desc: 'Таунхаус с зелёным газоном и тёплым боксом.' },
+    { id: 'plot_6',   plotNo: 6,  cls: 'townhouse', clsLabel: 'Таунхаус', name: 'Таунхаус · Каштановая, д. 6',     short: 'Таунхаус · д. 6',  street: 'Каштановая аллея',   dk: 3, cost: 265000,   x: 680,  y: 1180, facing: 's', desc: 'Угловой таунхаус с видом на парк и пруд.' },
 
-  const DISTRICT_PLOTS = buildHousingDistrictPlots(160);
+    // Квартал Лофтов (Индустриальный бульвар, центр-север)
+    { id: 'house_42', plotNo: 7,  cls: 'loft',      clsLabel: 'Лофт',     name: 'Лофт-резиденция · уч. 7',         short: 'Лофт · уч. 7',     street: 'Бульвар Мастеров',   dk: 4, cost: 540000,   x: 1140, y: 340,  facing: 's', desc: 'Стильный лофт с панорамными окнами и террасой на крыше.' },
+    { id: 'plot_8',   plotNo: 8,  cls: 'loft',      clsLabel: 'Лофт',     name: 'Лофт-ангар · уч. 8',              short: 'Лофт · уч. 8',     street: 'Бульвар Мастеров',   dk: 4, cost: 680000,   x: 1520, y: 340,  facing: 's', desc: 'Двухуровневый лофт с широким гаражом-боксом.' },
+    { id: 'plot_9',   plotNo: 9,  cls: 'loft',      clsLabel: 'Лофт',     name: 'Студия-лофт · уч. 9',             short: 'Лофт · уч. 9',     street: 'Бульвар Мастеров',   dk: 4, cost: 790000,   x: 1140, y: 1180, facing: 's', desc: 'Современный лофт у центрального фонтана.' },
+
+    // Квартал Коттеджей (Береговой проезд)
+    { id: 'plot_10',  plotNo: 10, cls: 'cottage',   clsLabel: 'Коттедж',  name: 'Коттедж у пруда · уч. 10',        short: 'Коттедж · уч. 10', street: 'Береговой проезд',   dk: 6, cost: 1350000,  x: 1520, y: 1180, facing: 's', desc: 'Светлый загородный дом с эркером, садом и двойным гаражом.' },
+    { id: 'mansion_108', plotNo: 11, cls: 'cottage', clsLabel: 'Коттедж', name: 'Коттедж Побережья · уч. 11',      short: 'Коттедж · уч. 11', street: 'Береговой проезд',   dk: 6, cost: 1750000,  x: 1960, y: 340,  facing: 's', desc: 'Просторный коттедж с беседкой и подсветкой двора.' },
+    { id: 'plot_12',  plotNo: 12, cls: 'cottage',   clsLabel: 'Коттедж',  name: 'Загородная вилла · уч. 12',       short: 'Коттедж · уч. 12', street: 'Береговой проезд',   dk: 6, cost: 2150000,  x: 2340, y: 340,  facing: 's', desc: 'Коттедж с просторной площадкой на 12 автомобилей.' },
+
+    // Квартал Пентхаусов (Башни Сити, правый фланг)
+    { id: 'plot_13',  plotNo: 13, cls: 'penthouse', clsLabel: 'Пентхаус', name: 'Пентхаус «Аврора» · д. 13',       short: 'Пентхаус · д. 13', street: 'Проспект Высоток',   dk: 6, cost: 3400000,  x: 1960, y: 780,  facing: 'n', desc: 'Стеклянная башня с пентхаусом, крышной площадкой и мастерской.' },
+    { id: 'plot_14',  plotNo: 14, cls: 'penthouse', clsLabel: 'Пентхаус', name: 'Пентхаус «Зенит» · д. 14',        short: 'Пентхаус · д. 14', street: 'Проспект Высоток',   dk: 6, cost: 4200000,  x: 2340, y: 780,  facing: 'n', desc: 'Высотный пентхаус с панорамным лифтом для авто и мастерской.' },
+
+    // Линия Особняков (Юго-восток, элитная аллея с бассейнами)
+    { id: 'plot_15',  plotNo: 15, cls: 'mansion',   clsLabel: 'Особняк',  name: 'Резиденция «Золотой Берег» · 15', short: 'Особняк · уч. 15', street: 'Аллея Особняков',    dk: 6, cost: 5800000,  x: 1960, y: 1180, facing: 's', desc: 'Элитная вилла с подсвеченным бассейном и шоурум-гаражом.' },
+    { id: 'mansion_155', plotNo: 16, cls: 'mansion', clsLabel: 'Особняк', name: 'Особняк Синдиката · уч. 16',      short: 'Особняк · уч. 16', street: 'Аллея Особняков',    dk: 6, cost: 8500000,  x: 2340, y: 1180, facing: 's', desc: 'Флагманская резиденция с двумя крыльями, бассейном и про-мастерской.' }
+  ].map(p => {
+    const cfg = HOME_CLASSES[p.cls] || HOME_CLASSES.econ;
+    return {
+      ...p,
+      baseSlots: cfg.baseSlots,
+      maxSlots: cfg.maxSlots,
+      slotUpgradeCost: cfg.slotUpgradeCost,
+      workshopCost: cfg.workshopCost,
+      hasBuiltInWorkshop: !!cfg.hasBuiltInWorkshop,
+      theme: cfg.theme,
+      roomStyle: p.cls === 'econ' ? 'apt' : (p.cls === 'townhouse' ? 'town' : (p.cls === 'loft' ? 'loft' : (p.cls === 'cottage' || p.cls === 'penthouse' ? 'villa' : 'mansion')))
+    };
+  });
+
+  const HOMES = DISTRICT_PLOTS.slice(0);
 
   function getHomeById(id) {
-    if (!id) return HOMES[0];
-    const preset = HOMES.find(h => h.id === id);
-    if (preset) return preset;
-    const plot = DISTRICT_PLOTS.find(p => p.id === id);
-    return plot || HOMES[0];
+    if (!id) return DISTRICT_PLOTS[0];
+    const direct = DISTRICT_PLOTS.find(h => h.id === id);
+    if (direct) return direct;
+    // Обратная совместимость со старыми plot_N сохранениями
+    const m = String(id).match(/^plot_(\d+)$/);
+    if (m) {
+      const idx = Math.max(0, Math.min(DISTRICT_PLOTS.length - 1, (Number(m[1]) - 1) % DISTRICT_PLOTS.length));
+      return DISTRICT_PLOTS[idx];
+    }
+    return DISTRICT_PLOTS[0];
   }
 
   // Строгая ёмкость гаража дома: счётчик занятых мест НИКОГДА не превышает вместимость (нет бага 94/40!)
