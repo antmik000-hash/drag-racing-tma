@@ -20,7 +20,7 @@
   const { COL, CARS, DIST, GARAGE_THEMES = [], trackElevation, trackGripAt } = DATA;
 
   let lowQuality = !!S.set?.lowQ;
-  const getMaxDpr = () => (lowQuality ? 1.5 : 3.0);
+  const getMaxDpr = () => (lowQuality ? 1.0 : 1.5);
 
   function rrect(ctx, x, y, w, h, r) {
     const rr = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
@@ -1660,14 +1660,8 @@
         return;
       } else if (RT.mode === 'city') {
         window.NDCity?.draw(m, w, h);
-        const c = RT.C, dk = RT.cityLoc || 0, q = st(S.cur);
-        const sp = c ? Math.hypot(c.vx, c.vy) : 0;
-        shU = {
-          time: RT.T, speed: Math.min(1, sp / 240), wet: DIST[dk]?.wet ? 1 : 0,
-          nit: (c && (c.nit || RT.K.KeyN) && c.n2 > 0) ? 1 : 0,
-          night: getTimeOfDay(dk, true) === 1 ? 0.1 : 0.9, mode: 2,
-          carX: 0.5, carY: 0.5, hl: HL_RGB[q.ext.hl || 0], neo: NEO_RGB[q.ext.neo || 0], lampPhase: 0
-        };
+        // Отключаем тяжёлый WebGL-оверлей в городе — экономим целый GPU-проход каждый кадр!
+        shU = null;
       } else if (RT.mode === 'wash') {
         window.NDCity?.washDraw(m, w, h);
       } else if (RT.mode === 'garage' || RT.garOpen) {
@@ -1752,16 +1746,23 @@
         }
 
         if (R.snow) {
-          m.fillStyle = 'rgba(235,246,255,.82)';
-          const flCnt = lowQuality ? 26 : 54;
+          m.fillStyle = 'rgba(235,246,255,.80)';
+          const flCnt = lowQuality ? 18 : 34;
           for (let k = 0; k < flCnt; k++) {
             const fx = (((hs(k * 7.3) * w - RT.T * (38 + me.v * 3.8)) % w) + w) % w;
             const fy = ((hs(k * 13.7) * h + RT.T * (65 + (k % 4) * 18)) % (h * 0.905));
-            m.beginPath(); m.arc(fx, fy, 1.3 + (k % 3) * 0.7, 0, Math.PI * 2); m.fill();
+            const sz = 2.2 + (k % 3) * 0.9;
+            m.fillRect(fx, fy, sz, sz);
           }
         } else if (R.wet && (lowQuality || !window.NDShaders?.isEnabled())) {
-          m.fillStyle = 'rgba(10,14,24,.22)'; m.fillRect(0, 0, w, h * 0.905); m.strokeStyle = 'rgba(185,220,250,.45)'; m.lineWidth = 1;
-          for (let k = 0; k < 38; k++) { const rx = (hs(k) * w + RT.T * 90 + me.v * 4) % w, ry = (hs(k + 5) * h * 0.9 + RT.T * 460) % (h * 0.9); m.beginPath(); m.moveTo(rx, ry); m.lineTo(rx - 4, ry + 11); m.stroke(); }
+          m.fillStyle = 'rgba(10,14,24,.20)'; m.fillRect(0, 0, w, h * 0.905);
+          m.strokeStyle = 'rgba(185,220,250,.42)'; m.lineWidth = 1;
+          m.beginPath();
+          for (let k = 0; k < 28; k++) {
+            const rx = (hs(k) * w + RT.T * 90 + me.v * 4) % w, ry = (hs(k + 5) * h * 0.9 + RT.T * 460) % (h * 0.9);
+            m.moveTo(rx, ry); m.lineTo(rx - 4, ry + 11);
+          }
+          m.stroke();
         }
         m.restore();
 
@@ -1812,14 +1813,18 @@
         if (RT.toastT > 0) { m.textAlign = 'center'; m.font = '700 15px "JetBrains Mono",monospace'; m.fillStyle = '#090b10'; m.fillText(RT.toast, w / 2 + 1.5, h * 0.44 + 1.5); m.fillStyle = '#fff'; m.fillText(RT.toast, w / 2, h * 0.44); }
         if (R.ph !== 'finish') gauges();
 
-        const q = st(S.cur);
-        shU = {
-          time: RT.T, speed: spdR, wet: R.wet ? 1 : 0, nit: me.nit ? 1 : 0,
-          night: isDay ? 0.08 : (R.tod === 4 ? 1.0 : 0.65), mode: 1,
-          carX: Math.max(0.1, Math.min(0.9, (toX(me.x) - myCarW * 0.5) / w)),
-          carY: 0.78, hl: HL_RGB[q.ext.hl || 0], neo: NEO_RGB[q.ext.neo || 0],
-          lampPhase: me.x * 0.065
-        };
+        if (R.wet && !lowQuality) {
+          const q = st(S.cur);
+          shU = {
+            time: RT.T, speed: spdR, wet: 1, nit: 0,
+            night: isDay ? 0.08 : (R.tod === 4 ? 1.0 : 0.65), mode: 1,
+            carX: Math.max(0.1, Math.min(0.9, (toX(me.x) - myCarW * 0.5) / w)),
+            carY: 0.78, hl: HL_RGB[q.ext.hl || 0], neo: NEO_RGB[q.ext.neo || 0],
+            lampPhase: me.x * 0.065
+          };
+        } else {
+          shU = null;
+        }
       }
 
       if (RT.mode === 'city' || RT.mode === 'wash') window.NDCity?.hud(m, w, h);
@@ -1841,29 +1846,55 @@
     return { x, w, h };
   }
 
+  let _ggFaceCv = null, _ggFaceKey = '';
+  function getGaugeFace(w, h, dp, r, mx, gz, red, stepRpm) {
+    const key = `${w}|${h}|${dp}|${mx}|${gz.toFixed(3)}|${red.toFixed(3)}`;
+    if (_ggFaceCv && _ggFaceKey === key) return _ggFaceCv;
+    const fc = _ggFaceCv || document.createElement('canvas');
+    fc.width = Math.max(1, Math.round(w * dp));
+    fc.height = Math.max(1, Math.round(h * dp));
+    const fx = fc.getContext('2d');
+    fx.setTransform(dp, 0, 0, dp, 0, 0);
+    fx.clearRect(0, 0, w, h);
+    const drawStaticDial = (cx, cy, max, step, lab, rdVal, fmt) => {
+      fx.lineWidth = 4; fx.strokeStyle = '#232838'; fx.beginPath(); fx.arc(cx, cy, r, 0.75 * Math.PI, 2.25 * Math.PI); fx.stroke();
+      if (rdVal) {
+        fx.strokeStyle = '#3fb977'; fx.beginPath(); fx.arc(cx, cy, r, (0.75 + 1.5 * rdVal * gz / 0.93) * Math.PI, (0.75 + 1.5 * rdVal) * Math.PI); fx.stroke();
+        fx.strokeStyle = '#9e2634'; fx.beginPath(); fx.arc(cx, cy, r, (0.75 + 1.5 * rdVal) * Math.PI, 2.25 * Math.PI); fx.stroke();
+      }
+      fx.fillStyle = '#8b95a8'; fx.font = '700 8px "JetBrains Mono",monospace'; fx.textAlign = 'center';
+      fx.strokeStyle = '#5c667d'; fx.lineWidth = 1.5;
+      fx.beginPath();
+      for (let v = 0; v <= max; v += step) {
+        const a = (0.75 + 1.5 * v / max) * Math.PI;
+        fx.moveTo(cx + Math.cos(a) * (r - 6), cy + Math.sin(a) * (r - 6));
+        fx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        fx.fillText(fmt(v), cx + Math.cos(a) * (r - 14), cy + Math.sin(a) * (r - 14) + 3);
+      }
+      fx.stroke();
+      fx.font = '700 8.5px "JetBrains Mono",monospace'; fx.fillText(lab, cx, cy + r * 0.68);
+    };
+    drawStaticDial(w * 0.21, h * 0.53, mx, stepRpm, 'RPM x1000', red, v => v / 1000);
+    drawStaticDial(w * 0.79, h * 0.53, 500, 100, 'KM/H', 0, v => v);
+    _ggFaceCv = fc; _ggFaceKey = key;
+    return fc;
+  }
+
   function gauges() {
     const k = cvs('#gg'); if (!k || !RT.R) return;
     const { x, w, h } = k, me = RT.R.me, r = Math.min(h * 0.45, w * 0.20), mx = Math.ceil(me.max / 1000) * 1000, gz = Math.max(0.76, 0.86 - 0.01 * Math.min(10, me.clt));
     const stepRpm = mx > 10000 ? 2000 : 1000;
-    const dial = (cx, cy, val, max, step, lab, red, fmt) => {
-      x.lineWidth = 4; x.strokeStyle = '#232838'; x.beginPath(); x.arc(cx, cy, r, 0.75 * Math.PI, 2.25 * Math.PI); x.stroke();
-      if (red) {
-        x.strokeStyle = '#3fb977'; x.beginPath(); x.arc(cx, cy, r, (0.75 + 1.5 * red * gz / 0.93) * Math.PI, (0.75 + 1.5 * red) * Math.PI); x.stroke();
-        x.strokeStyle = '#9e2634'; x.beginPath(); x.arc(cx, cy, r, (0.75 + 1.5 * red) * Math.PI, 2.25 * Math.PI); x.stroke();
-      }
-      x.fillStyle = '#8b95a8'; x.font = '700 8px "JetBrains Mono",monospace'; x.textAlign = 'center';
-      for (let v = 0; v <= max; v += step) {
-        const a = (0.75 + 1.5 * v / max) * Math.PI; x.strokeStyle = '#5c667d'; x.lineWidth = 1.5;
-        x.beginPath(); x.moveTo(cx + Math.cos(a) * (r - 6), cy + Math.sin(a) * (r - 6)); x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); x.stroke();
-        x.fillText(fmt(v), cx + Math.cos(a) * (r - 14), cy + Math.sin(a) * (r - 14) + 3);
-      }
+    const dp = Math.min(devicePixelRatio || 1, getMaxDpr());
+    const face = getGaugeFace(w, h, dp, r, mx, gz, me.max * 0.93 / mx, stepRpm);
+    x.drawImage(face, 0, 0, w, h);
+
+    const drawNeedle = (cx, cy, val, max) => {
       const a = (0.75 + 1.5 * Math.min(1.03, Math.abs(val) / max)) * Math.PI;
       x.strokeStyle = '#d99a38'; x.lineWidth = 2.6; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4)); x.stroke();
       x.fillStyle = '#d99a38'; x.beginPath(); x.arc(cx, cy, 3.5, 0, 7); x.fill();
-      x.fillStyle = '#8b95a8'; x.font = '700 8.5px "JetBrains Mono",monospace'; x.fillText(lab, cx, cy + r * 0.68);
     };
-    dial(w * 0.21, h * 0.53, me.rpm, mx, stepRpm, 'RPM x1000', me.max * 0.93 / mx, v => v / 1000);
-    dial(w * 0.79, h * 0.53, Math.abs(me.v) * 3.6, 500, 100, 'KM/H', 0, v => v);
+    drawNeedle(w * 0.21, h * 0.53, me.rpm, mx);
+    drawNeedle(w * 0.79, h * 0.53, Math.abs(me.v) * 3.6, 500);
     const q = me.rpm / me.max;
     x.fillStyle = q > gz && q < 0.985 ? '#3fb977' : q >= 0.985 ? '#c94552' : '#232838'; x.beginPath(); x.arc(w * 0.5, 14, 6, 0, 7); x.fill();
     const gTxt = me.gear === -1 ? 'R' : (me.gear || 'N');
