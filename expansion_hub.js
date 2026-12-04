@@ -80,6 +80,24 @@
     return c?.src || ('cars/car_' + String(ci + 1).padStart(2, '0') + '.webp');
   }
 
+  // Точный класс автомобиля (использует c.cls / NDData.carClass или вычисляет по цене и мощности, чтобы в Автосалоне были ВСЕ классы!)
+  function getCarClass(ci, cObj) {
+    const c = cObj || getCars()[ci] || {};
+    if (c.cls && /^[DCBASX]$/i.test(String(c.cls))) return String(c.cls).toUpperCase();
+    if (typeof window.NDData?.carClass === 'function') {
+      const k = String(window.NDData.carClass(ci) || '').toUpperCase();
+      if (/^[DCBASX]$/.test(k)) return k;
+    }
+    const pr = Number(c.pr) || 0;
+    const hp = Number(c.hp) || 100;
+    if (pr >= 3000000 || hp >= 680) return 'X';
+    if (pr >= 850000  || hp >= 460) return 'S';
+    if (pr >= 240000  || hp >= 310) return 'A';
+    if (pr >= 75000   || hp >= 205) return 'B';
+    if (pr >= 22000   || hp >= 130) return 'C';
+    return 'D';
+  }
+
   // =========================================================================
   // 1. ВЕКТОРНЫЕ ИКОНКИ (ЕДИНЫЙ СТИЛЬ, СТРОГО 0 ЭМОДЗИ)
   // =========================================================================
@@ -456,6 +474,89 @@
         font:700 12px/1 var(--os-mono);color:#fff;flex-shrink:0;
       }
 
+      /* Полноэкранная кинематографичная анимация открытия авто-кейса: двери -> тень машины -> вспышка редкости -> машина */
+      .ph-rev-ov{
+        position:fixed;inset:0;z-index:210;
+        background:radial-gradient(85% 75% at 50% 45%,#151b2c,#05070d 78%);
+        display:flex;flex-direction:column;align-items:center;justify-content:center;
+        padding:20px;overflow:hidden;opacity:0;pointer-events:none;
+        transition:opacity .28s ease;
+      }
+      .ph-rev-ov.is-on{opacity:1;pointer-events:auto}
+      .ph-rev-stage{
+        position:relative;width:100%;max-width:420px;height:250px;
+        border-radius:18px;overflow:hidden;
+        background:radial-gradient(80% 85% at 50% 65%,#1a2236,#070a12);
+        border:1.5px solid var(--rev-col, #e5a443);
+        box-shadow:0 0 42px var(--rev-glow, rgba(229,164,67,.28)),0 20px 50px rgba(0,0,0,.78);
+        display:flex;align-items:center;justify-content:center;
+      }
+      .ph-rev-rays{
+        position:absolute;inset:-40%;pointer-events:none;opacity:0;
+        background:conic-gradient(from 0deg, transparent 0deg, var(--rev-glow, rgba(229,164,67,.35)) 18deg, transparent 36deg, transparent 72deg, var(--rev-glow, rgba(229,164,67,.35)) 90deg, transparent 108deg, transparent 144deg, var(--rev-glow, rgba(229,164,67,.35)) 162deg, transparent 180deg, transparent 216deg, var(--rev-glow, rgba(229,164,67,.35)) 234deg, transparent 252deg, transparent 288deg, var(--rev-glow, rgba(229,164,67,.35)) 306deg, transparent 324deg);
+        animation:phRaySpin 11s linear infinite;
+        transition:opacity .55s ease;
+      }
+      .ph-rev-ov.is-revealed .ph-rev-rays{opacity:1}
+      @keyframes phRaySpin{to{transform:rotate(360deg)}}
+      .ph-rev-floor{
+        position:absolute;left:10%;right:10%;bottom:26px;height:26px;border-radius:50%;
+        background:radial-gradient(50% 50% at 50% 50%,var(--rev-glow, rgba(229,164,67,.48)),transparent 72%);
+        filter:blur(6px);pointer-events:none;
+      }
+      .ph-rev-door-l,.ph-rev-door-r{
+        position:absolute;top:0;bottom:0;width:51%;z-index:6;
+        background:repeating-linear-gradient(90deg,#1a2232 0px,#1a2232 18px,#131926 18px,#131926 24px);
+        border:1px solid #2e3b56;
+        transition:transform .85s cubic-bezier(.22,.9,.24,1);
+      }
+      .ph-rev-door-l{left:0;border-right:2px solid var(--rev-col, #e5a443)}
+      .ph-rev-door-r{right:0;border-left:2px solid var(--rev-col, #e5a443)}
+      .ph-rev-ov.is-doors-open .ph-rev-door-l{transform:translateX(-102%)}
+      .ph-rev-ov.is-doors-open .ph-rev-door-r{transform:translateX(102%)}
+      .ph-rev-car{
+        position:relative;z-index:3;max-width:86%;max-height:76%;object-fit:contain;
+        transform:scale(.62) translateY(14px);opacity:0;
+        filter:brightness(0) contrast(1.4) drop-shadow(0 0 22px var(--rev-col, #e5a443));
+        transition:transform 1.05s cubic-bezier(.16,.88,.24,1),opacity .55s ease,filter .65s ease;
+      }
+      .ph-rev-ov.is-shadow .ph-rev-car{
+        transform:scale(.94) translateY(0);opacity:1;
+        filter:brightness(0) contrast(1.45) drop-shadow(0 0 28px var(--rev-col, #e5a443));
+      }
+      .ph-rev-ov.is-revealed .ph-rev-car{
+        transform:scale(1.02) translateY(0);opacity:1;
+        filter:brightness(1.04) contrast(1.04) drop-shadow(0 12px 24px rgba(0,0,0,.85)) drop-shadow(0 0 20px var(--rev-glow, rgba(229,164,67,.55)));
+      }
+      .ph-rev-flash{
+        position:absolute;inset:0;z-index:7;pointer-events:none;
+        background:radial-gradient(circle at 50% 50%,#ffffff,var(--rev-col, #e5a443) 45%,transparent 78%);
+        opacity:0;
+      }
+      .ph-rev-flash.boom{animation:phFlashBoom .72s ease-out forwards}
+      @keyframes phFlashBoom{0%{opacity:0;transform:scale(.5)}22%{opacity:.95;transform:scale(1.15)}100%{opacity:0;transform:scale(1.45)}}
+      .ph-rev-sparks{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+      .ph-rev-spark{
+        position:absolute;left:50%;top:52%;width:7px;height:7px;border-radius:50%;
+        background:var(--rev-col, #e5a443);box-shadow:0 0 10px var(--rev-col, #e5a443);
+        animation:phSparkFly .95s cubic-bezier(.16,.84,.32,1) forwards;
+      }
+      @keyframes phSparkFly{
+        0%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+        100%{opacity:0;transform:translate(calc(-50% + var(--sx)),calc(-50% + var(--sy))) scale(.2)}
+      }
+      .ph-rev-info{
+        width:100%;max-width:420px;margin-top:16px;
+        display:flex;flex-direction:column;gap:10px;text-align:center;
+        opacity:0;transform:translateY(14px);
+        transition:opacity .45s ease,transform .45s ease;
+      }
+      .ph-rev-ov.is-revealed .ph-rev-info{opacity:1;transform:none}
+      .ph-rev-status{
+        margin-top:14px;font:700 14px/1.2 var(--os-mono);letter-spacing:1.2px;
+        color:var(--rev-col, #e5a443);text-transform:uppercase;
+      }
+
       .ph-homebar{
         position:absolute;left:0;right:0;bottom:0;z-index:16;
         height:calc(36px + env(safe-area-inset-bottom, 0px));
@@ -667,211 +768,256 @@
   }
 
   // =========================================================================
-  // 6. КЕЙСЕР — ОРИГИНАЛЬНЫЕ КЕЙСЫ ИЗ data.js / containers.js (ГИПЕР КЕЙС И ДР., СТРОГО x1)
+  // 6. КЕЙСЕР — СТАРЫЕ АВТО-КЕЙСЫ (ТОЛЬКО МАШИНЫ, СНАЧАЛА ТЕНЬ -> РЕДКОСТЬ -> МАШИНА)
   // =========================================================================
-  const ORIGINAL_CASES_FALLBACK = [
-    { id: 0, n: 'Уличный кейс',    pr: 15000,    col: '#4da3ff', desc: 'Базовые детали, наличные и городские авто.' },
-    { id: 1, n: 'Спорт кейс',      pr: 65000,    col: '#3cc47c', desc: 'Спортивные детали и быстрые купе.' },
-    { id: 2, n: 'Премиум кейс',    pr: 220000,   col: '#e5a443', desc: 'Редкие узлы тюнинга и премиум-класс.' },
-    { id: 3, n: 'Элитный кейс',    pr: 950000,   col: '#8a6fe8', desc: 'Суперкары и топовые гоночные детали.' },
-    { id: 4, n: 'Гипер кейс',      pr: 4500000,  col: '#d13b4c', desc: 'Эксклюзивные гиперкары от $12M и редчайший лут.' }
+  const RARITY_TIERS = [
+    { id: 'common', label: 'ОБЫЧНАЯ',     col: '#4da3ff', glow: 'rgba(77,163,255,0.45)',  minRatio: 0 },
+    { id: 'rare',   label: 'РЕДКАЯ',      col: '#3cc47c', glow: 'rgba(60,196,124,0.48)',  minRatio: 0.95 },
+    { id: 'epic',   label: 'ЭПИЧЕСКАЯ',   col: '#a36bf5', glow: 'rgba(163,107,245,0.52)', minRatio: 1.45 },
+    { id: 'legend', label: 'ЛЕГЕНДАРНАЯ', col: '#e5a443', glow: 'rgba(229,164,67,0.58)',  minRatio: 2.20 },
+    { id: 'mythic', label: 'МИФИЧЕСКАЯ',  col: '#ff3b52', glow: 'rgba(255,59,82,0.65)',   minRatio: 3.40 }
   ];
 
-  function getOriginalCasesList() {
-    const raw = (Array.isArray(window.NDData?.CASES) && window.NDData.CASES.length)
-      ? window.NDData.CASES
-      : ((Array.isArray(window.NDContainers?.CASES) && window.NDContainers.CASES.length)
-        ? window.NDContainers.CASES
-        : ORIGINAL_CASES_FALLBACK);
-
-    const palette = ['#4da3ff', '#3cc47c', '#e5a443', '#8a6fe8', '#d13b4c', '#58c4dd'];
-    return raw.map((c, idx) => ({
-      idx,
-      raw: c,
-      name: String(c.n || c.name || c.title || ('Кейс #' + (idx + 1))).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim(),
-      price: Number(c.pr ?? c.price ?? c.cost ?? 15000) || 0,
-      accent: c.col || c.color || c.accent || palette[idx % palette.length],
-      desc: String(c.desc || c.d || c.sub || 'Оригинальный контейнер с авто, деталями и наличными.').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim()
-    }));
+  function getRarityForCar(carPrice, casePrice) {
+    const ratio = (Number(carPrice) || 0) / Math.max(1000, Number(casePrice) || 100000);
+    let tier = RARITY_TIERS[0];
+    for (const t of RARITY_TIERS) if (ratio >= t.minRatio) tier = t;
+    return tier;
   }
 
-  function rollOriginalCaseItem(caseObj) {
-    const cRaw = caseObj.raw || {};
+  function getCarOnlyCasesList() {
+    const raw = Array.isArray(window.NDData?.CASES) ? window.NDData.CASES : [];
+    const autoRaw = raw[3] || {};
+    const hyperRaw = raw[4] || {};
+    const autoPrice = Number(autoRaw.pr ?? autoRaw.price) || 195000;
+    const hyperPrice = Number(hyperRaw.pr ?? hyperRaw.price) || 28000000;
+
+    return [
+      {
+        id: 'car_street', saveIdx: -1,
+        name: 'УЛИЧНЫЙ АВТО-КЕЙС',
+        price: 45000,
+        accent: '#4da3ff',
+        minCarPr: 20000, maxCarPr: 220000,
+        desc: 'Только автомобили класса C–B. Хороший шанс окупить ставку.'
+      },
+      {
+        id: 'car_auto', saveIdx: 3,
+        name: String(autoRaw.n || 'АВТО-КЕЙС').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim(),
+        price: autoPrice,
+        accent: '#3cc47c',
+        minCarPr: 90000, maxCarPr: 1200000,
+        desc: 'Только автомобили класса B–S. Использует ваши накопленные Авто-кейсы.'
+      },
+      {
+        id: 'car_sport', saveIdx: -1,
+        name: 'СПОРТ-КОНТЕЙНЕР',
+        price: 650000,
+        accent: '#a36bf5',
+        minCarPr: 350000, maxCarPr: 3800000,
+        desc: 'Только спорткары и JDM-легенды класса A–S с высоким шансом окупа.'
+      },
+      {
+        id: 'car_super', saveIdx: -1,
+        name: 'СУПЕРКАР-КОНТЕЙНЕР',
+        price: 3500000,
+        accent: '#e5a443',
+        minCarPr: 1800000, maxCarPr: 16000000,
+        desc: 'Только суперкары класса S–X. Высокая стоимость выкупа дубликатов.'
+      },
+      {
+        id: 'car_hyper', saveIdx: 4,
+        name: String(hyperRaw.n || 'ГИПЕР-КЕЙС').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim(),
+        price: hyperPrice,
+        accent: '#ff3b52',
+        minCarPr: 8000000, maxCarPr: 99999999999,
+        desc: 'Только элитные гиперкары и редчайшие флагманы класса X.'
+      }
+    ];
+  }
+
+  function rollCarOnlyFromCase(cm) {
     const cars = getCars();
-    // Фильтруем мотоциклы, если остались в списке, и берём авто по ценовому диапазону оригинального кейса
     const isMoto = car => /moto|байк|мото|kawasaki|yamaha|ducati|hayabusa|harley|h2r/i.test((car?.n || '') + ' ' + (car?.cat || '') + ' ' + (car?.t || ''));
-    const validCars = cars.map((c, idx) => ({ c, idx })).filter(x => x.c && !x.c.isSpeedKing && !isMoto(x.c));
+    const allValid = cars
+      .map((c, idx) => ({ c, idx, pr: Number(c?.pr) || 15000 }))
+      .filter(x => x.c && !x.c.isSpeedKing && !isMoto(x.c));
 
-    // Определяем реальные параметры Гипер-кейса и остальных кейсов из data.js
-    const isHyper = /гипер|hyper/i.test(caseObj.name) || caseObj.idx >= 4;
-    const carChance = Number(cRaw.carCh ?? cRaw.carChance) || (isHyper ? 0.08 : (0.10 + caseObj.idx * 0.02));
-    const r = Math.random();
-
-    if (r < carChance && validCars.length) {
-      let pool = [];
-      if (isHyper) {
-        // Для Гипер-кейса: 0.4% шанс на топ-суперкар от $12M, иначе дорогие спорт/суперкары
-        const topPool = validCars.filter(x => (x.c.pr || 0) >= 12000000);
-        if (Math.random() < 0.05 && topPool.length) pool = topPool;
-        else pool = validCars.filter(x => (x.c.pr || 0) >= 800000);
-      } else {
-        const minPr = Math.max(5000, Number(cRaw.minPr) || caseObj.price * 0.65);
-        const maxPr = Number(cRaw.maxPr) || Math.max(120000, caseObj.price * 6.5);
-        pool = validCars.filter(x => (x.c.pr || 0) >= minPr && (x.c.pr || 0) <= maxPr);
-      }
-      if (!pool.length) pool = validCars;
-      const pick = pool[Math.floor(Math.random() * pool.length)];
-      return {
-        kind: 'car', carIdx: pick.idx, icon: 'garage',
-        name: pick.c.n, tag: isHyper && (pick.c.pr || 0) >= 12000000 ? 'ГИПЕР-АВТО' : 'АВТО',
-        col: isHyper ? '#d13b4c' : '#e5a443',
-        compCash: Math.round((pick.c.pr || caseObj.price) * 0.60)
-      };
+    let pool = allValid.filter(x => x.pr >= cm.minCarPr && x.pr <= cm.maxCarPr);
+    if (pool.length < 3) {
+      // Если в каталоге мало машин именно в этом окне цен — берём ближайшие самые дорогие/подходящие
+      const sorted = [...allValid].sort((a, b) => Math.abs(a.pr - cm.price * 1.15) - Math.abs(b.pr - cm.price * 1.15));
+      pool = sorted.slice(0, Math.min(12, sorted.length));
     }
+    if (!pool.length) pool = [{ c: cars[0] || { n: 'Авто', hp: 120, pr: cm.price }, idx: 0, pr: cm.price }];
 
-    if (r < carChance + 0.46) {
-      const parts = [
-        { u: 0, n: 'Кованые поршни' }, { u: 1, n: 'Турбокит Stage+' },
-        { u: 2, n: 'Драг-слики Pro' }, { u: 4, n: 'Баллон N2O Race' },
-        { u: 6, n: 'Сцепление Kevlar' }, { u: 7, n: 'Винтовая подвеска' }
-      ];
-      const p = parts[Math.floor(Math.random() * parts.length)];
-      const tier = Math.min(4, Math.max(1, caseObj.idx + (Math.random() < 0.35 ? 1 : 0)));
-      const col = ['#3cc47c', '#4da3ff', '#e5a443', '#8a6fe8', '#d13b4c'][tier] || '#4da3ff';
-      return { kind: 'part', u: p.u, tier, icon: 'wrench', name: p.n, tag: 'ДЕТАЛЬ T' + tier, col, sell: Math.round(Math.max(8000, caseObj.price * 0.45)) };
-    }
-
-    const baseCash = Math.max(6000, Math.round(caseObj.price * (isHyper ? 0.55 : 0.75)));
-    const mult = r > 0.94 ? 2.1 : (r > 0.72 ? 1.25 : 0.65);
-    const amt = Math.round(baseCash * mult);
-    return { kind: 'cash', amt, icon: 'star', name: fmtCash(amt), tag: mult >= 2 ? 'КУШ' : 'НАЛИЧНЫЕ', col: mult >= 2 ? '#3cc47c' : '#4da3ff' };
-  }
-
-  function grantCasePrize(item, caseName) {
-    const ND = getND(); if (!ND || !item) return '';
-    const S = ND.S;
-    const hs = getHomeState();
-    let note = '';
-    if (item.kind === 'car') {
-      if (S.o[item.carIdx]) {
-        S.cash += item.compCash;
-        note = `Модель уже в коллекции — компенсация ${fmtCash(item.compCash)}`;
-      } else {
-        S.o[item.carIdx] = 1;
-        if (hs.parked.length < hs.capacity && S.exp?.home?.parkedCars) {
-          S.exp.home.parkedCars.push(item.carIdx);
-          note = 'Автомобиль поставлен в гараж дома.';
-        } else {
-          note = 'Гараж полон — машина помещена на склад хранения.';
-        }
-      }
-    } else if (item.kind === 'part') {
-      if (!Array.isArray(S.inv)) S.inv = [];
-      S.inv.push({ kind: 'part', id: Date.now() + Math.floor(Math.random() * 999), u: item.u, tier: item.tier, name: item.name, sell: item.sell });
-      note = 'Деталь отправлена на склад мастерской.';
+    // Честное распределение с реальным шансом окупаемости:
+    // ~42% — солидные авто около цены кейса (0.7–1.2x), ~38% — уверенный окуп (1.2–2.2x), ~20% — жирный джекпот (2.2x+)
+    pool.sort((a, b) => a.pr - b.pr);
+    const n = pool.length;
+    const roll = Math.random();
+    let pick;
+    if (roll > 0.80 && n >= 3) {
+      // Топ 25% пула (Эпик / Легенда / Мифик)
+      const start = Math.floor(n * 0.72);
+      pick = pool[start + Math.floor(Math.random() * Math.max(1, n - start))];
+    } else if (roll > 0.42 && n >= 2) {
+      // Середина пула (Редкая / Эпик — окуп!)
+      const s = Math.floor(n * 0.35), e = Math.max(s + 1, Math.floor(n * 0.78));
+      pick = pool[s + Math.floor(Math.random() * (e - s))];
     } else {
-      S.cash += item.amt || 0;
-      note = 'Сумма зачислена на баланс.';
+      // Базовая часть пула
+      const e = Math.max(1, Math.ceil(n * 0.45));
+      pick = pool[Math.floor(Math.random() * e)];
     }
-    if (hs.E && Array.isArray(hs.E.caseHistory)) {
-      hs.E.caseHistory.unshift({ ts: Date.now(), caseName: caseName || 'Кейс', name: item.name, tag: item.tag, col: item.col });
-      if (hs.E.caseHistory.length > 10) hs.E.caseHistory.length = 10;
-    }
-    ND.save();
-    return note;
+
+    const rarity = getRarityForCar(pick.pr, cm.price);
+    const sellPrice = Math.max(Math.round(cm.price * 0.55), Math.round(pick.pr * 0.85));
+    return { carIdx: pick.idx, car: pick.c, price: pick.pr, sellPrice, rarity };
   }
 
-  function startSingleCaseAnimation(caseIdx, buyWithCash) {
+  function ensureRevealOverlay() {
+    let ov = document.getElementById('phCaseRevealOv');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'phCaseRevealOv';
+      ov.className = 'ph-rev-ov';
+      document.body.appendChild(ov);
+    }
+    return ov;
+  }
+
+  function startSingleCaseAnimation(casePos, buyWithCash) {
     if (STATE.caseSpinning) return;
     const ND = getND(); if (!ND) return;
-    const list = getOriginalCasesList();
-    const cm = list[caseIdx] || list[0];
+    const list = getCarOnlyCasesList();
+    const cm = list[casePos] || list[0];
     if (!cm) return;
-    if (!Array.isArray(ND.S.cases)) ND.S.cases = [];
-    while (ND.S.cases.length < list.length) ND.S.cases.push(0);
+    if (!Array.isArray(ND.S.cases)) ND.S.cases = [0, 0, 0, 0, 0];
 
-    // Если оригинальный NDContainers имеет прямой метод одиночного открытия (openCase / open / startOpen) —
-    // используем оригинальную логику, но строго x1; при этом если buyWithCash, списываем цену корректно.
-    const nc = window.NDContainers;
-    const nativeOpen = nc && (
-      (typeof nc.openCase === 'function' && 'openCase') ||
-      (typeof nc.open === 'function' && 'open') ||
-      (typeof nc.openSingle === 'function' && 'openSingle')
-    );
-
-    if (buyWithCash) {
+    const hasOwned = cm.saveIdx >= 0 && (ND.S.cases[cm.saveIdx] || 0) > 0;
+    if (hasOwned && !buyWithCash) {
+      ND.S.cases[cm.saveIdx]--;
+    } else {
       if (ND.S.cash < cm.price) return;
       ND.S.cash -= cm.price;
-      ND.S.cases[cm.idx] = (ND.S.cases[cm.idx] || 0) + 1;
-      ND.save();
-    } else if ((ND.S.cases[cm.idx] || 0) < 1) {
-      return;
     }
-
-    if (nativeOpen) {
-      // Передаём строго 1 кейс в оригинальную анимацию containers.js поверх телефона
-      try {
-        const res = nc[nativeOpen](cm.idx, 1);
-        updateStatusBar();
-        setTimeout(() => { updateStatusBar(); if (STATE.open && STATE.activeApp === 'browser') renderActiveApp(); }, 400);
-        if (res !== false) return;
-      } catch {}
-    }
-
-    // Встроенная рулетка x1 по реальной таблице оригинального кейса (NDData.CASES)
-    ND.S.cases[cm.idx] = Math.max(0, (ND.S.cases[cm.idx] || 1) - 1);
     ND.save();
+    updateStatusBar();
 
     STATE.caseSpinning = true;
-    STATE.lastCaseReward = null;
-    const winIdx = 25, total = 33;
-    const items = [];
-    for (let i = 0; i < total; i++) items.push(rollOriginalCaseItem(cm));
-    const winner = items[winIdx];
+    const drop = rollCarOnlyFromCase(cm);
+    const rar = drop.rarity;
+    const alreadyOwned = !!ND.S.o[drop.carIdx];
+    const cls = getCarClass(drop.carIdx, drop.car);
+    const ratio = (drop.price / Math.max(1, cm.price)).toFixed(1);
+    const isProfit = drop.price >= cm.price;
 
-    const box = document.getElementById('phCaseSpinArea');
-    if (!box) { STATE.caseSpinning = false; return; }
-    box.innerHTML = `
-      <div class="ph-reel-vp" id="phReelVp">
-        <div class="ph-reel-track" id="phReelTrack">
-          ${items.map(it => `<div class="ph-reel-item" style="border-color:${it.col}">
-            <span style="color:${it.col}">${ico(it.icon)}</span>
-            <b>${escHtml(it.name)}</b>
-            <span style="color:${it.col}">${escHtml(it.tag)}</span>
-          </div>`).join('')}
-        </div>
-        <div class="ph-reel-ptr"></div>
+    const ov = ensureRevealOverlay();
+    ov.style.setProperty('--rev-col', rar.col);
+    ov.style.setProperty('--rev-glow', rar.glow);
+    ov.className = 'ph-rev-ov is-on';
+
+    ov.innerHTML = `
+      <div class="ph-rev-stage">
+        <div class="ph-rev-rays"></div>
+        <div class="ph-rev-floor"></div>
+        <div class="ph-rev-sparks" id="phRevSparks"></div>
+        <img class="ph-rev-car" id="phRevCarImg" src="${carImgSrc(drop.carIdx)}" alt="${escHtml(drop.car.n)}">
+        <div class="ph-rev-door-l"></div>
+        <div class="ph-rev-door-r"></div>
+        <div class="ph-rev-flash" id="phRevFlash"></div>
       </div>
-      <div class="ph-mut ph-mono" style="text-align:center">Открытие: ${escHtml(cm.name)}...</div>`;
+      <div class="ph-rev-status" id="phRevStatus">ВСКРЫТИЕ КОНТЕЙНЕРА...</div>
+      <div class="ph-rev-info" id="phRevInfo">
+        <div class="ph-row" style="justify-content:center;gap:8px">
+          <span class="ph-pill amb" style="border-color:${rar.col};color:${rar.col}">${escHtml(rar.label)}</span>
+          <span class="ph-pill ${isProfit ? 'ok' : 'blu'}">${isProfit ? `ОКУП x${ratio}` : `КЛАСС ${cls}`}</span>
+        </div>
+        <div style="font-size:21px;font-weight:800;color:#fff">${escHtml(drop.car.n)}</div>
+        <div class="ph-mut ph-mono">Класс ${cls} · ${drop.car.hp || 150} л.с. · Рынок: ${fmtCash(drop.price)}</div>
+        <div class="ph-grid2" style="margin-top:6px">
+          <button class="ph-btn primary" id="phRevKeep">${alreadyOwned ? `В коллекцию (+${fmtCash(drop.sellPrice)})` : 'Забрать в гараж'}</button>
+          <button class="ph-btn good" id="phRevSell">Продать · ${fmtCash(drop.sellPrice)}</button>
+        </div>
+      </div>`;
 
-    const vp = document.getElementById('phReelVp');
-    const track = document.getElementById('phReelTrack');
-    const step = 108;
-    const center = (vp?.clientWidth || 320) * 0.5;
-    const targetX = -(10 + winIdx * step + 50 - center + (Math.random() - 0.5) * 32);
-    const t0 = performance.now(), dur = 3100;
-    let lastCard = -1;
+    // Сразу очищаем белый фон спрайта, чтобы и тень, и сама машина были идеально прозрачными
+    const imgEl = ov.querySelector('#phRevCarImg');
+    if (window.NDDoorFlow?.prepareCarCutout) {
+      window.NDDoorFlow.prepareCarCutout(drop.carIdx).then(cut => {
+        if (cut?.bodyCanvas && imgEl) {
+          try { imgEl.src = cut.bodyCanvas.toDataURL('image/png'); } catch {}
+        }
+      });
+    } else if (carImgSrc(drop.carIdx).includes('cars/custom/')) {
+      cleanWhiteBgDataUrl(carImgSrc(drop.carIdx), url => { if (imgEl) imgEl.src = url; });
+    }
 
-    function tick(now) {
-      const p = Math.min(1, (now - t0) / dur);
-      const ease = 1 - Math.pow(1 - p, 3.35);
-      const cx = targetX * ease;
-      if (track) track.style.transform = `translate3d(${cx.toFixed(1)}px, 0, 0)`;
-      const idx = Math.floor((center - cx - 10) / step);
-      if (idx !== lastCard && p < 0.99) {
-        lastCard = idx;
-        window.NDAudio?.beep?.(360 + (idx % 4) * 30, 0.02, 'triangle', 0.03);
+    const stTxt = ov.querySelector('#phRevStatus');
+    const flashEl = ov.querySelector('#phRevFlash');
+    const sparksEl = ov.querySelector('#phRevSparks');
+
+    // ЭТАП 1 (150 мс): Разъезжаются створки контейнера
+    setTimeout(() => {
+      window.NDAudio?.bumpThump?.(0.5);
+      ov.classList.add('is-doors-open');
+      if (stTxt) stTxt.textContent = 'КТО ВНУТРИ?...';
+    }, 180);
+
+    // ЭТАП 2 (750 мс): Выезжает ЧЁРНАЯ ТЕНЬ (силуэт) машины в лучах редкости
+    setTimeout(() => {
+      window.NDAudio?.beep?.(340, 0.14, 'triangle', 0.06);
+      ov.classList.add('is-shadow');
+    }, 760);
+
+    setTimeout(() => { window.NDAudio?.beep?.(460, 0.12, 'triangle', 0.06); }, 1450);
+
+    // ЭТАП 3 (2200 мс): Вспышка редкости, взрыв искр и проявление самой машины!
+    setTimeout(() => {
+      if (flashEl) flashEl.classList.add('boom');
+      if (sparksEl) {
+        let spHtml = '';
+        for (let k = 0; k < 28; k++) {
+          const ang = (k / 28) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+          const dist = 85 + Math.random() * 115;
+          spHtml += `<i class="ph-rev-spark" style="--sx:${Math.round(Math.cos(ang) * dist)}px;--sy:${Math.round(Math.sin(ang) * dist)}px;animation-delay:${(Math.random() * 0.12).toFixed(2)}s"></i>`;
+        }
+        sparksEl.innerHTML = spHtml;
       }
-      if (p < 1) { requestAnimationFrame(tick); return; }
+      ov.classList.add('is-revealed');
+      if (stTxt) stTxt.textContent = `${rar.label} МАШИНА!`;
+      window.NDAudio?.win?.();
+    }, 2200);
 
-      const note = grantCasePrize(winner, cm.name);
+    const finishDrop = mode => {
+      const hs = getHomeState();
+      if (mode === 'sell' || alreadyOwned) {
+        ND.S.cash += drop.sellPrice;
+        window.NDAudio?.cash?.();
+        ND.say(mode === 'sell' ? `Продано за ${fmtCash(drop.sellPrice)}` : `Дубликат — компенсация ${fmtCash(drop.sellPrice)}`, 2.0);
+      } else {
+        ND.S.o[drop.carIdx] = 1;
+        if (hs.parked.length < hs.capacity && ND.S.exp?.home?.parkedCars) {
+          ND.S.exp.home.parkedCars.push(drop.carIdx);
+          ND.say(`${drop.car.n} поставлена в гараж`, 2.0);
+        } else {
+          ND.say(`${drop.car.n} помещена на склад хранения`, 2.0);
+        }
+      }
+      if (hs.E && Array.isArray(hs.E.caseHistory)) {
+        hs.E.caseHistory.unshift({ ts: Date.now(), caseName: cm.name, name: drop.car.n, tag: rar.label, col: rar.col });
+        if (hs.E.caseHistory.length > 10) hs.E.caseHistory.length = 10;
+      }
+      ND.save();
       STATE.caseSpinning = false;
-      STATE.lastCaseReward = { ...winner, note };
-      window.NDAudio?.beep?.(860, 0.14, 'triangle', 0.07);
+      ov.className = 'ph-rev-ov';
       updateStatusBar();
       renderActiveApp();
-    }
-    requestAnimationFrame(tick);
+    };
+
+    ov.querySelector('#phRevKeep').onclick = () => finishDrop('keep');
+    ov.querySelector('#phRevSell').onclick = () => finishDrop('sell');
   }
 
   // =========================================================================
@@ -1243,59 +1389,56 @@
             </button>
           </div>`;
       } else if (STATE.browserTab === 'cases') {
-        const catalog = getOriginalCasesList();
-        const selIdx = Math.max(0, Math.min(catalog.length - 1, STATE.selectedCaseId));
-        STATE.selectedCaseId = selIdx;
-        const cm = catalog[selIdx] || catalog[0];
+        const catalog = getCarOnlyCasesList();
+        const selPos = Math.max(0, Math.min(catalog.length - 1, STATE.selectedCaseId));
+        STATE.selectedCaseId = selPos;
+        const cm = catalog[selPos] || catalog[0];
         const counts = Array.isArray(S.cases) ? S.cases : [];
-        const ownedCnt = counts[cm.idx] || 0;
+        const ownedCnt = cm.saveIdx >= 0 ? (counts[cm.saveIdx] || 0) : 0;
         const canOpen = ownedCnt > 0 || S.cash >= cm.price;
         const hist = hs.E?.caseHistory || [];
 
         html += `
           <div class="ph-btabs">
-            ${catalog.map(c => `<button class="ph-btab ${c.idx === cm.idx ? 'on' : ''}" data-pa="case_sel" data-v="${c.idx}">${escHtml(c.name)}${(counts[c.idx] || 0) > 0 ? ` (${counts[c.idx]})` : ''}</button>`).join('')}
+            ${catalog.map((c, idx) => {
+              const oc = c.saveIdx >= 0 ? (counts[c.saveIdx] || 0) : 0;
+              return `<button class="ph-btab ${idx === selPos ? 'on' : ''}" data-pa="case_sel" data-v="${idx}">${escHtml(c.name)}${oc > 0 ? ` (${oc})` : ''}</button>`;
+            }).join('')}
           </div>
           <div class="ph-card is-active" style="border-color:${escHtml(cm.accent)}">
             <div class="ph-row">
               <div style="display:flex;align-items:center;gap:10px">
-                <span style="color:${escHtml(cm.accent)}">${ico('case')}</span>
-                <div><b class="ph-txt" style="font-size:16px">${escHtml(cm.name)}</b><div class="ph-mut">В наличии: ${ownedCnt} · Цена: ${fmtCash(cm.price)}</div></div>
+                <span style="color:${escHtml(cm.accent)}">${ico('garage')}</span>
+                <div>
+                  <b class="ph-txt" style="font-size:16px">${escHtml(cm.name)}</b>
+                  <div class="ph-mut">${ownedCnt > 0 ? `В наличии: ${ownedCnt} · ` : ''}Цена: ${fmtCash(cm.price)}</div>
+                </div>
               </div>
-              <span class="ph-pill amb">x1</span>
+              <span class="ph-pill ok">100% АВТО</span>
             </div>
             <div class="ph-mut">${escHtml(cm.desc)}</div>
-            <div id="phCaseSpinArea">
-              ${STATE.lastCaseReward ? `
-                <div class="ph-card is-ok" style="border-color:${STATE.lastCaseReward.col};align-items:center;text-align:center">
-                  <span style="color:${STATE.lastCaseReward.col}">${ico(STATE.lastCaseReward.icon)}</span>
-                  <div class="ph-pill amb">${escHtml(STATE.lastCaseReward.tag)}</div>
-                  <b style="font-size:18px;color:#fff">${escHtml(STATE.lastCaseReward.name)}</b>
-                  <div class="ph-mut">${escHtml(STATE.lastCaseReward.note)}</div>
-                </div>` : ''}
-            </div>
+            <div class="ph-mut" style="font-size:13px;color:#b8c6de">Анимация контейнера: силуэт машины → вспышка редкости → выкуп 85% или в гараж.</div>
             ${canOpen
-              ? `<button class="ph-btn primary" data-pa="case_open" data-v="${cm.idx}" data-buy="${ownedCnt > 0 ? '0' : '1'}" ${STATE.caseSpinning ? 'disabled' : ''}>
-                  ${ownedCnt > 0 ? 'Открыть 1 кейс' : `Купить и открыть · ${fmtCash(cm.price)}`}
+              ? `<button class="ph-btn primary" data-pa="case_open" data-v="${selPos}" data-buy="${ownedCnt > 0 ? '0' : '1'}" ${STATE.caseSpinning ? 'disabled' : ''}>
+                  ${ownedCnt > 0 ? 'Открыть 1 авто-кейс' : `Купить и открыть · ${fmtCash(cm.price)}`}
                 </button>`
               : `<div class="ph-lock-note">${ico('lock')}<span>Недостаточно средств (нужно ${fmtCash(cm.price)})</span></div>`}
           </div>
-          <div class="ph-sec">Все оригинальные кейсы (${catalog.length})</div>
-          ${catalog.map(c => {
-            const cnt = counts[c.idx] || 0;
-            const okC = cnt > 0 || S.cash >= c.price;
-            return `<div class="ph-card ${c.idx === cm.idx ? 'is-active' : ''}" style="border-color:${c.idx === cm.idx ? escHtml(c.accent) : 'var(--os-line)'}">
+          <div class="ph-sec">Все авто-кейсы (${catalog.length})</div>
+          ${catalog.map((c, idx) => {
+            const cnt = c.saveIdx >= 0 ? (counts[c.saveIdx] || 0) : 0;
+            return `<div class="ph-card ${idx === selPos ? 'is-active' : ''}" style="border-color:${idx === selPos ? escHtml(c.accent) : 'var(--os-line)'}">
               <div class="ph-row">
                 <div>
                   <b class="ph-txt">${escHtml(c.name)}</b>
-                  <div class="ph-mut">В наличии: ${cnt} · ${fmtCash(c.price)}</div>
+                  <div class="ph-mut">${cnt > 0 ? `В наличии: ${cnt} · ` : ''}${fmtCash(c.price)} · Только машины</div>
                 </div>
-                <button class="ph-btn ${c.idx === cm.idx ? 'primary' : 'info'}" data-pa="case_sel" data-v="${c.idx}">${c.idx === cm.idx ? 'Выбран' : 'Открыть'}</button>
+                <button class="ph-btn ${idx === selPos ? 'primary' : 'info'}" data-pa="case_sel" data-v="${idx}">${idx === selPos ? 'Выбран' : 'Выбрать'}</button>
               </div>
             </div>`;
           }).join('')}
           ${hist.length ? `
-            <div class="ph-sec">Последние открытия</div>
+            <div class="ph-sec">Последние выпавшие авто</div>
             <div class="ph-card">
               ${hist.slice(0, 6).map(h => `
                 <div class="ph-hist-row">
@@ -1903,14 +2046,19 @@
       return;
     }
 
-    // ---------- 6. АВТОСАЛОН ----------
+    // ---------- 6. АВТОСАЛОН (ВСЕ КЛАССЫ D/C/B/A/S/X И ВСЕ МАШИНЫ БЕЗ ОБРЕЗКИ!) ----------
     if (app === 'showroom') {
       const { parked, capacity } = hs;
       const fullGarage = parked.length >= capacity;
       const ord = (window.NDData?.ORD && window.NDData.ORD.length) ? window.NDData.ORD : cars.map((_, i) => i);
-      const filtered = ord.filter(ci => {
-        const c = cars[ci]; if (!c) return false;
-        const cls = String(c.cls || 'D').toUpperCase();
+      const validOrd = ord.filter(ci => !!cars[ci]);
+
+      const cntDC = validOrd.filter(ci => { const k = getCarClass(ci, cars[ci]); return k === 'D' || k === 'C'; }).length;
+      const cntBA = validOrd.filter(ci => { const k = getCarClass(ci, cars[ci]); return k === 'B' || k === 'A'; }).length;
+      const cntSX = validOrd.filter(ci => { const k = getCarClass(ci, cars[ci]); return k === 'S' || k === 'X'; }).length;
+
+      const filtered = validOrd.filter(ci => {
+        const cls = getCarClass(ci, cars[ci]);
         if (STATE.showroomFilter === 'low') return cls === 'D' || cls === 'C';
         if (STATE.showroomFilter === 'mid') return cls === 'B' || cls === 'A';
         if (STATE.showroomFilter === 'top') return cls === 'S' || cls === 'X';
@@ -1926,18 +2074,19 @@
 
       body.innerHTML = `
         <div class="ph-btabs">
-          <button class="ph-btab ${STATE.showroomFilter === 'all' ? 'on' : ''}" data-pa="sr_flt" data-v="all">Все (${ord.length})</button>
-          <button class="ph-btab ${STATE.showroomFilter === 'low' ? 'on' : ''}" data-pa="sr_flt" data-v="low">Класс D / C</button>
-          <button class="ph-btab ${STATE.showroomFilter === 'mid' ? 'on' : ''}" data-pa="sr_flt" data-v="mid">Класс B / A</button>
-          <button class="ph-btab ${STATE.showroomFilter === 'top' ? 'on' : ''}" data-pa="sr_flt" data-v="top">Класс S / X</button>
+          <button class="ph-btab ${STATE.showroomFilter === 'all' ? 'on' : ''}" data-pa="sr_flt" data-v="all">Все (${validOrd.length})</button>
+          <button class="ph-btab ${STATE.showroomFilter === 'low' ? 'on' : ''}" data-pa="sr_flt" data-v="low">D / C (${cntDC})</button>
+          <button class="ph-btab ${STATE.showroomFilter === 'mid' ? 'on' : ''}" data-pa="sr_flt" data-v="mid">B / A (${cntBA})</button>
+          <button class="ph-btab ${STATE.showroomFilter === 'top' ? 'on' : ''}" data-pa="sr_flt" data-v="top">S / X (${cntSX})</button>
         </div>
         ${fullGarage ? `<div class="ph-lock-note">${ico('lock')}<span>Гараж заполнен (${parked.length}/${capacity}). Расширьте его в «Доме».</span></div>` : ''}` +
-        filtered.slice(0, 32).map(ci => {
+        filtered.map(ci => {
           const c = cars[ci], owned = !!S.o[ci], pr = Number(c.pr) || 0;
+          const cls = getCarClass(ci, c);
           const lockR = fullGarage ? `Нет места в гараже (${parked.length}/${capacity})` : (S.cash < pr ? `Недостаточно средств (нужно ${fmtCash(pr)})` : '');
           return `<div class="ph-card ${owned ? 'is-ok' : (lockR ? 'is-locked' : '')}">
             <div class="ph-car-stage"><img src="${carImgSrc(ci)}" data-car-thumb="${carImgSrc(ci)}" alt="${escHtml(c.n)}" loading="lazy"></div>
-            <div class="ph-row"><div><b class="ph-txt">${escHtml(c.n)}</b><div class="ph-mut">Класс ${escHtml(c.cls || 'C')} · ${String(c.drive || 'rwd').toUpperCase()} · ${c.g || 5} MT</div></div><span class="ph-pill ${owned ? 'ok' : 'amb'}">${owned ? 'В коллекции' : fmtCash(pr)}</span></div>
+            <div class="ph-row"><div><b class="ph-txt">${escHtml(c.n)}</b><div class="ph-mut">Класс ${cls} · ${String(c.drive || 'rwd').toUpperCase()} · ${c.g || 5} MT</div></div><span class="ph-pill ${owned ? 'ok' : 'amb'}">${owned ? 'В коллекции' : fmtCash(pr)}</span></div>
             <div class="ph-specs"><div><span>Мощность</span><b>${c.hp || 110} л.с.</b></div><div><span>Вес</span><b>${c.w || 1200} кг</b></div><div><span>Макс. RPM</span><b>${c.rpmMax || 7200}</b></div><div><span>Наддув</span><b>${c.tb ? 'Турбо' : 'Атмо'}</b></div></div>
             ${owned ? `<button class="ph-btn good" data-pa="gar_pick_open" data-v="${ci}">Перейти в гараж</button>` : (!lockR ? `<button class="ph-btn primary" data-pa="sr_buy" data-v="${ci}">Купить · ${fmtCash(pr)}</button>` : `<div class="ph-lock-note">${ico('lock')}<span>${escHtml(lockR)}</span></div>`)}
           </div>`;
@@ -2333,7 +2482,7 @@
 
     if (!window.NDHomeScene && !document.querySelector('script[src*="home_scene.js"]')) {
       const sc = document.createElement('script');
-      sc.src = './home_scene.js?v=39';
+      sc.src = './home_scene.js?v=40';
       document.body.appendChild(sc);
     }
 
