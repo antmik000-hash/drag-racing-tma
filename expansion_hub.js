@@ -667,32 +667,83 @@
   }
 
   // =========================================================================
-  // 6. КЕЙСЕР (ТОЛЬКО В БРАУЗЕРЕ, СТРОГО ПО ОДНОМУ С АНИМАЦИЕЙ И ЖУРНАЛОМ)
+  // 6. КЕЙСЕР — ОРИГИНАЛЬНЫЕ КЕЙСЫ ИЗ data.js / containers.js (ГИПЕР КЕЙС И ДР., СТРОГО x1)
   // =========================================================================
-  function rollCaseItem(caseId) {
-    const cases = getExp().CASES_CATALOG || [];
-    const cm = cases[caseId] || cases[0] || { price: 15000, cashBase: 14000, carChance: 0.10, maxCarPr: 180000 };
+  const ORIGINAL_CASES_FALLBACK = [
+    { id: 0, n: 'Уличный кейс',    pr: 15000,    col: '#4da3ff', desc: 'Базовые детали, наличные и городские авто.' },
+    { id: 1, n: 'Спорт кейс',      pr: 65000,    col: '#3cc47c', desc: 'Спортивные детали и быстрые купе.' },
+    { id: 2, n: 'Премиум кейс',    pr: 220000,   col: '#e5a443', desc: 'Редкие узлы тюнинга и премиум-класс.' },
+    { id: 3, n: 'Элитный кейс',    pr: 950000,   col: '#8a6fe8', desc: 'Суперкары и топовые гоночные детали.' },
+    { id: 4, n: 'Гипер кейс',      pr: 4500000,  col: '#d13b4c', desc: 'Эксклюзивные гиперкары от $12M и редчайший лут.' }
+  ];
+
+  function getOriginalCasesList() {
+    const raw = (Array.isArray(window.NDData?.CASES) && window.NDData.CASES.length)
+      ? window.NDData.CASES
+      : ((Array.isArray(window.NDContainers?.CASES) && window.NDContainers.CASES.length)
+        ? window.NDContainers.CASES
+        : ORIGINAL_CASES_FALLBACK);
+
+    const palette = ['#4da3ff', '#3cc47c', '#e5a443', '#8a6fe8', '#d13b4c', '#58c4dd'];
+    return raw.map((c, idx) => ({
+      idx,
+      raw: c,
+      name: String(c.n || c.name || c.title || ('Кейс #' + (idx + 1))).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim(),
+      price: Number(c.pr ?? c.price ?? c.cost ?? 15000) || 0,
+      accent: c.col || c.color || c.accent || palette[idx % palette.length],
+      desc: String(c.desc || c.d || c.sub || 'Оригинальный контейнер с авто, деталями и наличными.').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim()
+    }));
+  }
+
+  function rollOriginalCaseItem(caseObj) {
+    const cRaw = caseObj.raw || {};
     const cars = getCars();
+    // Фильтруем мотоциклы, если остались в списке, и берём авто по ценовому диапазону оригинального кейса
+    const isMoto = car => /moto|байк|мото|kawasaki|yamaha|ducati|hayabusa|harley|h2r/i.test((car?.n || '') + ' ' + (car?.cat || '') + ' ' + (car?.t || ''));
+    const validCars = cars.map((c, idx) => ({ c, idx })).filter(x => x.c && !x.c.isSpeedKing && !isMoto(x.c));
+
+    // Определяем реальные параметры Гипер-кейса и остальных кейсов из data.js
+    const isHyper = /гипер|hyper/i.test(caseObj.name) || caseObj.idx >= 4;
+    const carChance = Number(cRaw.carCh ?? cRaw.carChance) || (isHyper ? 0.08 : (0.10 + caseObj.idx * 0.02));
     const r = Math.random();
 
-    if (r < cm.carChance && cars.length) {
-      const pool = cars.map((c, idx) => ({ c, idx })).filter(x => x.c && !x.c.isSpeedKing && (x.c.pr || 0) <= cm.maxCarPr && (x.c.pr || 0) >= cm.price * 0.6);
-      const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : { c: cars[0], idx: 0 };
-      return { kind: 'car', carIdx: pick.idx, icon: 'garage', name: pick.c.n, tag: 'АВТО', col: '#e5a443', compCash: Math.round((pick.c.pr || cm.price) * 0.65) };
+    if (r < carChance && validCars.length) {
+      let pool = [];
+      if (isHyper) {
+        // Для Гипер-кейса: 0.4% шанс на топ-суперкар от $12M, иначе дорогие спорт/суперкары
+        const topPool = validCars.filter(x => (x.c.pr || 0) >= 12000000);
+        if (Math.random() < 0.05 && topPool.length) pool = topPool;
+        else pool = validCars.filter(x => (x.c.pr || 0) >= 800000);
+      } else {
+        const minPr = Math.max(5000, Number(cRaw.minPr) || caseObj.price * 0.65);
+        const maxPr = Number(cRaw.maxPr) || Math.max(120000, caseObj.price * 6.5);
+        pool = validCars.filter(x => (x.c.pr || 0) >= minPr && (x.c.pr || 0) <= maxPr);
+      }
+      if (!pool.length) pool = validCars;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      return {
+        kind: 'car', carIdx: pick.idx, icon: 'garage',
+        name: pick.c.n, tag: isHyper && (pick.c.pr || 0) >= 12000000 ? 'ГИПЕР-АВТО' : 'АВТО',
+        col: isHyper ? '#d13b4c' : '#e5a443',
+        compCash: Math.round((pick.c.pr || caseObj.price) * 0.60)
+      };
     }
-    if (r < cm.carChance + 0.46) {
+
+    if (r < carChance + 0.46) {
       const parts = [
         { u: 0, n: 'Кованые поршни' }, { u: 1, n: 'Турбокит Stage+' },
         { u: 2, n: 'Драг-слики Pro' }, { u: 4, n: 'Баллон N2O Race' },
         { u: 6, n: 'Сцепление Kevlar' }, { u: 7, n: 'Винтовая подвеска' }
       ];
       const p = parts[Math.floor(Math.random() * parts.length)];
-      const tier = Math.min(3, caseId + (Math.random() < 0.35 ? 1 : 0));
-      const col = ['#3cc47c', '#4da3ff', '#e5a443', '#d13b4c'][tier] || '#4da3ff';
-      return { kind: 'part', u: p.u, tier, icon: 'wrench', name: p.n, tag: 'ДЕТАЛЬ T' + (tier + 1), col, sell: Math.round(cm.cashBase * (0.45 + tier * 0.22)) };
+      const tier = Math.min(4, Math.max(1, caseObj.idx + (Math.random() < 0.35 ? 1 : 0)));
+      const col = ['#3cc47c', '#4da3ff', '#e5a443', '#8a6fe8', '#d13b4c'][tier] || '#4da3ff';
+      return { kind: 'part', u: p.u, tier, icon: 'wrench', name: p.n, tag: 'ДЕТАЛЬ T' + tier, col, sell: Math.round(Math.max(8000, caseObj.price * 0.45)) };
     }
-    const mult = r > 0.92 ? 2.4 : (r > 0.70 ? 1.35 : 0.78);
-    const amt = Math.round(cm.cashBase * mult);
+
+    const baseCash = Math.max(6000, Math.round(caseObj.price * (isHyper ? 0.55 : 0.75)));
+    const mult = r > 0.94 ? 2.1 : (r > 0.72 ? 1.25 : 0.65);
+    const amt = Math.round(baseCash * mult);
     return { kind: 'cash', amt, icon: 'star', name: fmtCash(amt), tag: mult >= 2 ? 'КУШ' : 'НАЛИЧНЫЕ', col: mult >= 2 ? '#3cc47c' : '#4da3ff' };
   }
 
@@ -730,28 +781,52 @@
     return note;
   }
 
-  function startSingleCaseAnimation(caseId, buyWithCash) {
+  function startSingleCaseAnimation(caseIdx, buyWithCash) {
     if (STATE.caseSpinning) return;
     const ND = getND(); if (!ND) return;
-    const cases = getExp().CASES_CATALOG || [];
-    const cm = cases[caseId] || cases[0];
+    const list = getOriginalCasesList();
+    const cm = list[caseIdx] || list[0];
     if (!cm) return;
-    if (!Array.isArray(ND.S.cases)) ND.S.cases = [0, 0, 0];
+    if (!Array.isArray(ND.S.cases)) ND.S.cases = [];
+    while (ND.S.cases.length < list.length) ND.S.cases.push(0);
+
+    // Если оригинальный NDContainers имеет прямой метод одиночного открытия (openCase / open / startOpen) —
+    // используем оригинальную логику, но строго x1; при этом если buyWithCash, списываем цену корректно.
+    const nc = window.NDContainers;
+    const nativeOpen = nc && (
+      (typeof nc.openCase === 'function' && 'openCase') ||
+      (typeof nc.open === 'function' && 'open') ||
+      (typeof nc.openSingle === 'function' && 'openSingle')
+    );
 
     if (buyWithCash) {
       if (ND.S.cash < cm.price) return;
       ND.S.cash -= cm.price;
-    } else {
-      if ((ND.S.cases[caseId] || 0) < 1) return;
-      ND.S.cases[caseId]--;
+      ND.S.cases[cm.idx] = (ND.S.cases[cm.idx] || 0) + 1;
+      ND.save();
+    } else if ((ND.S.cases[cm.idx] || 0) < 1) {
+      return;
     }
+
+    if (nativeOpen) {
+      // Передаём строго 1 кейс в оригинальную анимацию containers.js поверх телефона
+      try {
+        const res = nc[nativeOpen](cm.idx, 1);
+        updateStatusBar();
+        setTimeout(() => { updateStatusBar(); if (STATE.open && STATE.activeApp === 'browser') renderActiveApp(); }, 400);
+        if (res !== false) return;
+      } catch {}
+    }
+
+    // Встроенная рулетка x1 по реальной таблице оригинального кейса (NDData.CASES)
+    ND.S.cases[cm.idx] = Math.max(0, (ND.S.cases[cm.idx] || 1) - 1);
     ND.save();
 
     STATE.caseSpinning = true;
     STATE.lastCaseReward = null;
     const winIdx = 25, total = 33;
     const items = [];
-    for (let i = 0; i < total; i++) items.push(rollCaseItem(caseId));
+    for (let i = 0; i < total; i++) items.push(rollOriginalCaseItem(cm));
     const winner = items[winIdx];
 
     const box = document.getElementById('phCaseSpinArea');
@@ -767,7 +842,7 @@
         </div>
         <div class="ph-reel-ptr"></div>
       </div>
-      <div class="ph-mut ph-mono" style="text-align:center">Открытие кейса...</div>`;
+      <div class="ph-mut ph-mono" style="text-align:center">Открытие: ${escHtml(cm.name)}...</div>`;
 
     const vp = document.getElementById('phReelVp');
     const track = document.getElementById('phReelTrack');
@@ -1168,34 +1243,28 @@
             </button>
           </div>`;
       } else if (STATE.browserTab === 'cases') {
-        const catalog = exp.CASES_CATALOG || [];
-        const cm = catalog[STATE.selectedCaseId] || catalog[0];
-        const counts = Array.isArray(S.cases) ? S.cases : [0, 0, 0];
-        const ownedCnt = counts[cm.id] || 0;
+        const catalog = getOriginalCasesList();
+        const selIdx = Math.max(0, Math.min(catalog.length - 1, STATE.selectedCaseId));
+        STATE.selectedCaseId = selIdx;
+        const cm = catalog[selIdx] || catalog[0];
+        const counts = Array.isArray(S.cases) ? S.cases : [];
+        const ownedCnt = counts[cm.idx] || 0;
         const canOpen = ownedCnt > 0 || S.cash >= cm.price;
-        const carPct = Math.round((cm.carChance || 0.1) * 100);
-        const partPct = 46;
-        const cashPct = Math.max(10, 100 - carPct - partPct);
         const hist = hs.E?.caseHistory || [];
 
         html += `
-          <div class="ph-grid3">
-            ${catalog.map(c => `<button class="ph-btn ${c.id === cm.id ? 'primary' : ''}" data-pa="case_sel" data-v="${c.id}">${escHtml(c.name.split(' ')[0])}</button>`).join('')}
+          <div class="ph-btabs">
+            ${catalog.map(c => `<button class="ph-btab ${c.idx === cm.idx ? 'on' : ''}" data-pa="case_sel" data-v="${c.idx}">${escHtml(c.name)}${(counts[c.idx] || 0) > 0 ? ` (${counts[c.idx]})` : ''}</button>`).join('')}
           </div>
-          <div class="ph-card is-active" style="border-color:${cm.accent}">
+          <div class="ph-card is-active" style="border-color:${escHtml(cm.accent)}">
             <div class="ph-row">
               <div style="display:flex;align-items:center;gap:10px">
-                <span style="color:${cm.accent}">${ico('case')}</span>
-                <div><b class="ph-txt">${escHtml(cm.name)}</b><div class="ph-mut">В наличии: ${ownedCnt} · Строго по одному</div></div>
+                <span style="color:${escHtml(cm.accent)}">${ico('case')}</span>
+                <div><b class="ph-txt" style="font-size:16px">${escHtml(cm.name)}</b><div class="ph-mut">В наличии: ${ownedCnt} · Цена: ${fmtCash(cm.price)}</div></div>
               </div>
               <span class="ph-pill amb">x1</span>
             </div>
             <div class="ph-mut">${escHtml(cm.desc)}</div>
-            <div class="ph-odds">
-              <div><span>Автомобиль</span><b style="color:#e5a443">${carPct}%</b></div>
-              <div><span>Деталь</span><b style="color:#4da3ff">${partPct}%</b></div>
-              <div><span>Наличные</span><b style="color:#3cc47c">${cashPct}%</b></div>
-            </div>
             <div id="phCaseSpinArea">
               ${STATE.lastCaseReward ? `
                 <div class="ph-card is-ok" style="border-color:${STATE.lastCaseReward.col};align-items:center;text-align:center">
@@ -1206,11 +1275,25 @@
                 </div>` : ''}
             </div>
             ${canOpen
-              ? `<button class="ph-btn primary" data-pa="case_open" data-v="${cm.id}" data-buy="${ownedCnt > 0 ? '0' : '1'}" ${STATE.caseSpinning ? 'disabled' : ''}>
+              ? `<button class="ph-btn primary" data-pa="case_open" data-v="${cm.idx}" data-buy="${ownedCnt > 0 ? '0' : '1'}" ${STATE.caseSpinning ? 'disabled' : ''}>
                   ${ownedCnt > 0 ? 'Открыть 1 кейс' : `Купить и открыть · ${fmtCash(cm.price)}`}
                 </button>`
               : `<div class="ph-lock-note">${ico('lock')}<span>Недостаточно средств (нужно ${fmtCash(cm.price)})</span></div>`}
           </div>
+          <div class="ph-sec">Все оригинальные кейсы (${catalog.length})</div>
+          ${catalog.map(c => {
+            const cnt = counts[c.idx] || 0;
+            const okC = cnt > 0 || S.cash >= c.price;
+            return `<div class="ph-card ${c.idx === cm.idx ? 'is-active' : ''}" style="border-color:${c.idx === cm.idx ? escHtml(c.accent) : 'var(--os-line)'}">
+              <div class="ph-row">
+                <div>
+                  <b class="ph-txt">${escHtml(c.name)}</b>
+                  <div class="ph-mut">В наличии: ${cnt} · ${fmtCash(c.price)}</div>
+                </div>
+                <button class="ph-btn ${c.idx === cm.idx ? 'primary' : 'info'}" data-pa="case_sel" data-v="${c.idx}">${c.idx === cm.idx ? 'Выбран' : 'Открыть'}</button>
+              </div>
+            </div>`;
+          }).join('')}
           ${hist.length ? `
             <div class="ph-sec">Последние открытия</div>
             <div class="ph-card">
@@ -2250,7 +2333,7 @@
 
     if (!window.NDHomeScene && !document.querySelector('script[src*="home_scene.js"]')) {
       const sc = document.createElement('script');
-      sc.src = './home_scene.js?v=38';
+      sc.src = './home_scene.js?v=39';
       document.body.appendChild(sc);
     }
 
