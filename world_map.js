@@ -1,123 +1,86 @@
 (() => {
   'use strict';
 
-  const ESM_THREE = 'https://esm.sh/three@0.164.1';
-  async function loadThreeBundle() {
-    let THREE = null;
-    try {
-      THREE = await import(ESM_THREE);
-    } catch {
-      try {
-        THREE = await import('https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js');
-      } catch {
-        return null;
-      }
-    }
-    const opt = async path => {
-      try { return await import(`${ESM_THREE}/${path}`); } catch { return {}; }
-    };
-    const [gl, dr, rg, ec, rp, ub, op] = await Promise.all([
-      opt('examples/jsm/loaders/GLTFLoader.js'),
-      opt('examples/jsm/loaders/DRACOLoader.js'),
-      opt('examples/jsm/loaders/RGBELoader.js'),
-      opt('examples/jsm/postprocessing/EffectComposer.js'),
-      opt('examples/jsm/postprocessing/RenderPass.js'),
-      opt('examples/jsm/postprocessing/UnrealBloomPass.js'),
-      opt('examples/jsm/postprocessing/OutputPass.js')
-    ]);
-    return {
-      THREE,
-      GLTFLoader: gl.GLTFLoader || null,
-      DRACOLoader: dr.DRACOLoader || null,
-      RGBELoader: rg.RGBELoader || null,
-      EffectComposer: ec.EffectComposer || null,
-      RenderPass: rp.RenderPass || null,
-      UnrealBloomPass: ub.UnrealBloomPass || null,
-      OutputPass: op.OutputPass || null
-    };
-  }
-  const DRACO_CDN = 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/';
+  // Компактная, насыщенная 2.5D карта (всё рядом — 4–10 сек езды между районами, никакой пустоты!)
+  const WORLD = { minX: -480, maxX: 980, minY: -380, maxY: 420 };
 
-  const ASSETS = {
-    hdri: 'assets/home/env/dikhololo_night_1k.hdr',
-    textures: {
-      asphalt: { d: 'assets/home/textures/asphalt_02_diff_1k.webp', n: 'assets/home/textures/asphalt_02_nor_gl_1k.webp', r: 'assets/home/textures/asphalt_02_rough_1k.webp' },
-      grass:   { d: 'assets/world/textures/park_grass_diff_1k.webp', n: 'assets/world/textures/park_grass_nor_gl_1k.webp' }
-    },
-    models: {
-      house_apt:     'assets/world/house_apt.glb',
-      house_mid:     'assets/world/house_mid.glb',
-      house_mansion: 'assets/world/house_mansion.glb',
-      city_block:    'assets/world/city_block.glb',
-      street_tree:   'assets/world/street_tree.glb',
-      street_lamp:   'assets/home/street_lamp.glb',
-      player_car:    'assets/world/player_car.glb'
-    }
-  };
+  // Дорожная сеть (горизонтальные и вертикальные магистрали)
+  const ROADS = [
+    // Горизонтальные проспекты
+    { x: -420, y: 0,    w: 1340, h: 48, main: true,  name: 'Главный проспект' },
+    { x: -420, y: -190, w: 560,  h: 40, main: true,  name: 'Промышленный пр.' },
+    { x: -420, y: 200,  w: 560,  h: 40, main: true,  name: 'Портовая набережная' },
+    // Улицы «Района домов» (сразу за Центральным мостом справа, x > 140)
+    { x: 140,  y: -240, w: 780,  h: 32, main: false },
+    { x: 140,  y: -120, w: 780,  h: 32, main: false },
+    { x: 140,  y: 120,  w: 780,  h: 32, main: false },
+    { x: 140,  y: 240,  w: 780,  h: 32, main: false },
+    // Вертикальные магистрали
+    { x: -340, y: -260, w: 42,   h: 530, main: true },
+    { x: -110, y: -260, w: 46,   h: 530, main: true },
+    { x: 110,  y: -280, w: 46,   h: 580, main: true },
+    { x: 520,  y: -280, w: 40,   h: 580, main: false }
+  ];
 
-  // Координаты главных локаций и Района домов (метры, X — восток, Z — юг)
-  const ZONES = {
-    center:    { name: 'Центр',        x: -110, z: 40,   r: 95 },
-    workshop:  { name: 'Промзона',     x: -170, z: -120, r: 85 },
-    docks:     { name: 'Порт',         x: -140, z: 170,  r: 85 },
-    housing:   { name: 'Район домов',  x: 160,  z: 0,    r: 220 }
-  };
+  // Парки и зелёные зоны
+  const PARKS = [
+    { x: -290, y: 40,   w: 135, h: 115, label: 'Сквер Центра' },
+    { x: 175,  y: -48,  w: 320, h: 96,  label: 'Парковый бульвар' },
+    { x: 575,  y: -48,  w: 310, h: 96,  label: 'Аллея Особняков' }
+  ];
+
+  // Городские 2.5D-кварталы (плотная застройка Центра, Промзоны и Порта)
+  const CITY_BUILDINGS = [
+    // Центр (вокруг старта)
+    { x: -290, y: -145, w: 120, h: 95,  zH: 38, wall: '#202b40', roof: '#161e2e', win: '#ffd285' },
+    { x: -60,  y: -145, w: 125, h: 95,  zH: 46, wall: '#262b42', roof: '#1a1e30', win: '#88c5ff' },
+    { x: -60,  y: 48,   w: 125, h: 105, zH: 34, wall: '#232f44', roof: '#172030', win: '#ffd285' },
+    // Промзона (север)
+    { x: -290, y: -310, w: 145, h: 85,  zH: 26, wall: '#2a2630', roof: '#1e1b24', win: '#f5b963' },
+    { x: -60,  y: -310, w: 130, h: 85,  zH: 30, wall: '#282a36', roof: '#1c1e28', win: '#f5b963' },
+    { x: -435, y: -145, w: 72,  h: 110, zH: 24, wall: '#2a252e', roof: '#1c1820', win: '#ffd285' },
+    // Порт (юг)
+    { x: -290, y: 255,  w: 135, h: 82,  zH: 24, wall: '#1f2e3d', roof: '#15202b', win: '#7bc2ff' },
+    { x: -60,  y: 255,  w: 130, h: 82,  zH: 28, wall: '#243140', roof: '#18222e', win: '#ffd285' },
+    { x: -435, y: 55,   w: 72,  h: 120, zH: 32, wall: '#212b3d', roof: '#151c29', win: '#88c5ff' }
+  ];
+
+  // Подписи районов на карте
+  const DISTRICT_LABELS = [
+    { name: 'ЦЕНТР',        x: -110, y: 24,   col: 'rgba(229,164,67,0.34)' },
+    { name: 'ПРОМЗОНА',     x: -220, y: -215, col: 'rgba(229,164,67,0.34)' },
+    { name: 'ПОРТ',         x: -220, y: 224,  col: 'rgba(77,163,255,0.34)' },
+    { name: 'РАЙОН ДОМОВ',  x: 420,  y: 24,   col: 'rgba(60,196,124,0.38)' }
+  ];
 
   const ST = {
     mounted: false,
     visible: false,
-    booting: false,
-    ready: false,
-    quality: 'med',
-    THREE: null,
-    renderer: null,
-    composer: null,
-    scene: null,
-    camera: null,
-    clock: null,
-    raf: 0,
     container: null,
     canvas: null,
-    fbCanvas: null,
-    fbCtx: null,
-    usingFallback: false,
-    missingAssets: [],
-    templates: {},
+    ctx: null,
+    raf: 0,
+    lastT: 0,
 
-    // Автомобиль игрока на глобальной карте (управление строго пальцем)
+    // Автомобиль игрока (спавнится рядом с домом в Центре, на освещённом проспекте!)
     car: {
-      x: -60, z: 54, yaw: 0,
-      vx: 0, vz: 0, speed: 0,
-      maxSpeed: 36, steer: 0,
-      root: null,
-      spriteMesh: null,
-      hlBeam: null,
-      hlSpot: null,
-      neonGlow: null,
-      brakeGlow: null
+      x: -145, y: 24, yaw: 0,
+      vx: 0, vy: 0, speed: 0,
+      maxSpeed: 215,
+      trail: []
     },
-    drag: { active: false, pid: -1, worldX: 0, worldZ: 0 },
-    raycaster: null,
-    groundPlane: null,
+    cam: { x: -145, y: 24, zoom: 1.0 },
+    drag: { active: false, pid: -1, sx: 0, sy: 0, worldX: 0, worldY: 0 },
 
-    // Участки «Района домов» (до 500 домов с spatial culling / LOD)
-    plots: [],          // { def, x, z, driveX, driveZ, facingZ, group, stateKey, glbAttached, signSprite, winMesh, glowRing }
+    plots: [],
+    worldMarkers: [],
+    homeMarkerObj: null,
     activeBuyPlot: null,
     buyCardEl: null,
     markerTriggerCD: 0,
 
-    // Мировые маркеры (Босс, Заезд, Заказ, Мастерская, Мой дом)
-    worldMarkers: [],
-    homeMarkerObj: null,
-
-    // Индикаторы (строго НЕ кликабельные, pointer-events: none)
     hudSpeedEl: null,
-    hudZoneEl: null,
-    hudHomeArrowEl: null,
-
-    fpsFrames: 0,
-    fpsAccum: 0,
-    lowFpsStreak: 0
+    hudZoneEl: null
   };
 
   function getND() { return window.ND; }
@@ -132,7 +95,7 @@
   }
 
   // =========================================================================
-  // 1. СТИЛИ ГЛОБАЛЬНОЙ КАРТЫ (0 КНОПОК, 0 ПАНЕЛЕЙ, 0 ЭМОДЗИ)
+  // 1. СТИЛИ 2.5D КАРТЫ (0 КНОПОК, 0 ПАНЕЛЕЙ, 0 ЭМОДЗИ)
   // =========================================================================
   function injectStyles() {
     if (document.getElementById('ndWorldMapCss')) return;
@@ -140,54 +103,48 @@
     st.id = 'ndWorldMapCss';
     st.textContent = `
       .nd-wmap{
-        position:fixed;inset:0;z-index:44;background:#050811;
+        position:fixed;inset:0;z-index:44;background:#0a111f;
         overflow:hidden;touch-action:none;user-select:none;
       }
       .nd-wmap.hidden{display:none!important}
       .nd-wmap canvas{width:100%;height:100%;display:block;touch-action:none}
 
-      /* Виньетка поверх карты (запасной шейдер-слой для всех телефонов) */
-      .nd-wmap-vig{
-        position:fixed;inset:0;z-index:45;pointer-events:none;
-        background:radial-gradient(78% 72% at 50% 50%, rgba(0,0,0,0) 56%, rgba(4,6,12,.72) 100%);
-      }
-
-      /* Ненавязчивые неинтерактивные индикаторы (pointer-events: none, кнопок нет) */
+      /* Неинтерактивные индикаторы (pointer-events: none, кнопок нет) */
       .nd-wmap-hud{
         position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom, 0px));z-index:46;
-        pointer-events:none;display:flex;flex-direction:column;gap:4px;
+        pointer-events:none;display:flex;flex-direction:column;gap:3px;
       }
       .nd-wmap-spd{
-        font:600 18px/1 "JetBrains Mono",monospace;color:rgba(240,243,250,.88);
-        text-shadow:0 2px 10px rgba(0,0,0,.78);
+        font:700 20px/1 "JetBrains Mono",monospace;color:#f2f5fc;
+        text-shadow:0 2px 10px rgba(0,0,0,.85);
       }
       .nd-wmap-zone{
-        font:500 14px/1.2 "Inter",-apple-system,sans-serif;color:rgba(205,216,236,.78);
-        text-shadow:0 2px 8px rgba(0,0,0,.8);
+        font:600 14px/1.2 "Inter",-apple-system,sans-serif;color:#f5d593;
+        text-shadow:0 2px 8px rgba(0,0,0,.85);
       }
-      .nd-wmap-home-hint{
-        position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom, 0px));z-index:46;
-        pointer-events:none;display:flex;align-items:center;gap:8px;
-        padding:6px 11px;border-radius:10px;
-        background:rgba(10,15,24,.64);border:1px solid rgba(60,196,124,.34);
-        color:rgba(196,245,218,.88);font:500 13px/1 "JetBrains Mono",monospace;
+      .nd-wmap-tip{
+        position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top, 0px));
+        transform:translateX(-50%);z-index:46;pointer-events:none;
+        padding:6px 12px;border-radius:10px;
+        background:rgba(11,16,28,.76);border:1px solid rgba(255,255,255,.10);
+        color:#c8d4e8;font:500 13px/1.2 "Inter",-apple-system,sans-serif;
+        white-space:nowrap;transition:opacity .4s ease;
       }
-      .nd-wmap-home-hint.hidden{display:none!important}
-      .nd-wmap-home-hint svg{width:16px;height:16px;stroke:#3cc47c;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .12s linear}
+      .nd-wmap-tip.fade{opacity:0}
 
-      /* Мировая карточка покупки дома — появляется в 3D-мире рядом со свободным домом */
+      /* Мировая карточка покупки дома в «Районе домов» */
       .nd-plot-anchor{
         position:fixed;left:0;top:0;z-index:54;
         transform:translate(-50%,-100%);
         pointer-events:auto;will-change:transform,opacity;
-        transition:opacity .2s ease;
+        transition:opacity .18s ease;
       }
       .nd-plot-anchor.is-hidden{opacity:0;pointer-events:none}
       .nd-plot-card{
         width:254px;padding:13px;border-radius:14px;
-        background:rgba(12,16,26,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-        border:1px solid rgba(229,164,67,.56);
-        box-shadow:0 16px 38px rgba(0,0,0,.74);
+        background:rgba(12,16,26,.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+        border:1px solid rgba(229,164,67,.58);
+        box-shadow:0 16px 38px rgba(0,0,0,.76);
         display:flex;flex-direction:column;gap:8px;
         color:#f0f3fa;font:400 14px/1.35 "Inter",-apple-system,sans-serif;
       }
@@ -214,729 +171,51 @@
   }
 
   // =========================================================================
-  // 2. ПРОЦЕДУРНЫЕ PBR-ТЕКСТУРЫ ДОРОГИ, ПЛАШКИ ДОМОВ И СВЕТОВЫХ СТОЛБОВ
-  // =========================================================================
-  function makeNormalFromHeight(THREE, cn, strength = 2.0) {
-    const w = cn.width, h = cn.height;
-    const d = cn.getContext('2d').getImageData(0, 0, w, h).data;
-    const out = document.createElement('canvas'); out.width = w; out.height = h;
-    const ox = out.getContext('2d'), oImg = ox.createImageData(w, h), od = oImg.data;
-    const s = (x, y) => d[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const dx = (s(x + 1, y) - s(x - 1, y)) * strength;
-        const dy = (s(x, y + 1) - s(x, y - 1)) * strength;
-        const l = Math.hypot(dx, dy, 1);
-        const i = (y * w + x) * 4;
-        od[i] = Math.round(((-dx / l) * 0.5 + 0.5) * 255);
-        od[i + 1] = Math.round(((-dy / l) * 0.5 + 0.5) * 255);
-        od[i + 2] = Math.round(((1 / l) * 0.5 + 0.5) * 255);
-        od[i + 3] = 255;
-      }
-    }
-    ox.putImageData(oImg, 0, 0);
-    const tex = new THREE.CanvasTexture(out);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    return tex;
-  }
-
-  function makeWetRoadPbr(THREE, sz = 512) {
-    const cd = document.createElement('canvas'), ch = document.createElement('canvas'), cr = document.createElement('canvas');
-    cd.width = cd.height = ch.width = ch.height = cr.width = cr.height = sz;
-    const xd = cd.getContext('2d'), xh = ch.getContext('2d'), xr = cr.getContext('2d');
-    xd.fillStyle = '#242c3d'; xd.fillRect(0, 0, sz, sz);
-    xh.fillStyle = '#808080'; xh.fillRect(0, 0, sz, sz);
-    xr.fillStyle = '#b6b6b6'; xr.fillRect(0, 0, sz, sz);
-
-    for (let i = 0; i < sz * 14; i++) {
-      const px = Math.abs((Math.sin(i * 12.9898) * 43758.5453) % 1) * sz;
-      const py = Math.abs((Math.sin(i * 78.233) * 24634.6345) % 1) * sz;
-      xd.fillStyle = i % 3 ? 'rgba(6,8,12,0.3)' : 'rgba(180,198,225,0.06)';
-      xd.fillRect(px, py, 2, 2);
-      xh.fillStyle = i % 2 ? 'rgba(205,205,205,0.26)' : 'rgba(42,42,42,0.26)';
-      xh.fillRect(px, py, 2, 2);
-    }
-    // Лужи для отражений фар и неонов
-    for (let k = 0; k < 5; k++) {
-      const lx = (k * 109 + 55) % sz, ly = (k * 173 + 75) % sz, r = sz * 0.15;
-      const g = xr.createRadialGradient(lx, ly, r * 0.18, lx, ly, r);
-      g.addColorStop(0, '#181818'); g.addColorStop(0.7, '#424242'); g.addColorStop(1, 'rgba(182,182,182,0)');
-      xr.fillStyle = g; xr.beginPath(); xr.arc(lx, ly, r, 0, Math.PI * 2); xr.fill();
-    }
-
-    const map = new THREE.CanvasTexture(cd);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.repeat.set(22, 22);
-    const normalMap = makeNormalFromHeight(THREE, ch, 2.0);
-    normalMap.repeat.set(22, 22);
-    const roughnessMap = new THREE.CanvasTexture(cr);
-    roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
-    roughnessMap.repeat.set(22, 22);
-    return { map, normalMap, roughnessMap };
-  }
-
-  function makeRadialTex(THREE, c0, c1) {
-    const cn = document.createElement('canvas'); cn.width = cn.height = 128;
-    const x = cn.getContext('2d');
-    const g = x.createRadialGradient(64, 64, 4, 64, 64, 60);
-    g.addColorStop(0, c0); g.addColorStop(0.48, c1); g.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(cn);
-  }
-
-  function makePillarGradTex(THREE, hexCol) {
-    const cn = document.createElement('canvas'); cn.width = 64; cn.height = 256;
-    const x = cn.getContext('2d');
-    const g = x.createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(0.45, hexCol + '55');
-    g.addColorStop(1, hexCol + 'ee');
-    x.fillStyle = g; x.fillRect(0, 0, 64, 256);
-    return new THREE.CanvasTexture(cn);
-  }
-
-  // Чёткая векторная табличка дома / вывеска маркера в 3D-мире (без эмодзи)
-  function makeSignTexture(THREE, line1, line2, borderCol, flagCol = '') {
-    const cn = document.createElement('canvas');
-    cn.width = 360; cn.height = 104;
-    const x = cn.getContext('2d');
-    x.clearRect(0, 0, 360, 104);
-
-    // Подложка со скруглением
-    const r = 16;
-    x.fillStyle = 'rgba(11,15,24,0.92)';
-    x.beginPath();
-    x.moveTo(r, 4); x.lineTo(356 - r, 4); x.quadraticCurveTo(356, 4, 356, 4 + r);
-    x.lineTo(356, 100 - r); x.quadraticCurveTo(356, 100, 356 - r, 100);
-    x.lineTo(r, 100); x.quadraticCurveTo(4, 100, 4, 100 - r);
-    x.lineTo(4, 4 + r); x.quadraticCurveTo(4, 4, r, 4); x.closePath();
-    x.fill();
-    x.strokeStyle = borderCol || '#e5a443';
-    x.lineWidth = 3.2;
-    x.stroke();
-
-    // Полоса цвета клана слева, если дом куплен игроком с кланом
-    if (flagCol) {
-      x.fillStyle = flagCol;
-      x.fillRect(10, 14, 10, 76);
-    }
-
-    const tx = flagCol ? 32 : 180;
-    x.textAlign = flagCol ? 'left' : 'center';
-    x.textBaseline = 'middle';
-    x.fillStyle = '#f2f5fc';
-    x.font = '700 26px "Inter",-apple-system,sans-serif';
-    x.fillText(String(line1 || '').slice(0, 22), tx, line2 ? 38 : 54);
-    if (line2) {
-      x.fillStyle = borderCol || '#f5d288';
-      x.font = '600 21px "JetBrains Mono",monospace';
-      x.fillText(String(line2).slice(0, 26), tx, 72);
-    }
-
-    const tex = new THREE.CanvasTexture(cn);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    return tex;
-  }
-
-  // Текстура машины игрока вид сверху-сбоку (использует чистый силуэт без примитивов, если player_car.glb не добавлен)
-  function makeTopCarSpriteTex(THREE) {
-    const cn = document.createElement('canvas');
-    cn.width = 256; cn.height = 128;
-    const x = cn.getContext('2d');
-    const colArr = window.NDData?.COL?.[window.ND?.st?.(window.ND?.S?.cur || 0)?.c || 0] || [352, 74, 45];
-    const bodyCol = `hsl(${colArr[0]},${colArr[1]}%,${colArr[2]}%)`;
-    const hiCol   = `hsl(${colArr[0]},${Math.min(100, colArr[1] + 8)}%,${Math.min(80, colArr[2] + 16)}%)`;
-    const dkCol   = `hsl(${colArr[0]},${colArr[1]}%,${Math.max(12, colArr[2] - 18)}%)`;
-
-    // Обтекаемый корпус купе с лобовым, крышей, капотом, зеркалами и оптикой
-    const bg = x.createLinearGradient(20, 20, 236, 108);
-    bg.addColorStop(0, dkCol); bg.addColorStop(0.5, bodyCol); bg.addColorStop(1, hiCol);
-    x.fillStyle = bg;
-    x.beginPath();
-    x.moveTo(24, 34); x.quadraticCurveTo(18, 64, 24, 94);
-    x.lineTo(44, 104); x.lineTo(206, 104);
-    x.quadraticCurveTo(238, 100, 242, 64);
-    x.quadraticCurveTo(238, 28, 206, 24);
-    x.lineTo(44, 24); x.closePath(); x.fill();
-
-    // Зеркала
-    x.fillStyle = bodyCol;
-    x.fillRect(148, 16, 12, 10); x.fillRect(148, 102, 12, 10);
-
-    // Остекление и салон
-    const gl = x.createLinearGradient(76, 30, 178, 98);
-    gl.addColorStop(0, '#09101d'); gl.addColorStop(0.5, '#192a46'); gl.addColorStop(1, '#080e1a');
-    x.fillStyle = gl;
-    x.beginPath();
-    x.moveTo(64, 34); x.lineTo(176, 32); x.quadraticCurveTo(192, 64, 176, 96);
-    x.lineTo(64, 94); x.quadraticCurveTo(54, 64, 64, 34); x.closePath(); x.fill();
-
-    // Крыша с металлическим бликом
-    x.fillStyle = bodyCol;
-    x.fillRect(88, 38, 60, 52);
-    x.fillStyle = 'rgba(255,255,255,0.16)';
-    x.fillRect(92, 42, 46, 16);
-
-    // Фары и задние фонари
-    x.fillStyle = '#fff5cf';
-    x.fillRect(228, 30, 11, 16); x.fillRect(228, 82, 11, 16);
-    x.fillStyle = '#e63344';
-    x.fillRect(20, 31, 7, 18); x.fillRect(20, 79, 7, 18);
-
-    const tex = new THREE.CanvasTexture(cn);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  // =========================================================================
-  // 3. ГЕНЕРАЦИЯ «РАЙОНА ДОМОВ» (160 ПРОНУМЕРОВАННЫХ УЧАСТКОВ, УЛИЦЫ, ПАРКИ)
+  // 2. ПЛАНИРОВКА 160 УЧАСТКОВ «РАЙОНА ДОМОВ» И МАРКЕРОВ
   // =========================================================================
   function computePlotCoords(plotDef) {
-    // 16 колонок × 10 рядов участков с улицами и 2 центральными парковыми зонами
+    // 16 колонок × 10 рядов компактно вдоль улиц «Района домов» (x: 185..920, y: -305..305)
     const col = plotDef.gx;
     const row = plotDef.gy;
-    const spacingX = 24;
-    const spacingZ = 34;
-    // Оставляем проспект по центру района (между col 7 и 8) и поперечный бульвар (между row 4 и 5)
-    const parkGapX = col >= 8 ? 22 : 0;
-    const parkGapZ = row >= 5 ? 24 : 0;
-    const x = 36 + col * spacingX + parkGapX;
-    const z = -168 + row * spacingZ + parkGapZ;
-    // Чётные ряды выходят подъездом на юг (+Z), нечётные — на север (-Z) на общую улицу
-    const facingZ = (row % 2 === 0) ? 1 : -1;
-    return {
-      x, z,
-      facingZ,
-      driveX: x,
-      driveZ: z + facingZ * 10.5
-    };
+    const gapX = col >= 8 ? 38 : 0;
+    const rowYMap = [-295, -182, -162, -94, -74, 74, 94, 162, 182, 295];
+    const x = 192 + col * 44 + gapX;
+    const y = rowYMap[row] ?? (-260 + row * 58);
+    const facingY = (row % 2 === 0) ? 1 : -1;
+    return { x, y, facingY, driveX: x, driveY: y + facingY * 22 };
+  }
+
+  function initPlotsAndMarkers() {
+    const plotDefs = getExp().DISTRICT_PLOTS || [];
+    ST.plots = plotDefs.map(def => ({ def, ...computePlotCoords(def) }));
+
+    const homePos = getActiveHomeWorldPos();
+    const curBoss = window.NDStory?.getCurrentBoss?.() || (getExp().BOSSES_EXT || [])[0] || { name: 'Коршун', chapterId: 0, dist: 402 };
+    ST.worldMarkers = [
+      { id: 'home',     title: 'МОЙ ДОМ',                                     sub: 'Заехать домой',                                            x: homePos.x, y: homePos.y, col: '#3cc47c', r: 22 },
+      { id: 'boss',     title: `БОСС: ${String(curBoss.name).toUpperCase()}`, sub: `Глава ${(curBoss.chapterId || 0) + 1} · ${curBoss.dist || 402} м`, x: -110, y: -86, col: '#d13b4c', r: 24 },
+      { id: 'race',     title: 'НОЧНОЙ ЗАЕЗД',                                sub: 'Драг 402 м',                                               x: -110, y: 120, col: '#e5a443', r: 24 },
+      { id: 'order',    title: 'ЗАКАЗ ГОРОДА',                                sub: 'Спецоперация',                                             x: -245, y: 220, col: '#4da3ff', r: 24 },
+      { id: 'workshop', title: 'МАСТЕРСКАЯ',                                  sub: 'Промзона · Тюнинг',                                        x: -245, y: -170, col: '#e5a443', r: 24 }
+    ];
+    ST.homeMarkerObj = ST.worldMarkers[0];
   }
 
   function getActiveHomeWorldPos() {
     const hs = window.NDPhone?.getHomeState?.();
     const curId = hs?.hm?.currentId || 'apt_1';
     const found = ST.plots.find(p => p.def.id === curId);
-    if (found) return { x: found.driveX, z: found.driveZ, plot: found };
-    return { x: -74, z: 54, plot: null };
-  }
-
-  // =========================================================================
-  // 4. ПОСТРОЕНИЕ 3D-МИРА КАРТЫ (WEBGL2 + BLOOM + ШЕЙДЕРЫ + GLB + LOD)
-  // =========================================================================
-  function ensureDom() {
-    if (ST.container) return;
-    injectStyles();
-    const el = document.createElement('div');
-    el.id = 'ndWorldMap';
-    el.className = 'nd-wmap hidden';
-    el.innerHTML = `
-      <canvas id="ndWorldMapCv"></canvas>
-      <canvas id="ndWorldMapFb" style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none"></canvas>
-      <div class="nd-wmap-vig"></div>
-      <div class="nd-wmap-hud">
-        <div class="nd-wmap-spd" id="ndWmSpd">0 км/ч</div>
-        <div class="nd-wmap-zone" id="ndWmZone">Центр</div>
-      </div>
-      <div class="nd-wmap-home-hint hidden" id="ndWmHomeHint">
-        <svg id="ndWmHomeArr" viewBox="0 0 24 24"><path d="M12 4l6 14-6-3-6 3z"/></svg>
-        <span id="ndWmHomeDist">Дом · 0 м</span>
-      </div>
-      <div class="nd-plot-anchor is-hidden" id="ndPlotAnchor"></div>`;
-    document.body.appendChild(el);
-
-    ST.container = el;
-    ST.canvas = el.querySelector('#ndWorldMapCv');
-    ST.fbCanvas = el.querySelector('#ndWorldMapFb');
-    ST.fbCtx = ST.fbCanvas ? ST.fbCanvas.getContext('2d') : null;
-    ST.hudSpeedEl = el.querySelector('#ndWmSpd');
-    ST.hudZoneEl = el.querySelector('#ndWmZone');
-    ST.hudHomeArrowEl = el.querySelector('#ndWmHomeHint');
-    ST.buyCardEl = el.querySelector('#ndPlotAnchor');
-
-    // Обработка подтверждения покупки дома в мировой карточке
-    ST.buyCardEl.addEventListener('click', e => {
-      const b = e.target.closest('[data-buyplot]');
-      if (!b || b.disabled) return;
-      e.stopPropagation();
-      window.NDAudio?.init?.();
-      confirmBuyPlot(b.dataset.buyplot);
-    });
-
-    bindFingerDriving(el);
-    ST.mounted = true;
-  }
-
-  async function bootWorldThree() {
-    if (ST.ready || ST.booting) return;
-    ST.booting = true;
-    ST.quality = window.NDHomeScene?.getQuality?.() || 'med';
-    const isLow = ST.quality === 'low';
-    const isHigh = ST.quality === 'high';
-
-    const bundle = await loadThreeBundle();
-    if (!bundle || !bundle.THREE) {
-      ST.usingFallback = true;
-      ST.booting = false;
-      initFallbackPlotsAndMarkers();
-      if (ST.visible) startLoop();
-      return;
-    }
-    const { THREE, GLTFLoader, DRACOLoader, RGBELoader, EffectComposer, RenderPass, UnrealBloomPass, OutputPass } = bundle;
-
-    ST.THREE = THREE;
-    ST.clock = new THREE.Clock();
-    ST.raycaster = new THREE.Raycaster();
-    ST.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-
-    const renderer = new THREE.WebGLRenderer({ canvas: ST.canvas, antialias: !isLow, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isHigh ? 2.0 : (isLow ? 1.0 : 1.5)));
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    renderer.shadowMap.enabled = !isLow;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    ST.renderer = renderer;
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0b1322');
-    scene.fog = new THREE.FogExp2('#0c1526', 0.0020);
-    ST.scene = scene;
-
-    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    const camera = new THREE.PerspectiveCamera(aspect < 0.7 ? 50 : 42, aspect, 0.5, 290);
-    camera.position.set(ST.car.x, 38, ST.car.z + 32);
-    camera.lookAt(ST.car.x, 0, ST.car.z);
-    ST.camera = camera;
-
-    if (!isLow && RGBELoader) {
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      new RGBELoader().load(ASSETS.hdri, t => {
-        t.mapping = THREE.EquirectangularReflectionMapping;
-        scene.environment = pmrem.fromEquirectangular(t).texture;
-        scene.environmentIntensity = 0.52;
-        t.dispose(); pmrem.dispose();
-      }, undefined, () => { ST.missingAssets.push(ASSETS.hdri); pmrem.dispose(); });
-
-      if (EffectComposer && RenderPass && UnrealBloomPass && OutputPass) {
-      const composer = new EffectComposer(renderer);
-      composer.addPass(new RenderPass(scene, camera));
-      composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.45, 0.65, 0.72));
-      composer.addPass(new OutputPass());
-      ST.composer = composer;
-      }
-    }
-
-    // Ночное освещение карты (холодная луна + тёплая дымка)
-    scene.add(new THREE.HemisphereLight('#8db4ec', '#2c3548', 1.48));
-    const moon = new THREE.DirectionalLight('#bfd7f8', 1.55);
-    moon.position.set(60, 110, 45);
-    scene.add(moon);
-
-    // Базовая земля и мокрый PBR-асфальт магистралей
-    const texLoader = new THREE.TextureLoader();
-    const wetRoad = makeWetRoadPbr(THREE, isLow ? 256 : 512);
-    const roadMat = new THREE.MeshStandardMaterial({
-      map: wetRoad.map, normalMap: wetRoad.normalMap, normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: wetRoad.roughnessMap, roughness: 0.48, metalness: 0.16
-    });
-    texLoader.load(ASSETS.textures.asphalt.d, t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(22, 22); roadMat.map = t; roadMat.needsUpdate = true; }, undefined, () => ST.missingAssets.push(ASSETS.textures.asphalt.d));
-
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(1150, 820),
-      new THREE.MeshStandardMaterial({ color: '#14202b', roughness: 0.90, metalness: 0.04 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.set(110, -0.05, 0);
-    scene.add(ground);
-
-    // Главный проспект и магистрали, соединяющие Центр, Промзону, Порт и Район домов
-    const addRoadStrip = (x, z, w, l, isYellow = true) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), roadMat);
-      m.rotation.x = -Math.PI / 2;
-      m.position.set(x, 0.01, z);
-      scene.add(m);
-      if (isYellow) {
-        const line = new THREE.Mesh(
-          new THREE.PlaneGeometry(w > l ? w : 0.35, w > l ? 0.35 : l),
-          new THREE.MeshBasicMaterial({ color: '#e5a443', transparent: true, opacity: 0.62 })
-        );
-        line.rotation.x = -Math.PI / 2;
-        line.position.set(x, 0.025, z);
-        scene.add(line);
-      }
-    };
-
-    // Городские магистрали (западная часть)
-    addRoadStrip(-110, 40, 260, 16);   // Главный проспект Центра -> вход в Район домов
-    addRoadStrip(-110, -120, 220, 14); // Проезд Промзоны
-    addRoadStrip(-110, 170, 220, 14);  // Проезд Порта
-    addRoadStrip(-170, 25, 16, 330);   // Западная объездная
-    addRoadStrip(-45, 25, 16, 350);    // Центральный проспект
-    addRoadStrip(230, 0, 18, 390);     // Главный бульвар внутри Района домов
-
-    // Поперечные улицы Района домов (покрывают все 10 рядов участков)
-    for (let row = 0; row < 10; row += 2) {
-      const parkGapZ = row >= 5 ? 24 : 0;
-      const streetZ = -168 + row * 34 + parkGapZ + 17;
-      addRoadStrip(235, streetZ, 430, 11, false);
-    }
-
-    // Две парковые зоны в центре «Района домов» с дорожками и мягкой подсветкой
-    const parkMat = new THREE.MeshStandardMaterial({ color: '#13261d', roughness: 0.9 });
-    const addPark = (px, pz, pw, pd) => {
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), parkMat);
-      p.rotation.x = -Math.PI / 2;
-      p.position.set(px, 0.015, pz);
-      scene.add(p);
-      const path1 = new THREE.Mesh(new THREE.PlaneGeometry(pw, 3.2), new THREE.MeshStandardMaterial({ color: '#262d3c', roughness: 0.85 }));
-      path1.rotation.x = -Math.PI / 2; path1.position.set(px, 0.022, pz);
-      scene.add(path1);
-    };
-    addPark(230, -2, 420, 14); // Центральный парковый бульвар
-
-    // ---------- 3D ГОРОДСКИЕ КВАРТАЛЫ, ФОНАРИ И УКАЗАТЕЛИ (ЧТОБЫ НЕ БЫЛО «ТЬМЫ») ----------
-    const makeWindowFacadeTex = (lit = true, tone = '#253147') => {
-      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
-      const gx = c.getContext('2d');
-      gx.fillStyle = tone; gx.fillRect(0, 0, 128, 128);
-      gx.fillStyle = 'rgba(0,0,0,0.22)'; gx.fillRect(0, 0, 128, 10);
-      for (let r = 0; r < 4; r++) {
-        for (let col = 0; col < 4; col++) {
-          const wx = 10 + col * 29, wy = 16 + r * 27;
-          const isWarm = lit && ((r * 5 + col * 7) % 3 !== 0);
-          gx.fillStyle = isWarm ? (((r + col) % 4 === 0) ? '#98ccff' : '#ffd285') : '#141c2c';
-          gx.fillRect(wx, wy, 17, 17);
-        }
-      }
-      const t = new THREE.CanvasTexture(c);
-      t.colorSpace = THREE.SRGBColorSpace;
-      return t;
-    };
-
-    const cityWallMat1 = new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(true, '#243045'), roughness: 0.72 });
-    const cityWallMat2 = new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(true, '#2c293d'), roughness: 0.72 });
-    const cityRoofMat  = new THREE.MeshStandardMaterial({ color: '#1b2232', roughness: 0.85 });
-    const lampGlowTex  = makeRadialTex(THREE, 'rgba(255,212,135,0.62)', 'rgba(229,164,67,0.16)');
-
-    // Городские здания вдоль проспектов Центра, Промзоны и Порта
-    const cityBlocks = [
-      [-140, 12, 24, 16, 16], [-95, 12, 22, 22, 16], [-140, 68, 26, 18, 18],
-      [-95, 68, 22, 14, 16],  [-20, 12, 20, 20, 16], [-20, 68, 20, 16, 16],
-      [-140, -68, 28, 14, 22],[-95, -68, 24, 18, 18],[-140, 128, 26, 16, 18],
-      [-95, 128, 22, 20, 16], [-20, -68, 20, 24, 18],[-20, 128, 22, 16, 18]
-    ];
-    cityBlocks.forEach(([bx, bz, bw, bh, bd], idx) => {
-      const mWall = idx % 2 === 0 ? cityWallMat1 : cityWallMat2;
-      const bMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), [mWall, mWall, cityRoofMat, cityRoofMat, mWall, mWall]);
-      bMesh.position.set(bx, bh * 0.5, bz);
-      scene.add(bMesh);
-    });
-
-    // Тёплые пятна уличных фонарей вдоль главного проспекта (от Центра до Района домов)
-    const lampMat = new THREE.MeshBasicMaterial({ map: lampGlowTex, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
-    for (let lx = -180; lx <= 380; lx += 32) {
-      const lp = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), lampMat);
-      lp.rotation.x = -Math.PI / 2;
-      lp.position.set(lx, 0.04, 31);
-      scene.add(lp);
-    }
-
-    // Дорожный указатель в сторону «Района домов» прямо на главном проспекте
-    const dirSign = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeSignTexture(THREE, 'РАЙОН ДОМОВ →', '160 участков · Покупка', '#e5a443'), transparent: true, depthWrite: false }));
-    dirSign.position.set(-18, 10.5, 40);
-    dirSign.scale.set(13, 3.8, 1);
-    scene.add(dirSign);
-
-    // Материалы встроенных 3D-домов (свободных и с горящими окнами, автозамена на .GLB при наличии)
-    const houseMats = {
-      apt_free:     new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(false, '#2b3447'), roughness: 0.75 }),
-      apt_lit:      new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(true,  '#323d54'), roughness: 0.72 }),
-      house_free:   new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(false, '#363242'), roughness: 0.74 }),
-      house_lit:    new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(true,  '#413b4f'), roughness: 0.70 }),
-      mansion_free: new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(false, '#2b3847'), roughness: 0.65 }),
-      mansion_lit:  new THREE.MeshStandardMaterial({ map: makeWindowFacadeTex(true,  '#36475c'), roughness: 0.62 }),
-      roofApt:      new THREE.MeshStandardMaterial({ color: '#1f2636', roughness: 0.85 }),
-      roofHouse:    new THREE.MeshStandardMaterial({ color: '#6b323d', roughness: 0.78 }),
-      roofMansion:  new THREE.MeshStandardMaterial({ color: '#2b3e54', roughness: 0.52, metalness: 0.2 })
-    };
-
-    const buildProceduralHouse = (cls, facingZ) => {
-      const hg = new THREE.Group();
-      if (cls === 'mansion') {
-        const main = new THREE.Mesh(new THREE.BoxGeometry(14.5, 6.2, 9.6), houseMats.mansion_free);
-        main.position.set(0, 3.1, 0);
-        const wing = new THREE.Mesh(new THREE.BoxGeometry(6.8, 4.2, 7.2), houseMats.mansion_free);
-        wing.position.set(4.5, 2.1, facingZ * 1.4);
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.55, 10.6), houseMats.roofMansion);
-        roof.position.set(0, 6.45, 0);
-        hg.add(main, wing, roof);
-        hg.userData = { bodyMeshes: [main, wing], cls };
-      } else if (cls === 'house') {
-        const body = new THREE.Mesh(new THREE.BoxGeometry(11.2, 5.2, 8.6), houseMats.house_free);
-        body.position.set(0, 2.6, 0);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(8.2, 3.2, 4), houseMats.roofHouse);
-        roof.position.set(0, 6.8, 0);
-        roof.rotation.y = Math.PI * 0.25;
-        hg.add(body, roof);
-        hg.userData = { bodyMeshes: [body], cls };
-      } else {
-        const body = new THREE.Mesh(new THREE.BoxGeometry(9.6, 7.6, 8.2), houseMats.apt_free);
-        body.position.set(0, 3.8, 0);
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.5, 8.8), houseMats.roofApt);
-        roof.position.set(0, 7.85, 0);
-        hg.add(body, roof);
-        hg.userData = { bodyMeshes: [body], cls };
-      }
-      return hg;
-    };
-
-    // ---------- ПОСТРОЕНИЕ 160 УЧАСТКОВ «РАЙОНА ДОМОВ» С ПРОЕКЦИЕЙ СОСТОЯНИЙ ----------
-    const plotDefs = getExp().DISTRICT_PLOTS || [];
-    const padMat = new THREE.MeshStandardMaterial({ color: '#243044', roughness: 0.82, metalness: 0.05 });
-    const driveMat = new THREE.MeshStandardMaterial({ color: '#313c52', roughness: 0.78 });
-    const ringGeo = new THREE.RingGeometry(2.6, 3.3, 28);
-    const winGlowTex = makeRadialTex(THREE, 'rgba(255,212,130,0.85)', 'rgba(229,164,67,0.22)');
-
-    ST.plots = plotDefs.map(def => {
-      const pos = computePlotCoords(def);
-      const grp = new THREE.Group();
-      grp.position.set(pos.x, 0, pos.z);
-      grp.visible = false; // Spatial culling включает только участки в радиусе камеры!
-
-      // Площадка участка и подъездная дорожка (архитектурная разметка участка)
-      const lotW = def.cls === 'mansion' ? 19 : (def.cls === 'house' ? 16 : 13);
-      const lotD = def.cls === 'mansion' ? 15 : 13;
-      const foundation = new THREE.Mesh(new THREE.PlaneGeometry(lotW, lotD), padMat);
-      foundation.rotation.x = -Math.PI / 2;
-      foundation.position.y = 0.02;
-      grp.add(foundation);
-
-      const driveway = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 6.2), driveMat);
-      driveway.rotation.x = -Math.PI / 2;
-      driveway.position.set(0, 0.025, pos.facingZ * (lotD * 0.5 + 2.4));
-      grp.add(driveway);
-
-      // Тёплое свечение окон (включается, когда дом куплен!)
-      const winMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(lotW * 0.9, lotD * 0.9),
-        new THREE.MeshBasicMaterial({ map: winGlowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })
-      );
-      winMesh.rotation.x = -Math.PI / 2;
-      winMesh.position.y = 0.06;
-      grp.add(winMesh);
-
-      // Кольцо-подсветка въезда (зелёное для своего дома, янтарное для свободного при подъезде)
-      const glowRing = new THREE.Mesh(
-        ringGeo,
-        new THREE.MeshBasicMaterial({ color: '#3cc47c', transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false })
-      );
-      glowRing.rotation.x = -Math.PI / 2;
-      glowRing.position.set(0, 0.05, pos.facingZ * 10.2);
-      grp.add(glowRing);
-
-      // Входная табличка дома (создаётся/обновляется при попадании в радиус видимости)
-      const signMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
-      const signSprite = new THREE.Sprite(signMat);
-      signSprite.position.set(0, 9.6, pos.facingZ * 3.8);
-      signSprite.scale.set(9.5, 2.75, 1);
-      grp.add(signSprite);
-
-      const procHouse = buildProceduralHouse(def.cls, pos.facingZ);
-      grp.add(procHouse);
-      scene.add(grp);
-      return { def, ...pos, group: grp, procHouse, stateKey: '', glbAttached: false, signSprite, winMesh, glowRing };
-    });
-
-    // ---------- МИРОВЫЕ МАРКЕРЫ (СВЕТОВЫЕ СТОЛБЫ + ВЫВЕСКИ, БЕЗ КНОПОК) ----------
-    buildWorldMarkers(THREE, scene);
-
-    // ---------- АВТОМОБИЛЬ ИГРОКА НА КАРТЕ (ФАРЫ + НЕОН + ТЕНЬ) ----------
-    const carRoot = new THREE.Group();
-    const startHome = getActiveHomeWorldPos();
-    ST.car.x = startHome.x;
-    ST.car.z = startHome.z;
-    carRoot.position.set(ST.car.x, 0.05, ST.car.z);
-    scene.add(carRoot);
-    ST.car.root = carRoot;
-
-    // Контактная тень под машиной
-    const shTex = makeRadialTex(THREE, 'rgba(0,0,0,0.82)', 'rgba(0,0,0,0.34)');
-    const carSh = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 3.0), new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false }));
-    carSh.rotation.x = -Math.PI / 2; carSh.position.y = 0.02;
-    carRoot.add(carSh);
-
-    // Неоновая подсветка днища
-    const neoTex = makeRadialTex(THREE, 'rgba(77,163,255,0.52)', 'rgba(77,163,255,0.12)');
-    const carNeo = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 3.4), new THREE.MeshBasicMaterial({ map: neoTex, transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending }));
-    carNeo.rotation.x = -Math.PI / 2; carNeo.position.y = 0.03;
-    carRoot.add(carNeo);
-    ST.car.neonGlow = carNeo;
-
-    // Спрайт машины вид сверху (заменяется на player_car.glb, если модель добавлена в assets/world/)
-    const spriteMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.8, 2.4),
-      new THREE.MeshStandardMaterial({ map: makeTopCarSpriteTex(THREE), transparent: true, alphaTest: 0.05, roughness: 0.35, metalness: 0.35 })
-    );
-    spriteMesh.rotation.x = -Math.PI / 2;
-    spriteMesh.position.y = 0.22;
-    carRoot.add(spriteMesh);
-    ST.car.spriteMesh = spriteMesh;
-
-    // Мягкий полупрозрачный свет фар (две фары с плавным рассеиванием, без жёсткого треугольника)
-    const beamCn = document.createElement('canvas'); beamCn.width = 256; beamCn.height = 128;
-    const bx = beamCn.getContext('2d');
-    const drawSoftBeam = cy => {
-      bx.save();
-      bx.translate(0, cy);
-      const rg = bx.createRadialGradient(8, 0, 2, 118, 0, 128);
-      rg.addColorStop(0, 'rgba(255,242,202,0.52)');
-      rg.addColorStop(0.35, 'rgba(255,232,175,0.18)');
-      rg.addColorStop(0.75, 'rgba(255,224,155,0.04)');
-      rg.addColorStop(1, 'rgba(255,224,155,0)');
-      bx.fillStyle = rg;
-      bx.beginPath(); bx.ellipse(112, 0, 112, 34, 0, 0, Math.PI * 2); bx.fill();
-      bx.restore();
-    };
-    drawSoftBeam(44);
-    drawSoftBeam(84);
-    const beamMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(15, 7.2),
-      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(beamCn), transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending })
-    );
-    beamMesh.rotation.x = -Math.PI / 2;
-    beamMesh.position.set(10.2, 0.08, 0);
-    carRoot.add(beamMesh);
-    ST.car.hlBeam = beamMesh;
-
-    if (!isLow) {
-      const sp = new THREE.SpotLight('#ffebc0', 22, 26, Math.PI * 0.28, 0.65, 1.3);
-      sp.position.set(2.2, 1.1, 0);
-      sp.target.position.set(14, 0, 0);
-      carRoot.add(sp, sp.target);
-      ST.car.hlSpot = sp;
-    }
-
-    // ---------- ЗАГРУЗКА GLTF/GLB МОДЕЛЕЙ ДОМОВ, ДЕРЕВЬЕВ И АВТО (DRACO) ----------
-    const gltf = GLTFLoader ? new GLTFLoader() : null;
-    if (gltf && DRACOLoader) { const draco = new DRACOLoader(); draco.setDecoderPath(DRACO_CDN); gltf.setDRACOLoader(draco); }
-
-    const loadTemplate = (key, url, onReady) => {
-      if (!gltf) return;
-      gltf.load(url, g => {
-        g.scene.traverse(o => { if (o.isMesh) { o.castShadow = !isLow; o.receiveShadow = !isLow; } });
-        ST.templates[key] = g.scene;
-        onReady?.(g.scene);
-      }, undefined, () => ST.missingAssets.push(url));
-    };
-
-    loadTemplate('house_apt', ASSETS.models.house_apt);
-    loadTemplate('house_mid', ASSETS.models.house_mid);
-    loadTemplate('house_mansion', ASSETS.models.house_mansion);
-    loadTemplate('player_car', ASSETS.models.player_car, m => {
-      const inst = m.clone();
-      carRoot.add(inst);
-      spriteMesh.visible = false;
-    });
-    const procTrees = new THREE.Group();
-    const trunkMat = new THREE.MeshStandardMaterial({ color: '#3b2b20', roughness: 0.9 });
-    const leafMat  = new THREE.MeshStandardMaterial({ color: '#1e4a34', roughness: 0.85 });
-    for (let tx = 44; tx <= 410; tx += 28) {
-      [[-6.5, tx], [3.0, tx + 12]].forEach(([tz, px]) => {
-        const tg = new THREE.Group(); tg.position.set(px, 0, tz);
-        const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 2.8, 7), trunkMat); tr.position.y = 1.4;
-        const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4.4, 7), leafMat); c1.position.y = 4.2;
-        const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.7, 3.4, 7), leafMat); c2.position.y = 6.2;
-        tg.add(tr, c1, c2);
-        procTrees.add(tg);
-      });
-    }
-    scene.add(procTrees);
-
-    loadTemplate('street_tree', ASSETS.models.street_tree, treeModel => {
-      procTrees.visible = false;
-      for (let tx = 44; tx <= 410; tx += 28) {
-        const t1 = treeModel.clone(); t1.position.set(tx, 0, -6.5); scene.add(t1);
-        const t2 = treeModel.clone(); t2.position.set(tx + 12, 0, 3.0); scene.add(t2);
-      }
-    });
-
-    ST.ready = true;
-    ST.usingFallback = false;
-    ST.booting = false;
-    if (ST.fbCanvas) ST.fbCanvas.style.display = 'none';
-    window.addEventListener('resize', onResize);
-    if (ST.visible) startLoop();
-  }
-
-  // =========================================================================
-  // 5. МИРОВЫЕ МАРКЕРЫ (СВЕТОВЫЕ СТОЛБЫ: БОСС, ЗАЕЗД, ЗАКАЗ, МАСТЕРСКАЯ, ДОМ)
-  // =========================================================================
-  function createLightPillarMarker(THREE, cfg) {
-    const grp = new THREE.Group();
-    grp.position.set(cfg.x, 0, cfg.z);
-
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(3.2, 4.2, 32),
-      new THREE.MeshBasicMaterial({ color: cfg.col, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.06;
-    grp.add(ring);
-
-    // Световой столб (две скрещённые плоскости с градиентом — видно издалека!)
-    const pilTex = makePillarGradTex(THREE, cfg.col);
-    const pilMat = new THREE.MeshBasicMaterial({ map: pilTex, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 16), pilMat);
-    p1.position.y = 8;
-    const p2 = p1.clone();
-    p2.rotation.y = Math.PI / 2;
-    grp.add(p1, p2);
-
-    // Вывеска маркера в 3D
-    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeSignTexture(THREE, cfg.title, cfg.sub, cfg.col), transparent: true, depthWrite: false }));
-    sign.position.set(0, 17.6, 0);
-    sign.scale.set(11.5, 3.3, 1);
-    grp.add(sign);
-
-    return { ...cfg, group: grp, ring };
-  }
-
-  function buildWorldMarkers(THREE, scene) {
-    ST.worldMarkers.forEach(m => scene.remove(m.group));
-    ST.worldMarkers = [];
-
-    const homePos = getActiveHomeWorldPos();
-    const curBoss = window.NDStory?.getCurrentBoss?.() || (getExp().BOSSES_EXT || [])[0] || { name: 'Коршун', chapterId: 0, dist: 402 };
-    const defs = [
-      { id: 'home',     title: 'МОЙ ДОМ',                                      sub: 'Заехать домой',                                            x: homePos.x, z: homePos.z, col: '#3cc47c', r: 6.2 },
-      { id: 'boss',     title: `БОСС: ${String(curBoss.name).toUpperCase()}`,  sub: `Глава ${(curBoss.chapterId || 0) + 1} · ${curBoss.dist || 402} м`, x: -118, z: -28, col: '#d13b4c', r: 6.8 },
-      { id: 'race',     title: 'НОЧНОЙ ЗАЕЗД',                                 sub: 'Драг 402 м',                                               x: -102, z: 96,  col: '#e5a443', r: 6.8 },
-      { id: 'order',    title: 'ЗАКАЗ ГОРОДА',                                 sub: 'Спецоперация',                                             x: -146, z: 168, col: '#4da3ff', r: 6.8 },
-      { id: 'workshop', title: 'МАСТЕРСКАЯ',                                   sub: 'Тюнинг · Промзона',                                        x: -168, z: -120, col: '#e5a443', r: 7.0 }
-    ];
-
-    for (const d of defs) {
-      const m = createLightPillarMarker(THREE, d);
-      scene.add(m.group);
-      ST.worldMarkers.push(m);
-      if (d.id === 'home') ST.homeMarkerObj = m;
-    }
+    if (found) return { x: found.driveX, y: found.driveY, plot: found };
+    return { x: -205, y: 24, plot: null };
   }
 
   function refreshHomeMarkerPosition() {
     if (!ST.homeMarkerObj) return;
     const pos = getActiveHomeWorldPos();
     ST.homeMarkerObj.x = pos.x;
-    ST.homeMarkerObj.z = pos.z;
-    if (ST.homeMarkerObj.group) ST.homeMarkerObj.group.position.set(pos.x, 0, pos.z);
+    ST.homeMarkerObj.y = pos.y;
   }
 
-  // =========================================================================
-  // 6. СОСТОЯНИЯ ДОМОВ (СВОБОДНЫЙ / КУПЛЕН + НИК И КЛАН / МОЙ ДОМ) И ПОКУПКА
-  // =========================================================================
   function getPlotOwnership(plotDef) {
     const ND = getND();
     const hs = window.NDPhone?.getHomeState?.();
@@ -966,58 +245,103 @@
     return { state: 'free', isMain: false, ownerNick: '', ownerClan: '', ownerClanCol: '' };
   }
 
-  function syncPlotVisual(plot) {
-    const THREE = ST.THREE;
-    if (!THREE) return;
-    const own = getPlotOwnership(plot.def);
-    const key = `${own.state}|${own.isMain}|${own.ownerNick}|${own.ownerClan}|${own.ownerClanCol}`;
+  // =========================================================================
+  // 3. DOM И УПРАВЛЕНИЕ ПАЛЬЦЕМ (0 КНОПОК НА КАРТЕ)
+  // =========================================================================
+  function ensureDom() {
+    if (ST.container) return;
+    injectStyles();
+    const el = document.createElement('div');
+    el.id = 'ndWorldMap';
+    el.className = 'nd-wmap hidden';
+    el.innerHTML = `
+      <canvas id="ndWorldMapCv"></canvas>
+      <div class="nd-wmap-tip" id="ndWmTip">Ведите пальцем по карте, чтобы ехать · Ориентиры по краям</div>
+      <div class="nd-wmap-hud">
+        <div class="nd-wmap-spd" id="ndWmSpd">0 км/ч</div>
+        <div class="nd-wmap-zone" id="ndWmZone">Центр</div>
+      </div>
+      <div class="nd-plot-anchor is-hidden" id="ndPlotAnchor"></div>`;
+    document.body.appendChild(el);
 
-    // Подключаем GLB-модель дома, как только она загружена (без примитивов!)
-    if (!plot.glbAttached) {
-      const tplKey = plot.def.cls === 'mansion' ? 'house_mansion' : (plot.def.cls === 'house' ? 'house_mid' : 'house_apt');
-      const tpl = ST.templates[tplKey];
-      if (tpl) {
-        const inst = tpl.clone();
-        inst.rotation.y = plot.facingZ > 0 ? 0 : Math.PI;
-        plot.group.add(inst);
-        if (plot.procHouse) plot.procHouse.visible = false;
-        plot.glbAttached = true;
-      }
-    }
+    ST.container = el;
+    ST.canvas = el.querySelector('#ndWorldMapCv');
+    ST.ctx = ST.canvas.getContext('2d');
+    ST.hudSpeedEl = el.querySelector('#ndWmSpd');
+    ST.hudZoneEl = el.querySelector('#ndWmZone');
+    ST.buyCardEl = el.querySelector('#ndPlotAnchor');
 
-    if (plot.stateKey === key) return;
-    plot.stateKey = key;
+    ST.buyCardEl.addEventListener('click', e => {
+      const b = e.target.closest('[data-buyplot]');
+      if (!b || b.disabled) return;
+      e.stopPropagation();
+      window.NDAudio?.init?.();
+      confirmBuyPlot(b.dataset.buyplot);
+    });
 
-    // Переключаем свет в окнах 3D-здания (свободный — тёмные окна, купленный — горят окна)
-    if (plot.procHouse && plot.procHouse.userData?.bodyMeshes) {
-      const litKey = `${plot.def.cls}_${own.state === 'free' ? 'free' : 'lit'}`;
-      const bMat = houseMats[litKey] || houseMats.house_free;
-      plot.procHouse.userData.bodyMeshes.forEach(m => { m.material = bMat; });
-    }
-
-    // Обновляем свечение окон, подсветку подъезда и входную табличку
-    plot.signSprite.material.map?.dispose?.();
-    if (own.state === 'mine') {
-      plot.winMesh.material.opacity = 0.82;
-      plot.glowRing.material.color.set('#3cc47c');
-      plot.glowRing.material.opacity = own.isMain ? 0.85 : 0.52;
-      const lbl = own.ownerClan ? `[${own.ownerClan}] ${own.ownerNick}` : own.ownerNick;
-      plot.signSprite.material.map = makeSignTexture(THREE, `№${plot.def.plotNo} · ${lbl}`, own.isMain ? 'МОЙ ОСНОВНОЙ ДОМ' : 'МОЙ ДОМ', '#3cc47c', own.ownerClanCol || '#3cc47c');
-    } else if (own.state === 'owned') {
-      plot.winMesh.material.opacity = 0.68;
-      plot.glowRing.material.color.set(own.ownerClanCol || '#4da3ff');
-      plot.glowRing.material.opacity = 0.34;
-      const lbl = own.ownerClan ? `[${own.ownerClan}] ${own.ownerNick}` : own.ownerNick;
-      plot.signSprite.material.map = makeSignTexture(THREE, `№${plot.def.plotNo} · ${lbl}`, plot.def.clsLabel, own.ownerClanCol || '#4da3ff', own.ownerClanCol || '#4da3ff');
-    } else {
-      plot.winMesh.material.opacity = 0;
-      plot.glowRing.material.color.set('#e5a443');
-      plot.glowRing.material.opacity = 0.24;
-      plot.signSprite.material.map = makeSignTexture(THREE, `№${plot.def.plotNo} · Продаётся`, fmtCash(plot.def.cost), '#e5a443');
-    }
-    plot.signSprite.material.needsUpdate = true;
+    bindFingerDriving(el);
+    ST.mounted = true;
   }
 
+  // 2.5D проекция мир <-> экран (слегка сжатый Y для объёмного изометричного наклона!)
+  const TILT_Y = 0.78;
+  function getScale() {
+    return Math.max(0.88, Math.min(1.35, Math.min(window.innerWidth, window.innerHeight) / 370)) * ST.cam.zoom;
+  }
+  function worldToScreen(wx, wy, zH = 0) {
+    const sc = getScale();
+    return {
+      x: window.innerWidth * 0.5 + (wx - ST.cam.x) * sc,
+      y: window.innerHeight * 0.54 + (wy - ST.cam.y) * sc * TILT_Y - zH * sc
+    };
+  }
+  function screenToWorld(sx, sy) {
+    const sc = getScale();
+    return {
+      x: ST.cam.x + (sx - window.innerWidth * 0.5) / sc,
+      y: ST.cam.y + (sy - window.innerHeight * 0.54) / (sc * TILT_Y)
+    };
+  }
+
+  function bindFingerDriving(el) {
+    const fadeTip = () => document.getElementById('ndWmTip')?.classList.add('fade');
+
+    el.addEventListener('pointerdown', e => {
+      if (!ST.visible) return;
+      if (e.target.closest('.nd-plot-anchor')) return;
+      window.NDAudio?.init?.();
+      fadeTip();
+      ST.drag.active = true;
+      ST.drag.pid = e.pointerId;
+      ST.drag.sx = e.clientX;
+      ST.drag.sy = e.clientY;
+      try { el.setPointerCapture(e.pointerId); } catch {}
+      const pt = screenToWorld(e.clientX, e.clientY);
+      ST.drag.worldX = pt.x;
+      ST.drag.worldY = pt.y;
+    });
+
+    el.addEventListener('pointermove', e => {
+      if (!ST.drag.active || e.pointerId !== ST.drag.pid) return;
+      ST.drag.sx = e.clientX;
+      ST.drag.sy = e.clientY;
+      const pt = screenToWorld(e.clientX, e.clientY);
+      ST.drag.worldX = pt.x;
+      ST.drag.worldY = pt.y;
+    });
+
+    const end = e => {
+      if (!ST.drag.active || e.pointerId !== ST.drag.pid) return;
+      ST.drag.active = false;
+      ST.drag.pid = -1;
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+
+  // =========================================================================
+  // 4. ПОКУПКА ДОМА И СРАБАТЫВАНИЕ МАРКЕРОВ
+  // =========================================================================
   function renderBuyCard(plot) {
     if (!ST.buyCardEl) return;
     if (!plot) {
@@ -1046,21 +370,9 @@
         </div>`;
     }
     ST.buyCardEl.classList.remove('is-hidden');
-
-    // Проецируем карточку рядом с домом в 3D-мире (не к низу экрана)
-    let sx, sy;
-    if (ST.ready && ST.THREE && ST.camera) {
-      const anchor = new ST.THREE.Vector3(plot.x, 3.6, plot.z);
-      anchor.project(ST.camera);
-      sx = (anchor.x * 0.5 + 0.5) * window.innerWidth;
-      sy = (-anchor.y * 0.5 + 0.5) * window.innerHeight;
-    } else {
-      const sc = Math.min(window.innerWidth, window.innerHeight) / 76;
-      sx = window.innerWidth * 0.5 + (plot.x - ST.car.x) * sc;
-      sy = window.innerHeight * 0.56 + (plot.z - ST.car.z) * sc - 26;
-    }
-    const cx = Math.max(134, Math.min(window.innerWidth - 134, sx));
-    const cy = Math.max(185, Math.min(window.innerHeight - 86, sy));
+    const sp = worldToScreen(plot.x, plot.y, 26);
+    const cx = Math.max(134, Math.min(window.innerWidth - 134, sp.x));
+    const cy = Math.max(185, Math.min(window.innerHeight - 84, sp.y - 8));
     ST.buyCardEl.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px) translate(-50%, -100%)`;
   }
 
@@ -1102,186 +414,16 @@
       clanCol: ownerInfo.ownerClanCol
     });
 
-    plot.stateKey = '';
-    syncPlotVisual(plot);
     renderBuyCard(null);
-    window.NDAudio?.beep?.(920, 0.18, 'triangle', 0.08);
+    window.NDAudio?.cash?.();
     ND.say(`Куплен ${plot.def.name}. Сделайте его основным в приложении «Дом».`, 2.6);
-  }
-
-  // =========================================================================
-  // 7. УПРАВЛЕНИЕ МАШИНОЙ ПАЛЬЦЕМ (БЕЗ КНОПОК И ДЖОЙСТИКОВ)
-  // =========================================================================
-  function projectFingerToGround(clientX, clientY) {
-    if (ST.ready && ST.THREE && ST.camera && ST.raycaster) {
-      const ndc = new ST.THREE.Vector2((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
-      ST.raycaster.setFromCamera(ndc, ST.camera);
-      const hit = new ST.THREE.Vector3();
-      return ST.raycaster.ray.intersectPlane(ST.groundPlane, hit) ? hit : null;
-    }
-    // Точная 2.5D проекция в fallback-режиме (до загрузки WebGL)
-    const scale = Math.min(window.innerWidth, window.innerHeight) / 76;
-    return {
-      x: ST.car.x + (clientX - window.innerWidth * 0.5) / Math.max(2.5, scale),
-      z: ST.car.z + (clientY - window.innerHeight * 0.56) / Math.max(2.5, scale)
-    };
-  }
-
-  function initFallbackPlotsAndMarkers() {
-    if (!ST.plots.length) {
-      ST.plots = (getExp().DISTRICT_PLOTS || []).map(def => ({ def, ...computePlotCoords(def), group: null, stateKey: '' }));
-    }
-    if (!ST.worldMarkers.length) {
-      const homePos = getActiveHomeWorldPos();
-      const curBoss = window.NDStory?.getCurrentBoss?.() || (getExp().BOSSES_EXT || [])[0] || { name: 'Коршун', chapterId: 0, dist: 402 };
-      ST.worldMarkers = [
-        { id: 'home',     title: 'МОЙ ДОМ',                                     sub: 'Заехать домой',                                            x: homePos.x, z: homePos.z, col: '#3cc47c', r: 6.2 },
-        { id: 'boss',     title: `БОСС: ${String(curBoss.name).toUpperCase()}`, sub: `Глава ${(curBoss.chapterId || 0) + 1} · ${curBoss.dist || 402} м`, x: -118, z: -28, col: '#d13b4c', r: 6.8 },
-        { id: 'race',     title: 'НОЧНОЙ ЗАЕЗД',                                sub: 'Драг 402 м',                                               x: -102, z: 96,  col: '#e5a443', r: 6.8 },
-        { id: 'order',    title: 'ЗАКАЗ ГОРОДА',                                sub: 'Спецоперация',                                             x: -146, z: 168, col: '#4da3ff', r: 6.8 },
-        { id: 'workshop', title: 'МАСТЕРСКАЯ',                                  sub: 'Тюнинг · Промзона',                                        x: -168, z: -120, col: '#e5a443', r: 7.0 }
-      ];
-      ST.homeMarkerObj = ST.worldMarkers[0];
-    }
-  }
-
-  function drawFallbackMap() {
-    const cv = ST.fbCanvas, g = ST.fbCtx;
-    if (!cv || !g) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const w = window.innerWidth, h = window.innerHeight;
-    const tw = Math.round(w * dpr), th = Math.round(h * dpr);
-    if (cv.width !== tw || cv.height !== th) { cv.width = tw; cv.height = th; }
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    // Ночная подложка города
-    const bg = g.createRadialGradient(w * 0.5, h * 0.5, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
-    bg.addColorStop(0, '#0f1c28'); bg.addColorStop(1, '#070b14');
-    g.fillStyle = bg; g.fillRect(0, 0, w, h);
-
-    const sc = Math.min(w, h) / 76;
-    const toSx = wx => w * 0.5 + (wx - ST.car.x) * sc;
-    const toSy = wz => h * 0.56 + (wz - ST.car.z) * sc;
-
-    // Парковый бульвар в Районе домов
-    g.fillStyle = '#12271e';
-    g.fillRect(toSx(20), toSy(-9), 420 * sc, 14 * sc);
-
-    // Магистрали и улицы
-    const drawRd = (x, z, rw, rl, yellow) => {
-      g.fillStyle = '#19202e';
-      g.fillRect(toSx(x - rw * 0.5), toSy(z - rl * 0.5), rw * sc, rl * sc);
-      g.strokeStyle = '#2d3952'; g.lineWidth = 1.2;
-      g.strokeRect(toSx(x - rw * 0.5), toSy(z - rl * 0.5), rw * sc, rl * sc);
-      if (yellow) {
-        g.strokeStyle = 'rgba(229,164,67,0.65)'; g.lineWidth = 1.6; g.setLineDash([8, 8]);
-        g.beginPath();
-        if (rw > rl) { g.moveTo(toSx(x - rw * 0.5), toSy(z)); g.lineTo(toSx(x + rw * 0.5), toSy(z)); }
-        else { g.moveTo(toSx(x), toSy(z - rl * 0.5)); g.lineTo(toSx(x), toSy(z + rl * 0.5)); }
-        g.stroke(); g.setLineDash([]);
-      }
-    };
-    drawRd(-110, 40, 260, 16, true);
-    drawRd(-110, -120, 220, 14, true);
-    drawRd(-110, 170, 220, 14, true);
-    drawRd(-170, 25, 16, 330, true);
-    drawRd(-45, 25, 16, 350, true);
-    drawRd(230, 0, 18, 390, true);
-    for (let row = 0; row < 10; row += 2) {
-      const streetZ = -168 + row * 34 + (row >= 5 ? 24 : 0) + 17;
-      drawRd(235, streetZ, 430, 11, false);
-    }
-
-    // Участки Района домов (только видимые в экране)
-    for (const pl of ST.plots) {
-      const sx = toSx(pl.x), sy = toSy(pl.z);
-      if (sx < -120 || sx > w + 120 || sy < -120 || sy > h + 120) continue;
-      const own = getPlotOwnership(pl.def);
-      const pw = (pl.def.cls === 'mansion' ? 18 : (pl.def.cls === 'house' ? 15 : 12)) * sc;
-      const pd = 12 * sc;
-      g.fillStyle = own.state === 'mine' ? '#173828' : (own.state === 'owned' ? '#1c263b' : '#1b202d');
-      g.fillRect(sx - pw * 0.5, sy - pd * 0.5, pw, pd);
-      g.strokeStyle = own.state === 'mine' ? '#3cc47c' : (own.state === 'owned' ? (own.ownerClanCol || '#4da3ff') : '#e5a443');
-      g.lineWidth = 1.6;
-      g.strokeRect(sx - pw * 0.5, sy - pd * 0.5, pw, pd);
-      if (own.state !== 'free') {
-        g.fillStyle = 'rgba(255,212,130,0.85)';
-        g.fillRect(sx - pw * 0.28, sy - pd * 0.12, pw * 0.18, pd * 0.24);
-        g.fillRect(sx + pw * 0.10, sy - pd * 0.12, pw * 0.18, pd * 0.24);
-      }
-      g.fillStyle = '#f0f3fa'; g.font = '700 10px "Inter",sans-serif'; g.textAlign = 'center';
-      const lbl = own.state === 'free' ? `№${pl.def.plotNo} · ${fmtCash(pl.def.cost)}` : `№${pl.def.plotNo} · ${own.ownerClan ? '[' + own.ownerClan + '] ' : ''}${own.ownerNick}`;
-      g.fillText(lbl, sx, sy - pd * 0.5 - 5);
-    }
-
-    // Световые столбы маркеров (Босс, Заезд, Заказ, Мастерская, Мой дом)
-    const t = performance.now() * 0.001;
-    for (const mk of ST.worldMarkers) {
-      const sx = toSx(mk.x), sy = toSy(mk.z);
-      if (sx < -100 || sx > w + 100 || sy < -100 || sy > h + 100) continue;
-      const pulse = 1 + Math.sin(t * 3.2) * 0.14;
-      g.strokeStyle = mk.col; g.lineWidth = 2.2;
-      g.beginPath(); g.ellipse(sx, sy, 3.8 * sc * pulse, 2.2 * sc * pulse, 0, 0, Math.PI * 2); g.stroke();
-      const pg = g.createLinearGradient(sx, sy - 64, sx, sy);
-      pg.addColorStop(0, mk.col + '00'); pg.addColorStop(1, mk.col + 'cc');
-      g.fillStyle = pg; g.fillRect(sx - 4, sy - 64, 8, 64);
-      g.fillStyle = 'rgba(10,14,22,0.92)'; g.fillRect(sx - 56, sy - 86, 112, 22);
-      g.strokeStyle = mk.col; g.lineWidth = 1.3; g.strokeRect(sx - 56, sy - 86, 112, 22);
-      g.fillStyle = '#f2f5fc'; g.font = '700 10px "JetBrains Mono",monospace'; g.textAlign = 'center';
-      g.fillText(mk.title, sx, sy - 71);
-    }
-
-    // Машина игрока (фары + неон + силуэт)
-    const cx = toSx(ST.car.x), cy = toSy(ST.car.z);
-    g.save();
-    g.translate(cx, cy);
-    g.rotate(-ST.car.yaw);
-    const hlG = g.createLinearGradient(12, 0, 96, 0);
-    hlG.addColorStop(0, 'rgba(255,238,185,0.52)'); hlG.addColorStop(1, 'rgba(255,238,185,0)');
-    g.fillStyle = hlG;
-    g.beginPath(); g.moveTo(12, -7); g.lineTo(96, -32); g.lineTo(96, 32); g.lineTo(12, 7); g.closePath(); g.fill();
-    const neoG = g.createRadialGradient(0, 0, 4, 0, 0, 26);
-    neoG.addColorStop(0, 'rgba(77,163,255,0.45)'); neoG.addColorStop(1, 'rgba(77,163,255,0)');
-    g.fillStyle = neoG; g.beginPath(); g.arc(0, 0, 26, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#d13b4c';
-    g.beginPath(); g.roundRect(-16, -8, 32, 16, 5); g.fill();
-    g.fillStyle = '#0e172a';
-    g.beginPath(); g.roundRect(-6, -6, 14, 12, 3); g.fill();
-    g.fillStyle = '#fff5cf'; g.fillRect(14, -7, 3, 4); g.fillRect(14, 3, 3, 4);
-    g.fillStyle = '#ff2a3d'; g.fillRect(-17, -7, 2.5, 4); g.fillRect(-17, 3, 2.5, 4);
-    g.restore();
-  }
-
-  function bindFingerDriving(el) {
-    el.addEventListener('pointerdown', e => {
-      if (!ST.visible) return;
-      if (e.target.closest('.nd-plot-anchor')) return;
-      window.NDAudio?.init?.();
-      ST.drag.active = true;
-      ST.drag.pid = e.pointerId;
-      try { el.setPointerCapture(e.pointerId); } catch {}
-      const pt = projectFingerToGround(e.clientX, e.clientY);
-      if (pt) { ST.drag.worldX = pt.x; ST.drag.worldZ = pt.z; }
-    });
-    el.addEventListener('pointermove', e => {
-      if (!ST.drag.active || e.pointerId !== ST.drag.pid) return;
-      const pt = projectFingerToGround(e.clientX, e.clientY);
-      if (pt) { ST.drag.worldX = pt.x; ST.drag.worldZ = pt.z; }
-    });
-    const end = e => {
-      if (!ST.drag.active || e.pointerId !== ST.drag.pid) return;
-      ST.drag.active = false;
-      ST.drag.pid = -1;
-    };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
   }
 
   function triggerWorldMarker(marker) {
     const ND = getND(); if (!ND) return;
     ST.markerTriggerCD = 2.6;
     ST.drag.active = false;
-    ST.car.vx *= 0.15; ST.car.vz *= 0.15;
+    ST.car.vx *= 0.1; ST.car.vy *= 0.1;
 
     if (marker.id === 'home') {
       hide();
@@ -1332,12 +474,12 @@
   }
 
   // =========================================================================
-  // 8. ОСНОВНОЙ ЦИКЛ КАРТЫ (ФИЗИКА АВТО, SPATIAL CULLING, ПОКУПКА ДОМОВ, FPS)
+  // 5. СИМУЛЯЦИЯ И ЧЁТКИЙ 2.5D РЕНДЕР (ОБЪЁМНЫЕ ЗДАНИЯ, ДОРОГИ, МАЯКИ, РАДАР)
   // =========================================================================
-  function getZoneName(x, z) {
-    if (x > 18) return 'Район домов';
-    if (z < -65) return 'Промзона';
-    if (z > 110) return 'Порт';
+  function getZoneName(x, y) {
+    if (x > 135) return 'Район домов';
+    if (y < -125) return 'Промзона';
+    if (y > 145) return 'Порт';
     return 'Центр';
   }
 
@@ -1346,154 +488,445 @@
     if (ST.markerTriggerCD > 0) ST.markerTriggerCD = Math.max(0, ST.markerTriggerCD - dt);
 
     if (ST.drag.active) {
-      const dx = ST.drag.worldX - c.x;
-      const dz = ST.drag.worldZ - c.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist > 2.2) {
-        const wantYaw = Math.atan2(-dz, dx);
+      // Пересчитываем мировую точку под текущим положением пальца, чтобы можно было просто держать палец в стороне!
+      const pt = screenToWorld(ST.drag.sx, ST.drag.sy);
+      ST.drag.worldX = pt.x;
+      ST.drag.worldY = pt.y;
+      const dx = pt.x - c.x, dy = pt.y - c.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 10) {
+        const wantYaw = Math.atan2(dy, dx);
         let dYaw = wantYaw - c.yaw;
         while (dYaw > Math.PI) dYaw -= Math.PI * 2;
         while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-        c.yaw += Math.max(-3.8 * dt, Math.min(3.8 * dt, dYaw));
+        c.yaw += Math.max(-5.2 * dt, Math.min(5.2 * dt, dYaw));
 
-        const accel = Math.min(1, dist / 26) * 34;
+        const accel = Math.min(1, dist / 95) * 340;
         c.vx += Math.cos(c.yaw) * accel * dt;
-        c.vz -= Math.sin(c.yaw) * accel * dt;
+        c.vy += Math.sin(c.yaw) * accel * dt;
       }
     }
 
-    // Сцепление с мокрым асфальтом и ограничение максималки
-    const damp = Math.exp(-(ST.drag.active ? 1.15 : 2.8) * dt);
-    c.vx *= damp;
-    c.vz *= damp;
-    const spd = Math.hypot(c.vx, c.vz);
-    if (spd > c.maxSpeed) {
-      const k = c.maxSpeed / spd;
-      c.vx *= k; c.vz *= k;
-    }
-    c.speed = Math.hypot(c.vx, c.vz);
+    const damp = Math.exp(-(ST.drag.active ? 1.5 : 3.6) * dt);
+    c.vx *= damp; c.vy *= damp;
+    const spd = Math.hypot(c.vx, c.vy);
+    if (spd > c.maxSpeed) { const k = c.maxSpeed / spd; c.vx *= k; c.vy *= k; }
+    c.speed = Math.hypot(c.vx, c.vy);
 
-    c.x = Math.max(-235, Math.min(445, c.x + c.vx * dt));
-    c.z = Math.max(-215, Math.min(225, c.z + c.vz * dt));
+    c.x = Math.max(WORLD.minX, Math.min(WORLD.maxX, c.x + c.vx * dt));
+    c.y = Math.max(WORLD.minY, Math.min(WORLD.maxY, c.y + c.vy * dt));
 
-    if (c.root) {
-      c.root.position.set(c.x, 0.05, c.z);
-      c.root.rotation.y = c.yaw;
-    }
+    // Плавная 2.5D камера с упреждением и лёгким отдалением на скорости
+    const leadX = c.vx * 0.28, leadY = c.vy * 0.28;
+    ST.cam.x += (c.x + leadX - ST.cam.x) * Math.min(1, dt * 6.0);
+    ST.cam.y += (c.y + leadY - ST.cam.y) * Math.min(1, dt * 6.0);
+    const wantZoom = 1.0 - Math.min(0.16, (c.speed / c.maxSpeed) * 0.16);
+    ST.cam.zoom += (wantZoom - ST.cam.zoom) * Math.min(1, dt * 3.0);
 
-    // Плавная камера с упреждением по скорости и 2.5D-углом
-    if (ST.camera) {
-      const leadX = c.vx * 0.42, leadZ = c.vz * 0.42;
-      const wantY = 34 + Math.min(14, c.speed * 0.36);
-      const wantZ = c.z + leadZ + 28 + Math.min(8, c.speed * 0.22);
-      ST.camera.position.x += (c.x + leadX - ST.camera.position.x) * Math.min(1, dt * 5.2);
-      ST.camera.position.y += (wantY - ST.camera.position.y) * Math.min(1, dt * 3.5);
-      ST.camera.position.z += (wantZ - ST.camera.position.z) * Math.min(1, dt * 5.2);
-      ST.camera.lookAt(c.x + leadX * 0.55, 0, c.z + leadZ * 0.55);
-    }
-
-    // Spatial culling + LOD участков «Района домов» (показываем только ближайшие ~30 из 160..500)
-    const cullR = ST.quality === 'low' ? 76 : 108;
-    let nearFreePlot = null, bestFreeD = 12.5;
+    // Поиск ближайшего свободного участка в «Районе домов» для карточки покупки
+    let nearPlot = null, bestD = 32;
     for (const pl of ST.plots) {
-      const d = Math.hypot(pl.x - c.x, pl.z - c.z);
-      const vis = d < cullR;
-      if (pl.group) pl.group.visible = vis;
-      if (!vis) continue;
-      if (pl.group) syncPlotVisual(pl);
-      const dd = Math.hypot(pl.driveX - c.x, pl.driveZ - c.z);
-      if (dd < bestFreeD) {
+      const dd = Math.hypot(pl.driveX - c.x, pl.driveY - c.y);
+      if (dd < bestD) {
         const own = getPlotOwnership(pl.def);
-        if (own.state === 'free') { bestFreeD = dd; nearFreePlot = pl; }
+        if (own.state === 'free') { bestD = dd; nearPlot = pl; }
       }
     }
-    renderBuyCard(nearFreePlot);
+    renderBuyCard(nearPlot);
 
-    // Анимация мировых маркеров и срабатывание при заезде в маркер
-    const t = performance.now() * 0.001;
+    // Срабатывание мировых маркеров
     for (const mk of ST.worldMarkers) {
-      const pulse = 1 + Math.sin(t * 3.2) * 0.12;
-      if (mk.ring) mk.ring.scale.set(pulse, pulse, 1);
-      if (ST.markerTriggerCD <= 0 && Math.hypot(mk.x - c.x, mk.z - c.z) < mk.r) {
+      if (ST.markerTriggerCD <= 0 && Math.hypot(mk.x - c.x, mk.y - c.y) < mk.r) {
         triggerWorldMarker(mk);
         return;
       }
     }
 
-    // Неинтерактивные индикаторы скорости, зоны и направления к своему дому
-    if (ST.hudSpeedEl) ST.hudSpeedEl.textContent = `${Math.round(c.speed * 4.2)} км/ч`;
-    if (ST.hudZoneEl) ST.hudZoneEl.textContent = getZoneName(c.x, c.z);
+    if (ST.hudSpeedEl) ST.hudSpeedEl.textContent = `${Math.round(c.speed * 0.85)} км/ч`;
+    if (ST.hudZoneEl) ST.hudZoneEl.textContent = getZoneName(c.x, c.y);
+  }
 
-    if (ST.hudHomeArrowEl && ST.homeMarkerObj) {
-      const hx = ST.homeMarkerObj.x - c.x, hz = ST.homeMarkerObj.z - c.z;
-      const hd = Math.hypot(hx, hz);
-      ST.hudHomeArrowEl.classList.toggle('hidden', hd < 22);
-      if (hd >= 22) {
-        const angDeg = Math.atan2(hx, -hz) * (180 / Math.PI);
-        const arr = document.getElementById('ndWmHomeArr');
-        const dst = document.getElementById('ndWmHomeDist');
-        if (arr) arr.style.transform = `rotate(${Math.round(angDeg)}deg)`;
-        if (dst) dst.textContent = `Дом · ${Math.round(hd)} м`;
+  function rrect(g, x, y, w, h, r) {
+    const rr = Math.min(r, w * 0.5, h * 0.5);
+    g.beginPath();
+    g.moveTo(x + rr, y);
+    g.arcTo(x + w, y, x + w, y + h, rr);
+    g.arcTo(x + w, y + h, x, y + h, rr);
+    g.arcTo(x, y + h, x, y, rr);
+    g.arcTo(x, y, x + w, y, rr);
+    g.closePath();
+  }
+
+  // Рисует объёмное 2.5D-здание (тень + передняя стена с окнами + крыша со смещением вверх!)
+  function draw25DBlock(g, x, y, w, h, zH, wallCol, roofCol, winCol, lit = true, borderCol = '') {
+    const sc = getScale();
+    const p0 = worldToScreen(x, y, 0);
+    const sw = w * sc, sh = h * sc * TILT_Y, sH = zH * sc;
+    if (p0.x + sw < -80 || p0.x > window.innerWidth + 80 || p0.y + sh < -80 || p0.y - sH > window.innerHeight + 80) return;
+
+    // 1. Падающая тень на землю
+    g.fillStyle = 'rgba(3,6,12,0.52)';
+    g.fillRect(p0.x + 8 * sc, p0.y + 6 * sc, sw, sh);
+
+    // 2. Передний фасад (высота sH)
+    g.fillStyle = wallCol;
+    g.fillRect(p0.x, p0.y + sh - sH, sw, sH);
+    g.fillStyle = 'rgba(0,0,0,0.28)';
+    g.fillRect(p0.x, p0.y + sh - 3, sw, 3);
+
+    // 3. Окна на фасаде
+    const cols = Math.max(2, Math.floor(sw / 14));
+    const rows = Math.max(1, Math.floor(sH / 12));
+    const padX = sw / (cols + 0.6);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const wx = p0.x + 5 + c * padX;
+        const wy = p0.y + sh - sH + 5 + r * 10;
+        if (wy + 5 > p0.y + sh - 3) continue;
+        const isOn = lit && (((r * 3 + c * 5 + Math.round(x)) & 3) !== 0);
+        g.fillStyle = isOn ? winCol : 'rgba(10,14,24,0.75)';
+        g.fillRect(wx, wy, Math.min(7, padX * 0.55), 5.5);
       }
+    }
+
+    // 4. Крыша со смещением вверх на sH (настоящий 2.5D объём!)
+    g.fillStyle = roofCol;
+    g.fillRect(p0.x, p0.y - sH, sw, sh);
+    g.strokeStyle = borderCol || 'rgba(180,205,245,0.16)';
+    g.lineWidth = borderCol ? 1.8 : 1.1;
+    g.strokeRect(p0.x, p0.y - sH, sw, sh);
+    // Внутренний парапет крыши
+    if (sw > 24 && sh > 18) {
+      g.strokeStyle = 'rgba(255,255,255,0.06)';
+      g.lineWidth = 1;
+      g.strokeRect(p0.x + 4, p0.y - sH + 4, sw - 8, sh - 8);
     }
   }
 
-  function stepFpsGuard(dt) {
-    ST.fpsFrames++; ST.fpsAccum += dt;
-    if (ST.fpsAccum < 2.0) return;
-    const fps = ST.fpsFrames / ST.fpsAccum;
-    ST.fpsFrames = 0; ST.fpsAccum = 0;
-    if (fps < 29 && ST.quality !== 'low') {
-      ST.lowFpsStreak++;
-      if (ST.lowFpsStreak >= 2) {
-        ST.lowFpsStreak = 0;
-        ST.quality = 'low';
-        ST.composer = null;
-        if (ST.renderer) { ST.renderer.setPixelRatio(1); ST.renderer.shadowMap.enabled = false; }
+  function drawWorld() {
+    const cv = ST.canvas, g = ST.ctx;
+    if (!cv || !g) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = window.innerWidth, H = window.innerHeight;
+    const tw = Math.round(W * dpr), th = Math.round(H * dpr);
+    if (cv.width !== tw || cv.height !== th) { cv.width = tw; cv.height = th; }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const sc = getScale();
+    const now = performance.now() * 0.001;
+
+    // 1. Ночная освещённая подложка города (никакой глухой чёрной тьмы!)
+    g.fillStyle = '#0e1726';
+    g.fillRect(0, 0, W, H);
+
+    // Мягкая координатная сетка кварталов для ощущения движения
+    g.strokeStyle = 'rgba(120,155,210,0.05)';
+    g.lineWidth = 1;
+    const gridStep = 60;
+    const gx0 = Math.floor((ST.cam.x - W / sc) / gridStep) * gridStep;
+    const gx1 = ST.cam.x + W / sc;
+    const gy0 = Math.floor((ST.cam.y - H / (sc * TILT_Y)) / gridStep) * gridStep;
+    const gy1 = ST.cam.y + H / (sc * TILT_Y);
+    g.beginPath();
+    for (let x = gx0; x <= gx1; x += gridStep) { const p = worldToScreen(x, 0); g.moveTo(p.x, 0); g.lineTo(p.x, H); }
+    for (let y = gy0; y <= gy1; y += gridStep) { const p = worldToScreen(0, y); g.moveTo(0, p.y); g.lineTo(W, p.y); }
+    g.stroke();
+
+    // 2. Парки и аллеи
+    for (const pk of PARKS) {
+      const p = worldToScreen(pk.x, pk.y);
+      const pw = pk.w * sc, ph = pk.h * sc * TILT_Y;
+      g.fillStyle = '#152e24';
+      rrect(g, p.x, p.y, pw, ph, 10); g.fill();
+      g.strokeStyle = 'rgba(60,196,124,0.28)'; g.lineWidth = 1.4; g.stroke();
+      // Дорожка сквозь парк
+      g.fillStyle = '#243042';
+      g.fillRect(p.x, p.y + ph * 0.44, pw, ph * 0.12);
+      // Деревья по краям парка
+      for (let tx = pk.x + 18; tx < pk.x + pk.w - 14; tx += 36) {
+        [pk.y + 16, pk.y + pk.h - 16].forEach(ty => {
+          const tp = worldToScreen(tx, ty);
+          g.fillStyle = 'rgba(0,0,0,0.35)';
+          g.beginPath(); g.ellipse(tp.x + 3, tp.y + 3, 9 * sc, 6 * sc, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#205239';
+          g.beginPath(); g.arc(tp.x, tp.y - 3 * sc, 8.5 * sc, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#2e7250';
+          g.beginPath(); g.arc(tp.x - 2 * sc, tp.y - 5 * sc, 5 * sc, 0, Math.PI * 2); g.fill();
+        });
       }
-    } else ST.lowFpsStreak = 0;
+    }
+
+    // 3. Дороги, тротуары и разметка
+    for (const rd of ROADS) {
+      const p = worldToScreen(rd.x, rd.y);
+      const rw = rd.w * sc, rh = rd.h * sc * TILT_Y;
+      // Тротуар
+      g.fillStyle = '#263145';
+      g.fillRect(p.x - 4, p.y - 4, rw + 8, rh + 8);
+      // Полотно асфальта
+      g.fillStyle = '#182030';
+      g.fillRect(p.x, p.y, rw, rh);
+      // Разметка
+      g.strokeStyle = rd.main ? 'rgba(229,164,67,0.72)' : 'rgba(180,200,230,0.28)';
+      g.lineWidth = rd.main ? 2.0 : 1.2;
+      g.setLineDash([12 * sc, 10 * sc]);
+      g.beginPath();
+      if (rd.w > rd.h) { g.moveTo(p.x, p.y + rh * 0.5); g.lineTo(p.x + rw, p.y + rh * 0.5); }
+      else { g.moveTo(p.x + rw * 0.5, p.y); g.lineTo(p.x + rw * 0.5, p.y + rh); }
+      g.stroke();
+      g.setLineDash([]);
+    }
+
+    // Крупные картографические подписи районов
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const dl of DISTRICT_LABELS) {
+      const p = worldToScreen(dl.x, dl.y);
+      g.fillStyle = dl.col;
+      g.font = `800 ${Math.round(22 * sc)}px "JetBrains Mono",monospace`;
+      g.fillText(dl.name, p.x, p.y);
+    }
+
+    // 4. Видимые 2.5D участки «Района домов» (сортировка по Y для правильного перекрытия!)
+    const drawList = [];
+    for (const b of CITY_BUILDINGS) {
+      drawList.push({ sortY: b.y + b.h, kind: 'city', b });
+    }
+    for (const pl of ST.plots) {
+      const p = worldToScreen(pl.x, pl.y);
+      if (p.x < -140 || p.x > W + 140 || p.y < -140 || p.y > H + 140) continue;
+      drawList.push({ sortY: pl.y + 16, kind: 'plot', pl });
+    }
+    drawList.push({ sortY: ST.car.y, kind: 'car' });
+    drawList.sort((a, b) => a.sortY - b.sortY);
+
+    for (const item of drawList) {
+      if (item.kind === 'city') {
+        const b = item.b;
+        draw25DBlock(g, b.x, b.y, b.w, b.h, b.zH, b.wall, b.roof, b.win, true);
+      } else if (item.kind === 'plot') {
+        const pl = item.pl;
+        const own = getPlotOwnership(pl.def);
+        const bw = pl.def.cls === 'mansion' ? 34 : (pl.def.cls === 'house' ? 30 : 26);
+        const bh = 26;
+        const bz = pl.def.cls === 'mansion' ? 22 : (pl.def.cls === 'house' ? 18 : 26);
+        const wallCol = own.state === 'mine' ? '#254a3a' : (own.state === 'owned' ? '#25334d' : '#262d3d');
+        const roofCol = pl.def.cls === 'mansion' ? '#263a52' : (pl.def.cls === 'house' ? '#5e313c' : '#1d2536');
+        const borderCol = own.state === 'mine' ? '#3cc47c' : (own.state === 'owned' ? (own.ownerClanCol || '#4da3ff') : 'rgba(229,164,67,0.55)');
+
+        // Подъезд к дому
+        const dp = worldToScreen(pl.driveX, pl.driveY);
+        g.strokeStyle = own.state === 'mine' ? 'rgba(60,196,124,0.7)' : 'rgba(229,164,67,0.35)';
+        g.lineWidth = 1.6;
+        g.beginPath(); g.ellipse(dp.x, dp.y, 7 * sc, 5 * sc, 0, 0, Math.PI * 2); g.stroke();
+
+        // 2.5D-здание дома
+        draw25DBlock(g, pl.x - bw * 0.5, pl.y - bh * 0.5, bw, bh, bz, wallCol, roofCol, '#ffd285', own.state !== 'free', borderCol);
+
+        // Чёткая табличка над домом (Свободный + цена / Ник владельца + клан / Мой дом)
+        const sp = worldToScreen(pl.x, pl.y, bz + 8);
+        const lbl = own.state === 'free'
+          ? `№${pl.def.plotNo} · ${fmtCash(pl.def.cost)}`
+          : `№${pl.def.plotNo} · ${own.ownerClan ? '[' + own.ownerClan + '] ' : ''}${own.ownerNick}`;
+        g.font = '700 10.5px "Inter",sans-serif';
+        const tw2 = Math.min(132, g.measureText(lbl).width + 14);
+        g.fillStyle = 'rgba(10,14,22,0.90)';
+        rrect(g, sp.x - tw2 * 0.5, sp.y - 16, tw2, 18, 5); g.fill();
+        g.strokeStyle = borderCol; g.lineWidth = 1.2; g.stroke();
+        g.fillStyle = own.state === 'mine' ? '#8ff0ba' : (own.state === 'free' ? '#f5d593' : '#d6e6ff');
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(lbl.slice(0, 20), sp.x, sp.y - 7);
+      } else {
+        drawPlayerCar25D(g, sc);
+      }
+    }
+
+    // 5. Световые столбы мировых маркеров (Мой дом, Босс, Ночной заезд, Заказ, Мастерская)
+    for (const mk of ST.worldMarkers) {
+      const p = worldToScreen(mk.x, mk.y);
+      if (p.x < -120 || p.x > W + 120 || p.y < -120 || p.y > H + 120) continue;
+      const pulse = 1 + Math.sin(now * 3.4) * 0.13;
+
+      // Кольцо въезда на дороге
+      g.strokeStyle = mk.col; g.lineWidth = 2.6;
+      g.beginPath(); g.ellipse(p.x, p.y, mk.r * sc * pulse, mk.r * sc * TILT_Y * pulse, 0, 0, Math.PI * 2); g.stroke();
+
+      // Световой столб вверх
+      const pilH = 68 * sc;
+      const pg = g.createLinearGradient(p.x, p.y - pilH, p.x, p.y);
+      pg.addColorStop(0, mk.col + '00'); pg.addColorStop(1, mk.col + 'bb');
+      g.fillStyle = pg;
+      g.fillRect(p.x - 5 * sc, p.y - pilH, 10 * sc, pilH);
+
+      // Вывеска маркера
+      g.font = '700 11px "JetBrains Mono",monospace';
+      const bw2 = Math.max(106, g.measureText(mk.title).width + 20);
+      const bx = p.x - bw2 * 0.5, by = p.y - pilH - 34;
+      g.fillStyle = 'rgba(10,14,24,0.94)';
+      rrect(g, bx, by, bw2, 34, 8); g.fill();
+      g.strokeStyle = mk.col; g.lineWidth = 1.6; g.stroke();
+      g.fillStyle = '#f5f7fc'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(mk.title, p.x, by + 12);
+      g.fillStyle = mk.col; g.font = '500 10px "Inter",sans-serif';
+      g.fillText(mk.sub, p.x, by + 25);
+    }
+
+    // 6. КРАЕВЫЕ ОРИЕНТИРЫ (EDGE BEACONS) ДЛЯ ВСЕХ ОБЪЕКТОВ ВНЕ ЭКРАНА — ЧТОБЫ НИЧЕГО НЕ ТЕРЯТЬ!
+    drawEdgeBeacons(g, W, H);
+
+    // 7. НЕИНТЕРАКТИВНЫЙ МИНИ-РАДАР В ПРАВОМ ВЕРХНЕМ УГЛУ (ВСЯ КАРТА НА ЛАДОНИ, 0 КНОПОК!)
+    drawMiniRadar(g, W);
   }
 
-  function onResize() {
-    if (!ST.renderer || !ST.camera) return;
-    const w = window.innerWidth, h = Math.max(1, window.innerHeight);
-    ST.camera.aspect = w / h;
-    ST.camera.fov = (w / h) < 0.7 ? 50 : 42;
-    ST.camera.updateProjectionMatrix();
-    ST.renderer.setSize(w, h, false);
-    if (ST.composer) ST.composer.setSize(w, h);
+  function drawPlayerCar25D(g, sc) {
+    const c = ST.car;
+    const p = worldToScreen(c.x, c.y);
+    const colArr = window.NDData?.COL?.[window.ND?.st?.(window.ND?.S?.cur || 0)?.c || 0] || [352, 74, 48];
+    const bodyCol = `hsl(${colArr[0]},${colArr[1]}%,${colArr[2]}%)`;
+    const roofCol = `hsl(${colArr[0]},${colArr[1]}%,${Math.max(18, colArr[2] - 12)}%)`;
+
+    // Мягкий луч цели под пальцем (только пока палец на экране)
+    if (ST.drag.active) {
+      const tp = worldToScreen(ST.drag.worldX, ST.drag.worldY);
+      g.strokeStyle = 'rgba(229,164,67,0.34)';
+      g.lineWidth = 1.6;
+      g.setLineDash([5, 5]);
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(tp.x, tp.y); g.stroke();
+      g.setLineDash([]);
+      g.strokeStyle = '#e5a443';
+      g.beginPath(); g.ellipse(tp.x, tp.y, 12, 9, 0, 0, Math.PI * 2); g.stroke();
+    }
+
+    g.save();
+    g.translate(p.x, p.y);
+    g.rotate(c.yaw);
+
+    // Мягкий рассеянный свет фар (без жёстких треугольников)
+    const hlG = g.createRadialGradient(14 * sc, 0, 2, 48 * sc, 0, 56 * sc);
+    hlG.addColorStop(0, 'rgba(255,242,202,0.40)');
+    hlG.addColorStop(0.45, 'rgba(255,232,175,0.14)');
+    hlG.addColorStop(1, 'rgba(255,232,175,0)');
+    g.fillStyle = hlG;
+    g.beginPath(); g.ellipse(46 * sc, 0, 44 * sc, 18 * sc, 0, 0, Math.PI * 2); g.fill();
+
+    // Тень + мягкий неон днища
+    const neoG = g.createRadialGradient(0, 0, 4, 0, 0, 22 * sc);
+    neoG.addColorStop(0, 'rgba(77,163,255,0.32)'); neoG.addColorStop(1, 'rgba(77,163,255,0)');
+    g.fillStyle = neoG; g.beginPath(); g.arc(0, 0, 22 * sc, 0, Math.PI * 2); g.fill();
+
+    const L = 30 * sc, Wd = 15 * sc;
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    rrect(g, -L * 0.5 + 3, -Wd * 0.5 + 3, L, Wd, 4 * sc); g.fill();
+
+    // Кузов 2.5D
+    g.fillStyle = bodyCol;
+    rrect(g, -L * 0.5, -Wd * 0.5, L, Wd, 4.5 * sc); g.fill();
+    // Лобовое и заднее стекло
+    g.fillStyle = '#0e172a';
+    rrect(g, -L * 0.24, -Wd * 0.38, L * 0.54, Wd * 0.76, 2.5 * sc); g.fill();
+    // Крыша
+    g.fillStyle = roofCol;
+    rrect(g, -L * 0.14, -Wd * 0.34, L * 0.28, Wd * 0.68, 2 * sc); g.fill();
+    // Фары и стопы
+    g.fillStyle = '#fff5cf';
+    g.fillRect(L * 0.43, -Wd * 0.40, 3 * sc, 3.6 * sc);
+    g.fillRect(L * 0.43,  Wd * 0.16, 3 * sc, 3.6 * sc);
+    g.fillStyle = '#e63344';
+    g.fillRect(-L * 0.51, -Wd * 0.40, 2.5 * sc, 3.8 * sc);
+    g.fillRect(-L * 0.51,  Wd * 0.15, 2.5 * sc, 3.8 * sc);
+
+    g.restore();
   }
 
-  let lastFbT = performance.now();
+  function drawEdgeBeacons(g, W, H) {
+    const padX = 56, padY = 66;
+    const targets = [
+      ...ST.worldMarkers.map(m => ({ title: m.id === 'home' ? 'ДОМ' : (m.id === 'boss' ? 'БОСС' : (m.id === 'workshop' ? 'МАСТЕРСКАЯ' : (m.id === 'race' ? 'ЗАЕЗД' : 'ЗАКАЗ'))), x: m.x, y: m.y, col: m.col })),
+      { title: 'РАЙОН ДОМОВ', x: 260, y: 0, col: '#3cc47c' }
+    ];
+
+    for (const tg of targets) {
+      const sp = worldToScreen(tg.x, tg.y);
+      if (sp.x >= 32 && sp.x <= W - 32 && sp.y >= 38 && sp.y <= H - 38) continue;
+
+      const cx = W * 0.5, cy = H * 0.52;
+      const dx = sp.x - cx, dy = sp.y - cy;
+      const ang = Math.atan2(dy, dx);
+      const maxX = W * 0.5 - padX, maxY = H * 0.5 - padY;
+      const tScale = Math.min(Math.abs(maxX / (Math.cos(ang) || 1e-4)), Math.abs(maxY / (Math.sin(ang) || 1e-4)));
+      const bx = Math.max(58, Math.min(W - 58, cx + Math.cos(ang) * tScale));
+      const by = Math.max(56, Math.min(H - 68, cy + Math.sin(ang) * tScale));
+      const distM = Math.round(Math.hypot(tg.x - ST.car.x, tg.y - ST.car.y));
+
+      // Ненавязчивая метка направления по краю экрана (pointer-events: none)
+      const label = `${tg.title} · ${distM}м`;
+      g.font = '700 10px "JetBrains Mono",monospace';
+      const lw = g.measureText(label).width + 16;
+      g.fillStyle = 'rgba(10,15,25,0.86)';
+      rrect(g, bx - lw * 0.5, by - 11, lw, 22, 7); g.fill();
+      g.strokeStyle = tg.col; g.lineWidth = 1.4; g.stroke();
+      g.fillStyle = '#eef4ff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(label, bx, by);
+    }
+  }
+
+  function drawMiniRadar(g, W) {
+    const rw = 128, rh = 82;
+    const rx = W - rw - 14, ry = 50;
+    const mapX = wx => rx + ((wx - WORLD.minX) / (WORLD.maxX - WORLD.minX)) * rw;
+    const mapY = wy => ry + ((wy - WORLD.minY) / (WORLD.maxY - WORLD.minY)) * rh;
+
+    g.save();
+    g.fillStyle = 'rgba(9,13,22,0.86)';
+    rrect(g, rx, ry, rw, rh, 10); g.fill();
+    g.strokeStyle = 'rgba(140,170,220,0.28)'; g.lineWidth = 1.2; g.stroke();
+    g.clip();
+
+    // Дороги на радаре
+    g.fillStyle = 'rgba(155,180,220,0.28)';
+    for (const rd of ROADS) {
+      g.fillRect(mapX(rd.x), mapY(rd.y), Math.max(1.5, (rd.w / (WORLD.maxX - WORLD.minX)) * rw), Math.max(1.5, (rd.h / (WORLD.maxY - WORLD.minY)) * rh));
+    }
+
+    // Зона Района домов справа
+    g.fillStyle = 'rgba(60,196,124,0.14)';
+    g.fillRect(mapX(155), mapY(-310), mapX(950) - mapX(155), mapY(310) - mapY(-310));
+
+    // Маркеры на радаре
+    for (const mk of ST.worldMarkers) {
+      g.fillStyle = mk.col;
+      g.beginPath(); g.arc(mapX(mk.x), mapY(mk.y), 3.4, 0, Math.PI * 2); g.fill();
+    }
+
+    // Игрок на радаре
+    const px = mapX(ST.car.x), py = mapY(ST.car.y);
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.arc(px, py, 3.2, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#e5a443'; g.lineWidth = 1.4; g.stroke();
+    g.restore();
+  }
+
   function frame(now) {
     if (!ST.visible) { ST.raf = 0; return; }
     ST.raf = requestAnimationFrame(frame);
-    if (document.hidden) { lastFbT = now; return; }
-    const dt = ST.ready && ST.clock ? Math.min(0.05, ST.clock.getDelta()) : Math.min(0.05, (now - lastFbT) / 1000);
-    lastFbT = now;
-    if (ST.ready) {
-      stepFpsGuard(dt);
-      updateSimulation(dt);
-      if (ST.composer) ST.composer.render();
-      else ST.renderer.render(ST.scene, ST.camera);
-    } else {
-      updateSimulation(dt);
-      drawFallbackMap();
-    }
+    if (document.hidden) { ST.lastT = now; return; }
+    const dt = Math.min(0.05, (now - ST.lastT) / 1000);
+    ST.lastT = now;
+    updateSimulation(dt);
+    drawWorld();
   }
 
   function startLoop() {
     if (ST.raf) return;
-    lastFbT = performance.now();
-    if (ST.clock) ST.clock.start();
+    ST.lastT = performance.now();
     ST.raf = requestAnimationFrame(frame);
   }
 
   // =========================================================================
-  // 9. ПОКАЗ / СКРЫТИЕ И СИНХРОНИЗАЦИЯ С РЕЖИМОМ ИГРЫ И ОНЛАЙНОМ
+  // 6. ПОКАЗ / СКРЫТИЕ И СИНХРОНИЗАЦИЯ
   // =========================================================================
   function show(spawnAtHome = true) {
     ensureDom();
+    initPlotsAndMarkers();
     ST.visible = true;
     ST.markerTriggerCD = 1.8;
     ST.container.classList.remove('hidden');
@@ -1502,15 +935,13 @@
 
     if (spawnAtHome) {
       const hp = getActiveHomeWorldPos();
-      ST.car.x = hp.x + 8.5;
-      ST.car.z = hp.z;
-      ST.car.vx = 0; ST.car.vz = 0;
+      ST.car.x = hp.x + 36;
+      ST.car.y = hp.y;
+      ST.car.vx = 0; ST.car.vy = 0; ST.car.yaw = 0;
+      ST.cam.x = ST.car.x; ST.cam.y = ST.car.y;
     }
-    initFallbackPlotsAndMarkers();
     refreshHomeMarkerPosition();
     startLoop();
-    bootWorldThree();
-    if (ST.ready) onResize();
   }
 
   function hide() {
@@ -1536,15 +967,12 @@
     if (window.NDWorldMap?._installed) return;
 
     ensureDom();
+    initPlotsAndMarkers();
     new MutationObserver(syncWithGameMode).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
     window.NDWsOn?.(msg => {
       if (!msg) return;
-      if (msg.t === 'houses_sync') {
-        ST.plots.forEach(p => { p.stateKey = ''; });
-      } else if (msg.t === 'house_buy_err' && msg.reason) {
-        getND()?.say?.(msg.reason, 2.2);
-      }
+      if (msg.t === 'house_buy_err' && msg.reason) getND()?.say?.(msg.reason, 2.2);
     });
 
     setTimeout(syncWithGameMode, 160);
@@ -1555,10 +983,8 @@
       hide,
       isVisible: () => ST.visible,
       refreshHomeMarkerPosition,
-      refreshBossMarker: () => { if (ST.THREE && ST.scene) buildWorldMarkers(ST.THREE, ST.scene); },
-      getMissingAssets: () => [...new Set(ST.missingAssets)],
-      teleportToHousingDistrict: () => { ST.car.x = 62; ST.car.z = -2; ST.car.vx = 0; ST.car.vz = 0; },
-      ASSETS
+      refreshBossMarker: () => initPlotsAndMarkers(),
+      teleportToHousingDistrict: () => { ST.car.x = 240; ST.car.y = 0; ST.car.vx = 0; ST.car.vy = 0; }
     };
   }
 
