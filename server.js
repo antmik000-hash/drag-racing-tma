@@ -40,7 +40,9 @@ try {
     const savedLb = JSON.parse(fs.readFileSync(LB_FILE, 'utf8'));
     if (Array.isArray(savedLb)) {
       for (const r of savedLb) {
-        if (r && r.ukey) leaderboardDB.set(r.ukey, r);
+        if (!r || !r.ukey) continue;
+        const isJunk = /^racer(_\d+)?$/i.test(String(r.nick || '').trim()) && (r.netWorth || 0) <= 0 && (r.maxHp || 0) <= 130;
+        if (!isJunk) leaderboardDB.set(r.ukey, r);
       }
     }
   }
@@ -85,9 +87,18 @@ function ensureFriendRec(key) {
   return friendsDB.get(key);
 }
 
+function isJunkRacer(nick, netWorth, maxHp) {
+  return /^racer(_\d+)?$/i.test(String(nick || '').trim()) && (Number(netWorth) || 0) <= 0 && (Number(maxHp) || 0) <= 130;
+}
+
 function updateLeaderboardEntry(c) {
   if (!c || !c.ukey || c.ukey.startsWith('tmp_')) return;
+  const nw = Math.max(0, Math.round(Number(c.netWorth) || 0));
+  const mh = Math.max(0, Math.round(Number(c.maxHp) || Number(c.hp) || 0));
+  if (isJunkRacer(c.nick, nw, mh)) return;
   const prev = leaderboardDB.get(c.ukey) || {};
+  const bestNw = nw > 0 ? nw : (prev.netWorth || 0);
+  const bestMh = mh > 0 ? Math.max(mh, prev.maxHp || 0) : (prev.maxHp || 0);
   leaderboardDB.set(c.ukey, {
     ukey: c.ukey,
     id: c.id,
@@ -97,12 +108,12 @@ function updateLeaderboardEntry(c) {
     elo: Math.max(800, Number(c.elo) || prev.elo || 1000),
     clan: c.clan != null ? c.clan : (prev.clan || ''),
     clanCol: c.clanCol || prev.clanCol || '#465066',
-    netWorth: Math.max(0, Math.round(Number(c.netWorth) || 0)),
-    maxHp: Math.max(0, Math.round(Number(c.maxHp) || Number(c.hp) || 0)),
-    bestCar: c.bestCar != null ? Math.max(0, Number(c.bestCar) || 0) : Math.max(0, Number(c.car) || 0),
-    bestCarHp: Math.max(0, Math.round(Number(c.bestCarHp) || Number(c.maxHp) || Number(c.hp) || 0)),
-    bestCarCol: Number(c.bestCarCol ?? c.col ?? 0) || 0,
-    carsCount: Math.max(1, Number(c.carsCount) || 1),
+    netWorth: bestNw,
+    maxHp: bestMh,
+    bestCar: c.bestCar != null ? Math.max(0, Number(c.bestCar) || 0) : (prev.bestCar ?? Math.max(0, Number(c.car) || 0)),
+    bestCarHp: Math.max(bestMh, Math.round(Number(c.bestCarHp) || prev.bestCarHp || 0)),
+    bestCarCol: Number(c.bestCarCol ?? c.col ?? prev.bestCarCol ?? 0) || 0,
+    carsCount: Math.max(1, Number(c.carsCount) || prev.carsCount || 1),
     updatedAt: Date.now()
   });
   scheduleLbSave();
@@ -148,6 +159,12 @@ function applyProfileFields(c, msg) {
   const newKey = userKeyOf(c);
   if (c.ukey !== newKey) {
     if (byUserKey.get(c.ukey) === c.id) byUserKey.delete(c.ukey);
+    const oldCid = byUserKey.get(newKey);
+    if (oldCid && oldCid !== c.id && clients.has(oldCid)) {
+      const stale = clients.get(oldCid);
+      clients.delete(oldCid);
+      try { stale.ws.terminate(); } catch {}
+    }
     c.ukey = newKey;
     byUserKey.set(c.ukey, c.id);
   }
@@ -189,6 +206,7 @@ function flushPresence() {
   const players = [];
   const byLoc = {};
   for (const c of clients.values()) {
+    if (c.ukey && c.ukey.startsWith('tmp_')) continue;
     players.push(publicProfile(c));
     byLoc[c.loc || 0] = (byLoc[c.loc || 0] || 0) + 1;
   }
