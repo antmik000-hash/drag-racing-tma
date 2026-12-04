@@ -1,0 +1,247 @@
+{
+  "version": 1,
+  "compression": {
+    "geometry": "Draco (KHR_draco_mesh_compression) or Meshopt",
+    "textures": "WebP / KTX2 (512px low/med, 1024px high)",
+    "dracoDecoderPath": "https://www.gstatic.com/draco/versioned/decoders/1.5.7/"
+  },
+  "environment": {
+    "hdri": {
+      "path": "assets/home/env/dikhololo_night_1k.hdr",
+      "source": "Poly Haven (https://polyhaven.com/a/dikhololo_night)",
+      "license": "CC0",
+      "size": "1K HDR (~1.4 MB)"
+    }
+  },
+  "textures": {
+    "wood_floor": {
+      "albedo": "assets/home/textures/wood_floor_diff_1k.webp",
+      "normal": "assets/home/textures/wood_floor_nor_gl_1k.webp",
+      "roughness": "assets/home/textures/wood_floor_rough_1k.webp",
+      "source": "Poly Haven — wood_floor_deck (https://polyhaven.com/a/wood_floor_deck)",
+      "license": "CC0",
+      "size": "1024x1024 WebP (<=180 KB each)"
+    },
+    "wall_plaster": {
+      "albedo": "assets/home/textures/plaster_grey_diff_1k.webp",
+      "normal": "assets/home/textures/plaster_grey_nor_gl_1k.webp",
+      "roughness": "assets/home/textures/plaster_grey_rough_1k.webp",
+      "source": "Poly Haven — plaster_grey_04 (https://polyhaven.com/a/plaster_grey_04)",
+      "license": "CC0",
+      "size": "1024x1024 WebP (<=160 KB each)"
+    },
+    "kitchen_tile": {
+      "albedo": "assets/home/textures/ceramic_tile_diff_1k.webp",
+      "normal": "assets/home/textures/ceramic_tile_nor_gl_1k.webp",
+      "roughness": "assets/home/textures/ceramic_tile_rough_1k.webp",
+      "source": "Poly Haven — tiled_floor_001 (https://polyhaven.com/a/tiled_floor_001)",
+      "license": "CC0",
+      "size": "1024x1024 WebP (<=160 KB each)"
+    },
+    "wet_asphalt": {
+      "albedo": "assets/home/textures/asphalt_02_diff_1k.webp",
+      "normal": "assets/home/textures/asphalt_02_nor_gl_1k.webp",
+      "roughness": "assets/home/textures/asphalt_02_rough_1k.webp",
+      "source": "Poly Haven — asphalt_02 (https://polyhaven.com/a/asphalt_02)",
+      "license": "CC0",
+      "size": "1024x1024 WebP (<=180 KB each)"
+    },
+    "courtyard_paving": {
+      "albedo": "assets/home/textures/concrete_pavers_diff_1k.webp",
+      "normal": "assets/home/textures/concrete_pavers_nor_gl_1k.webp",
+      "roughness": "assets/home/textures/concrete_pavers_rough_1k.webp",
+      "source": "Poly Haven — concrete_pavers (https://polyhaven.com/a/concrete_pavers)",
+      "license": "CC0",
+      "size": "1024x1024 WebP (<=180 KB each)"
+    },
+    "park_grass": {
+      "albedo": "assets/world/textures/park_grass_diff_1k.webp",
+      "normal": "assets/world/textures/park_grass_nor_gl_1k.webp",
+      "source": "Poly Haven — aerial_grass_rock (https://polyhaven.com/a/aerial_grass_rock)",
+      "license": "CC0",
+      "size": "1024x1024 WebP (<=160 KB each)"
+    }
+  },
+  "models": {
+    "character_player": {
+      "path": "assets/home/character_player.glb",
+      "requiredClips": [
+        "Idle",
+        "Walk",
+        "Phone",
+        "OpenDoor",
+        "EnterCar"
+      ],
+      "handBone": "mixamorigRightHand",
+      "source": "Mixamo Humanoid Rig (https://www.mixamo.com) + Quaternius/Sketchfab CC-BY streetwear character",
+      "license": "Mixamo Royalty-Free / CC-BY 4.0",
+      "budget": "GLB Draco, 8k-14k tris, 1024px PBR atlas, <= 2.5 MB"
+    },
+    "smartphone": {
+      "path": "assets/home/smartphone.glb",
+      "source": "Sketchfab CC-BY / Kenney Asset Pack",
+      "license": "CC-BY 4.0 / CC0",
+      "budget": "GLB Draco, <= 1.2k tris, 512px PBR, <= 250 KB"
+    },
+    "bed": {
+      "path": "assets/home/bed.glb",
+      "source": "Quaternius Ultimate Interior Pack (https://quaternius.com) / Poly Haven",
+      "license": "CC0",
+      "budget": "GLB Draco, 3k-6k tris, 1024px PBR, <= 1.2 MB"
+    },
+    "desk_set": {
+      "path": "assets/home/desk_set.glb",
+      "source": "Quaternius Ultimate Interior Pack (https://quaternius.com)",
+      "license": "CC0",
+      "budget": "GLB Draco, 3k-5k tris, 1024px PBR, <= 1.0 MB"
+    },
+    "kitchen_corner": {
+      "path": "assets/home/kitchen_corner.glb",
+      "source": "Quaternius Ultimate Modular Interior (https://quaternius.com)",
+      "license": "CC0",
+      "budget": "GLB Draco, 4k-7k tris, 1024px PBR, <= 1.4 MB"
+    },
+    "rug": {
+      "path": "assets/home/rug.glb",
+      "source": "Poly Haven — woven rug / Quaternius CC0",
+      "license": "CC0",
+      "budget": "GLB Draco, <= 1k tris, 1024px normal+albedo, <= 600 KB"
+    },
+    "desk_lamp": {
+      "path": "assets/home/desk_lamp.glb",
+      "source": "Poly Haven — vintage_oil_lamp / modern_desk_lamp (https://polyhaven.com/models)",
+      "license": "CC0",
+      "budget": "GLB Draco, 2k-4k tris, 512px PBR, <= 600 KB"
+    },
+    "props_clutter": {
+      "path": "assets/home/props_clutter.glb",
+      "source": "Poly Haven (glass_bottles, cardboard_boxes) + Quaternius CC0 (clothes, packs, mug)",
+      "license": "CC0",
+      "budget": "GLB Draco, 3k-5k tris, 1024px PBR atlas, <= 1.1 MB"
+    },
+    "door_assembly": {
+      "path": "assets/home/door_assembly.glb",
+      "source": "Poly Haven / Quaternius CC0 wooden apartment door",
+      "license": "CC0",
+      "budget": "GLB Draco, 1.5k-3k tris, 1024px PBR, <= 700 KB"
+    },
+    "courtyard_facade": {
+      "path": "assets/home/courtyard_facade.glb",
+      "source": "Quaternius Ultimate Modular Buildings (https://quaternius.com) / Poly Haven",
+      "license": "CC0",
+      "budget": "GLB Draco, 6k-12k tris, 1024px PBR, <= 2.2 MB"
+    },
+    "garage_gate": {
+      "path": "assets/home/garage_gate.glb",
+      "source": "Quaternius / Poly Haven CC0 sectional roll-up garage door",
+      "license": "CC0",
+      "budget": "GLB Draco, 2k-4k tris, 1024px PBR, <= 900 KB"
+    },
+    "street_lamp": {
+      "path": "assets/home/street_lamp.glb",
+      "source": "Poly Haven — street_lamp_01 (https://polyhaven.com/models)",
+      "license": "CC0",
+      "budget": "GLB Draco, 1.5k-3k tris, 512px PBR, <= 600 KB"
+    },
+    "courtyard_trees": {
+      "path": "assets/home/courtyard_trees.glb",
+      "source": "Quaternius Ultimate Stylized/Realistic Nature Pack (CC0)",
+      "license": "CC0",
+      "budget": "GLB Draco, 4k-8k tris, 1024px alpha leaf atlas, <= 1.5 MB"
+    },
+    "house_apt": {
+      "path": "assets/world/house_apt.glb",
+      "source": "Quaternius Ultimate Modular Buildings / Kenney City Kit (CC0)",
+      "license": "CC0",
+      "budget": "GLB Draco, 3k-6k tris, 1024px PBR, <= 1.2 MB"
+    },
+    "house_mid": {
+      "path": "assets/world/house_mid.glb",
+      "source": "Quaternius Suburban Houses Pack (https://quaternius.com, CC0)",
+      "license": "CC0",
+      "budget": "GLB Draco, 4k-8k tris, 1024px PBR, <= 1.5 MB"
+    },
+    "house_mansion": {
+      "path": "assets/world/house_mansion.glb",
+      "source": "Sketchfab CC-BY 4.0 Modern Villa / Quaternius CC0",
+      "license": "CC-BY 4.0 / CC0",
+      "budget": "GLB Draco, 6k-12k tris, 1024px PBR, <= 2.2 MB"
+    },
+    "city_block": {
+      "path": "assets/world/city_block.glb",
+      "source": "Quaternius City Pack / Kenney Commercial Kit (CC0)",
+      "license": "CC0",
+      "budget": "GLB Draco, 4k-8k tris, 1024px PBR, <= 1.6 MB"
+    },
+    "street_tree": {
+      "path": "assets/world/street_tree.glb",
+      "source": "Quaternius Nature Pack (https://quaternius.com, CC0)",
+      "license": "CC0",
+      "budget": "GLB Draco, 1.5k-3k tris, 512px alpha atlas, <= 600 KB"
+    },
+    "player_car_world": {
+      "path": "assets/world/player_car.glb",
+      "source": "Sketchfab CC-BY 4.0 / Quaternius Vehicles Pack (CC0)",
+      "license": "CC-BY 4.0 / CC0",
+      "budget": "GLB Draco, 8k-16k tris, 1024px PBR (clearcoat, chrome, glass, rubber), <= 2.4 MB"
+    },
+    "character_sanka": {
+      "path": "assets/story/character_sanka.glb",
+      "requiredClips": [
+        "Idle",
+        "Walk",
+        "Talk"
+      ],
+      "source": "Mixamo Humanoid Rig (https://www.mixamo.com) + Sketchfab CC-BY 4.0 streetwear NPC",
+      "license": "Mixamo Royalty-Free / CC-BY 4.0",
+      "budget": "GLB Draco, 8k-12k tris, 1024px PBR, <= 2.2 MB"
+    }
+  },
+  "portraits": {
+    "player": {
+      "path": "assets/portraits/player.webp",
+      "size": "512x512 WebP (<=80 KB)",
+      "style": "Реалистичный ночной портрет, тёмный фон, тёплый контровой свет"
+    },
+    "sanka": {
+      "path": "assets/portraits/sanka.webp",
+      "size": "512x512 WebP (<=80 KB)",
+      "style": "Реалистичный портрет друга-гонщика в худи/куртке"
+    },
+    "zhora": {
+      "path": "assets/portraits/zhora.webp",
+      "size": "512x512 WebP (<=80 KB)",
+      "style": "Реалистичный портрет связного ночных стартов"
+    },
+    "kira": {
+      "path": "assets/portraits/kira.webp",
+      "size": "512x512 WebP (<=80 KB)",
+      "style": "Реалистичный портрет девушки-механика Промзоны"
+    },
+    "boss_korshun": {
+      "path": "assets/portraits/boss_korshun.webp",
+      "size": "512x512 WebP (<=80 KB)",
+      "style": "Портрет босса Центра (Коршун)"
+    },
+    "boss_valera": {
+      "path": "assets/portraits/boss_valera.webp",
+      "size": "512x512 WebP (<=80 KB)",
+      "style": "Портрет босса Промзоны (Валера Дизель)"
+    },
+    "boss_moryak": {
+      "path": "assets/portraits/boss_moryak.webp",
+      "size": "512x512 WebP (<=80 KB)",
+      "style": "Портрет босса Порта (Моряк)"
+    },
+    "boss_sneg": {
+      "path": "assets/portraits/boss_sneg.webp",
+      "size": "512x512 WebP (<=80 KB)",
+      "style": "Портрет босса Перевала (Снежный Барс)"
+    },
+    "boss_voron": {
+      "path": "assets/portraits/boss_voron.webp",
+      "size": "512x512 WebP (<=80 KB)",
+      "style": "Портрет финального босса (Ворон)"
+    }
+  }
+}
