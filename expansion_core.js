@@ -59,13 +59,24 @@
     const st = document.createElement('style');
     st.id = 'ndExpCoreCss';
     st.textContent = `
-      /* Жёсткая стабилизация кнопок и мультитача в драге (ничего не смещается и не теряет касания!) */
-      #racePanel, #racePanel .race-bar, #racePanel .ctl3, #racePanel .ctl3 .mid, #racePanel .ctl3 button{
+      /* Стабилизация кнопок и мультитача ТОЛЬКО на панели педалей (.ctl3), не блокируя скролл карточки финиша! */
+      #racePanel .ctl3, #racePanel .ctl3 .mid, #racePanel .ctl3 button{
         touch-action:none!important;user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important;box-sizing:border-box;
+      }
+      #racePanel{
+        overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;
+      }
+      #racePanel .card{
+        max-height:calc(100dvh - 108px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))!important;
+        overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;
+        touch-action:pan-y!important;padding-bottom:22px!important;
       }
       #racePanel .ctl3 .mid{display:flex!important;flex-direction:column!important;gap:5px!important;justify-content:stretch!important}
       #racePanel .ctl3 .mid button{flex:1 1 0!important;min-height:0!important;margin:0!important}
-      .exp-race-hud{display:flex;flex-direction:column;justify-content:center;gap:4px;height:42px;min-height:42px;max-height:42px;overflow:hidden;padding:4px 8px;border-radius:8px;background:#0d1018;border:1px solid #262e42;margin-bottom:4px;contain:layout style}
+      .exp-race-hud{display:flex;flex-direction:column;justify-content:center;gap:3px;height:46px;min-height:46px;max-height:46px;overflow:hidden;padding:4px 8px;border-radius:8px;background:#0d1018;border:1px solid #262e42;margin-bottom:4px;contain:layout style}
+      .exp-sec-pill{font-family:"JetBrains Mono",monospace;font-size:8.5px;padding:1px 5px;border-radius:4px;background:#192236;color:#93c5fd;border:1px solid rgba(77,163,255,.35);white-space:nowrap}
+      .exp-sec-pill.warn{background:#341c24;color:#ff9ba6;border-color:rgba(209,59,76,.5)}
+      .exp-sec-pill.good{background:#183425;color:#7ee6ad;border-color:rgba(60,196,124,.5)}
       .exp-stat-strip{display:flex;justify-content:space-between;align-items:center;font-family:"JetBrains Mono",monospace;font-size:10px;color:#aeb7cc}
       .exp-stat-strip b{color:#f0f4fc}
       .exp-ob-row{display:flex;align-items:center;gap:8px}
@@ -288,19 +299,19 @@
         EXP_RT.aiObMax = 0;
         EXP_RT.aiErrAt = [0.36, 0.70];
       } else if (picked.boss) {
-        // Честный баланс боссов: при рекомендуемом тюнинге (myPi >= recPi) Коршун и другие побеждаются за 1–3 попытки!
-        const recPi = Math.max(80, Number(picked.boss.recPi) || 130);
+        // Справедливый баланс сюжетных боссов: стабильно проходимы за 1–3 попытки без овербуста
+        const recPi = Math.max(80, Number(picked.boss.recPi) || 110);
         const piRatio = myPi / recPi;
-        const attempts = Math.min(3, Number(ND.S?.exp?.story?.bossAttempts?.[picked.boss.id]) || 1);
-        const chapterBase = [0.915, 0.945, 0.96, 0.975, 0.99][picked.boss.chapterId || 0] || 0.94;
-        // Если игрок недотюнен — босс сильнее; если PI >= recPi — честный темп + мягкая адаптация на 2–3 попытке
+        const attempts = Math.min(6, Number(ND.S?.exp?.story?.bossAttempts?.[picked.boss.id]) || 1);
+        const chapterBase = [0.76, 0.79, 0.81, 0.83, 0.85][picked.boss.chapterId || 0] || 0.79;
+        const retryRelief = Math.max(0, attempts - 1) * 0.038;
         const tuneDelta = piRatio >= 1.0
-          ? -Math.min(0.06, (piRatio - 1.0) * 0.12) - Math.max(0, attempts - 1) * 0.022
-          : Math.min(0.14, (1.0 - piRatio) * 0.22);
-        EXP_RT.aiPace = Math.max(0.84, Math.min(1.06, chapterBase + tuneDelta));
-        EXP_RT.aiReactSec = picked.boss.id === 'boss_korshun' ? 0.12 : 0.09;
-        EXP_RT.aiObMax = picked.boss.mechanic === 'overboost_burst' ? 2 : (picked.boss.id === 'boss_korshun' ? 0 : 1);
-        EXP_RT.aiErrAt = picked.boss.id === 'boss_korshun' ? [0.64] : (picked.boss.mechanic === 'cold_precision' ? [] : [0.58]);
+          ? -Math.min(0.09, (piRatio - 1.0) * 0.14) - retryRelief
+          : Math.min(0.07, (1.0 - piRatio) * 0.12) - retryRelief;
+        EXP_RT.aiPace = Math.max(0.68, Math.min(0.88, chapterBase + tuneDelta));
+        EXP_RT.aiReactSec = 0.24;
+        EXP_RT.aiObMax = picked.boss.mechanic === 'overboost_burst' ? 1 : 0;
+        EXP_RT.aiErrAt = [0.38, 0.72];
       } else if (picked.tierCode === 'elite') {
         const tuneShift = Math.min(0.025, Math.max(-0.025, (myPi - 420) * 0.00008));
         EXP_RT.aiPace = 0.985 + tuneShift + Math.random() * 0.028;
@@ -323,9 +334,22 @@
       else if (EXP_RT.aiStyle === 'topend') EXP_RT.aiReactSec *= 1.15;
     }
 
+    EXP_RT.finishExtrasDone = false;
+    EXP_RT.defectWarned = false;
+    EXP_RT.lastSectorType = '';
+    // Если узнаваемость тачки >= 50%, соперник узнаёт её прямо на старте!
+    const noto = window.NDData?.getCarNotoriety?.(ND.S, ND.S.cur) || 0;
+    if (noto >= 50 && EXP_RT.activeRival && !EXP_RT.activeBoss) {
+      const carN = window.NDData?.CARS?.[ND.S.cur]?.n || 'эта тачка';
+      EXP_RT.activeRival = {
+        ...EXP_RT.activeRival,
+        pre: `О, так это же та самая ${carN} (${noto}% слуха)! Посмотрим, стоит ли она легенд.`
+      };
+    }
     EXP_RT.tele = {
       reactTime: null, t60ft: 0, t100: 0, t200: 0, trapKmh: 0, peakKmh: 0,
-      slipSec: 0, shifts: [], meta: evalSurfaceMeta(R.dk, ND.S.cur), obBlown: false
+      slipSec: 0, shifts: [], meta: evalSurfaceMeta(R.dk, ND.S.cur), obBlown: false,
+      notorietyAtStart: noto
     };
   }
 
@@ -337,6 +361,10 @@
       EXP_RT.obHeld = false;
       EXP_RT.raceRef = null;
       return;
+    }
+    if (R.ph === 'finish') {
+      EXP_RT.obHeld = false;
+      if (R.me) { R.me.gas = false; R.me.nit = false; }
     }
 
     const maxDk = Math.max(0, (window.NDData?.DIST?.length || 8) - 1);
@@ -376,6 +404,41 @@
 
       if (me.gas && me.gear >= 1 && !me.lock && me.z <= 0.03) {
         if (tele.meta.mult > 1) me.v += (tele.meta.mult - 1) * 12.5 * dt;
+        // Динамические сектора покрытия по ходу прямой (сухой / влажный / стыки / клейкий стрип)
+        const sec = window.NDData?.getSectorAt?.(R.dk, R.D, me.x);
+        if (sec) {
+          if (sec.type !== EXP_RT.lastSectorType) {
+            EXP_RT.lastSectorType = sec.type;
+            if (me.x > 30 && (sec.type === 'wet' || sec.type === 'ice' || sec.type === 'joints')) {
+              ND.say(`ПОКРЫТИЕ: ${sec.label.toUpperCase()}!`, 1.0);
+            }
+          }
+          if (sec.grip < 0.94) {
+            const penalty = (1 - sec.grip) * (me.nit ? 11.5 : 6.2) * dt;
+            me.v = Math.max(0, me.v - penalty);
+            if (sec.type === 'joints') me.bounce = (me.bounce || 0) + (Math.random() - 0.5) * 1.4;
+          } else if (sec.grip > 1.03) {
+            me.v += (sec.grip - 1) * 14.0 * dt;
+          }
+        }
+        // Кофейный баф из квартиры (+5% к стартовому зацепу на первых 160 м)
+        const cBuff = window.NDData?.getCoffeeBuff?.(ND.S);
+        if (cBuff && cBuff.type === 'grip' && me.x < 160) {
+          me.v += 2.2 * dt;
+        }
+        // Скрытые дефекты б/у машины (проявляются в первом заезде!)
+        const def = window.NDData?.getCarDefect?.(ND.S, ND.S.cur);
+        if (def) {
+          if (!EXP_RT.defectWarned && R.clock > 1.2) {
+            EXP_RT.defectWarned = true;
+            window.NDData?.revealCarDefect?.(ND.S, ND.S.cur);
+            ND.save?.();
+            ND.say(`СКРЫТЫЙ ДЕФЕКТ: ${def.name.toUpperCase()}!`, 2.2);
+          }
+          if (def.id === 'engine_knock') me.v = Math.max(0, me.v - 2.6 * dt);
+          else if (def.id === 'turbo_wear' && me.v > 32) { me.v = Math.max(0, me.v - 2.0 * dt); EXP_RT.obHeat = Math.min(1.02, EXP_RT.obHeat + 0.08 * dt); }
+          else if (def.id === 'bad_align' && sec && sec.grip < 0.95) me.v = Math.max(0, me.v - 2.4 * dt);
+        }
         // Способ 2 победы: грамотное нитро во второй половине прямой против стартовых боссов (Коршун)
         if (me.nit && EXP_RT.activeBoss && (me.x / Math.max(100, R.D)) > 0.45) me.v += 2.4 * dt;
         if (car?.isSpeedKing && me.v > 42) me.v += ((car.topSpeedMul || 1.34) - 1) * 18 * dt;
@@ -458,11 +521,14 @@
         let styleMul = 1.0;
         const bossMech = EXP_RT.activeBoss?.mechanic || '';
         if (EXP_RT.aiStyle === 'launch' || bossMech === 'launch_pressure') {
-          styleMul = progAi < 0.34 ? 1.07 : (progAi > 0.56 ? 0.89 : 0.98);
+          styleMul = progAi < 0.32 ? 1.04 : (progAi > 0.55 ? 0.88 : 0.96);
         } else if (EXP_RT.aiStyle === 'topend' || bossMech === 'long_804_king') {
-          styleMul = progAi < 0.28 ? 0.94 : (progAi > 0.50 ? 1.11 : 1.03);
+          // Убран читерский финишный разгон боссов на последних 100 м
+          styleMul = EXP_RT.activeBoss
+            ? (progAi < 0.28 ? 0.94 : (progAi > 0.76 ? 0.95 : 1.01))
+            : (progAi < 0.28 ? 0.94 : (progAi > 0.50 ? 1.08 : 1.02));
         } else {
-          styleMul = 1.02; // precision: ровный плотный темп
+          styleMul = EXP_RT.activeBoss ? (progAi > 0.76 ? 0.94 : 0.99) : 1.01;
         }
 
         // Микро-ошибки переключения у соперников (на высоких уровнях реже)
@@ -552,6 +618,23 @@
         EXP_RT.recFinishT = ND.RT.res.my || R.clock || 12;
         EXP_RT.recSamples.push([Math.round(EXP_RT.recFinishT * 100), Math.round(R.D * 10), Math.round(Math.max(10, me.v) * 10), 0]);
       }
+      if (!EXP_RT.finishExtrasDone) {
+        EXP_RT.finishExtrasDone = true;
+        const won = !!ND.RT.res.win;
+        const addN = won ? (R.boss ? 16 : 9) : 3;
+        window.NDData?.addCarNotoriety?.(ND.S, ND.S.cur, addN);
+        const notoNow = window.NDData?.getCarNotoriety?.(ND.S, ND.S.cur) || 0;
+        if (won && notoNow >= 50) {
+          const notoRep = Math.max(3, Math.round(notoNow * 0.08));
+          ND.S.rep = (ND.S.rep || 0) + notoRep;
+        }
+        const cb = window.NDData?.getCoffeeBuff?.(ND.S);
+        if (cb) {
+          if (won && cb.type === 'rep') ND.S.rep = (ND.S.rep || 0) + 5;
+          window.NDData?.consumeCoffeeBuff?.(ND.S);
+        }
+        ND.save?.();
+      }
       window.NDHub?.onRaceFinishCheck?.();
       window.NDStory?.onRaceFinishCheck?.();
     }
@@ -602,8 +685,17 @@
     if (rf.gap) rf.gap.textContent = R.ta ? `${R.D}м` : `${gapM >= 0 ? '+' : ''}${gapM.toFixed(1)}м`;
     if (rf.gapW) rf.gapW.style.color = gapM >= 0 ? '#6ee0a0' : '#ff6b78';
     if (rf.tier) {
-      rf.tier.textContent = EXP_RT.aiObActive ? 'ИИ BOOST!' : EXP_RT.aiTier;
-      rf.tier.style.color = EXP_RT.aiObActive ? '#ff5268' : '#d99a38';
+      const secs = window.NDData?.getDynamicSectors?.(R.dk, R.D) || [];
+      const curX = R.me?.x || 0;
+      const nxtSec = secs.find(s => s.startM > curX + 4 && s.startM - curX <= 65 && s.type !== 'dry');
+      if (nxtSec && R.ph === 'go') {
+        rf.tier.textContent = `Ч/З ${Math.round(nxtSec.startM - curX)}м: ${nxtSec.label.toUpperCase()}`;
+        rf.tier.style.color = nxtSec.grip < 0.94 ? '#ff7a85' : '#6ee0a0';
+      } else {
+        const curSec = window.NDData?.getSectorAt?.(R.dk, R.D, curX);
+        rf.tier.textContent = EXP_RT.aiObActive ? 'ИИ BOOST!' : (curSec && curSec.type !== 'dry' ? curSec.label.toUpperCase() : EXP_RT.aiTier);
+        rf.tier.style.color = EXP_RT.aiObActive ? '#ff5268' : (curSec && curSec.grip < 0.94 ? '#ff9ba6' : '#d99a38');
+      }
     }
     if (rf.obTxt) {
       rf.obTxt.textContent = EXP_RT.obBlown ? 'ТУРБИНА ПРОБИТА' : 'ОВЕРБУСТ ' + heatPct + '%';
@@ -628,6 +720,8 @@
       obBtn.classList.toggle('pressed', EXP_RT.obHeld && !EXP_RT.obBlown);
     }
   }
+
+  function patchDragButtonsPointerGuard(rp) { window._ndPatchDragGuard?.(rp); }
 
   function decorateRacePanel() {
     const ND = window.ND;
@@ -684,6 +778,7 @@
         ['pointerup', 'pointercancel', 'lostpointercapture', 'touchend', 'touchcancel'].forEach(ev => btn.addEventListener(ev, relOb, { passive: false }));
         mid.appendChild(btn);
       }
+      patchDragButtonsPointerGuard(rp);
       return;
     }
 
@@ -1292,7 +1387,71 @@
       if ((e.code === 'KeyO' || e.code === 'ShiftRight') && !EXP_RT.obBlown && ND.RT?.R?.ph === 'go') EXP_RT.obHeld = true;
     });
     addEventListener('keyup', e => { if (e.code === 'KeyO' || e.code === 'ShiftRight') EXP_RT.obHeld = false; });
-    addEventListener('blur', () => { EXP_RT.obHeld = false; });
+    // Защита педалей драга по конкретному pointerId — второй палец (шифт/N2O/BOOST) больше не "замораживает" ГАЗ!
+    const ACTIVE_CTL_PTRS = new Map();
+    const isGasBtnEl = el => {
+      if (!el) return false;
+      const id = (el.id || '').toLowerCase();
+      const tx = (el.textContent || '').trim().toLowerCase();
+      return id === 'gas' || id === 'bgas' || id === 'bg' || tx === 'газ' || el.classList.contains('gas');
+    };
+    const isBrkBtnEl = el => {
+      if (!el) return false;
+      const id = (el.id || '').toLowerCase();
+      const tx = (el.textContent || '').trim().toLowerCase();
+      return id === 'brk' || id === 'bbrk' || id === 'bb' || tx.includes('торм') || el.classList.contains('brk');
+    };
+    window._ndPatchDragGuard = rp => {
+      if (!rp) return;
+      rp.querySelectorAll('.ctl3 button').forEach(b => {
+        if (b.dataset.ptrGuarded) return;
+        b.dataset.ptrGuarded = '1';
+        b.addEventListener('pointerdown', e => {
+          ACTIVE_CTL_PTRS.set(e.pointerId, b);
+        }, { capture: true, passive: true });
+      });
+    };
+
+    const releaseSinglePointer = e => {
+      const pid = e?.pointerId;
+      if (pid == null || !ACTIVE_CTL_PTRS.has(pid)) return;
+      const btn = ACTIVE_CTL_PTRS.get(pid);
+      ACTIVE_CTL_PTRS.delete(pid);
+      if (!btn) return;
+      btn.classList.remove('pressed', 'on');
+      const me = window.ND?.RT?.R?.me;
+      // Проверяем, остался ли ещё какой-то палец именно на газе/тормозе
+      let anyGas = false, anyBrk = false;
+      ACTIVE_CTL_PTRS.forEach(el => {
+        if (isGasBtnEl(el)) anyGas = true;
+        if (isBrkBtnEl(el)) anyBrk = true;
+      });
+      if (me) {
+        if (isGasBtnEl(btn) && !anyGas) me.gas = false;
+        if (isBrkBtnEl(btn) && !anyBrk) { me.brk = false; me.brkOn = false; }
+      }
+      if (btn.id === 'btnOverboost') EXP_RT.obHeld = false;
+    };
+
+    const hardReleaseAllInputs = e => {
+      if (e && e.type === 'touchend' && e.touches && e.touches.length > 0) return;
+      ACTIVE_CTL_PTRS.clear();
+      EXP_RT.obHeld = false;
+      const rt = window.ND?.RT;
+      if (rt) {
+        if (rt.R?.me) { rt.R.me.gas = false; rt.R.me.brk = false; rt.R.me.brkOn = false; rt.R.me.nit = false; }
+        if (rt.K) { rt.K.KeyW = false; rt.K.ArrowUp = false; rt.K.KeyS = false; rt.K.ArrowDown = false; rt.K.KeyA = false; rt.K.ArrowLeft = false; rt.K.KeyD = false; rt.K.ArrowRight = false; rt.K.Space = false; rt.K.KeyN = false; }
+        if (rt.C) { rt.C.gasB = false; rt.C.brake = false; rt.C.lt = false; rt.C.rt = false; rt.C.drf = false; rt.C.nit = false; }
+      }
+      document.querySelectorAll('#racePanel button.pressed, #racePanel .b.pressed, .nd-arrow-btn.on').forEach(b => b.classList.remove('pressed', 'on'));
+    };
+
+    addEventListener('pointerup', releaseSinglePointer, { capture: true, passive: true });
+    addEventListener('pointercancel', releaseSinglePointer, { capture: true, passive: true });
+    addEventListener('blur', hardReleaseAllInputs);
+    addEventListener('touchcancel', hardReleaseAllInputs, { passive: true });
+    addEventListener('touchend', hardReleaseAllInputs, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) hardReleaseAllInputs(); });
 
 
   // ===== АВТООЧИСТКА БЕЛОГО ФОНА НА МИНИАТЮРАХ НОВЫХ АВТО (САЛОН / ГАРАЖ / ТОП) =====
