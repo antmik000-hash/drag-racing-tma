@@ -27,7 +27,7 @@
           ws.send(raw);
           return true;
         }
-        if (window.__ND_WS_QUEUE.length < 24) window.__ND_WS_QUEUE.push(raw);
+        if (window.__ND_WS_QUEUE.length < 32) window.__ND_WS_QUEUE.push(raw);
       } catch {}
       return false;
     };
@@ -60,12 +60,9 @@
     window.WebSocket = WrappedWS;
   }
 
-  // Безлимитный гараж
-  D.GARAGE_SLOT_BASE = 999;
-  D.GARAGE_SLOT_MAX = 999;
-  D.calcSlotCost = () => 0;
-
-  // 3 новые машины + точная геометрия колёс для Nissan 350Z и новинок
+  // =========================================================================
+  // 1. АВТОМОБИЛИ И ТОЧНАЯ ГЕОМЕТРИЯ КОЛЁС (ВКЛЮЧАЯ 350Z И НОВИНКИ)
+  // =========================================================================
   const NEW_CARS = [
     {
       id: 'nissan_350z',
@@ -138,6 +135,9 @@
   }
   D.ORD.sort((a, b) => (D.CARS[a]?.pr || 0) - (D.CARS[b]?.pr || 0));
 
+  // =========================================================================
+  // 2. ПОДПОЛЬНЫЙ ФОРСАЖ БЕЗ ЛИМИТА (+500 Л.С. МНОГОКРАТНО С ПРОГРЕССИЕЙ ЦЕНЫ)
+  // =========================================================================
   function resolveUgBonusHp(u) {
     if (!u) return 0;
     if (typeof u._ugBonusHp === 'number') return u._ugBonusHp;
@@ -174,6 +174,15 @@
     return Math.round(baseRes + ugAdd);
   };
 
+  // Прогрессивный расчёт цены этапа +500 л.с. в Подполье (без лимита, бережёт экономику)
+  D.calcUgHyperCost = stageIdx => {
+    const stg = Math.max(0, Math.floor(Number(stageIdx) || 0));
+    const baseCash = 2400000; // 1-й этап доступен в эндгейме, дальше растёт ×1.65 + репутация
+    const cash = Math.round(baseCash * Math.pow(1.65, Math.min(22, stg)));
+    const rep = stg === 0 ? 45 : Math.round(45 + stg * 35);
+    return { cash, rep, addHp: 500, stage: stg + 1 };
+  };
+
   const WHEEL_FIX_PATTERNS = [
     { re: /350|z33|fairlady/i, fix: { rx: 0.205, fx: 0.798, cy: 0.745, r: 0.081, lockAxle: true } },
     { re: /gt-?r\s*r?35/i,     fix: { rx: 0.196, fx: 0.817, cy: 0.755, r: 0.078, lockAxle: true } },
@@ -195,8 +204,224 @@
     return hit ? hit.fix : null;
   };
 
-  // Держим D.DIST совместимым с 0..7, чтобы драг и рендер трасс никогда не падали
+  // =========================================================================
+  // 3. СИСТЕМА ДОМОВ, ГАРАЖА И МАСТЕРСКОЙ (ПРИВЯЗАНА К СЛОТАМ ГАРАЖА)
+  // =========================================================================
+  const HOMES = [
+    {
+      id: 'apt_1',
+      name: 'Однокомнатная квартира',
+      short: 'Однушка · Центр',
+      dk: 0,
+      cost: 0,
+      baseSlots: 2,
+      maxSlots: 3,
+      slotUpgradeCost: 35000,
+      hasBuiltInWorkshop: false,
+      workshopCost: 145000,
+      theme: 'box',
+      roomStyle: 'apt',
+      desc: 'Твоя стартовая однушка на окраине Центра. Двор на 2 машины, тюнинг — в городской мастерской.'
+    },
+    {
+      id: 'town_street',
+      name: 'Таунхаус в Стрит-районе',
+      short: 'Таунхаус · Стрит',
+      dk: 3,
+      cost: 185000,
+      baseSlots: 4,
+      maxSlots: 6,
+      slotUpgradeCost: 65000,
+      hasBuiltInWorkshop: false,
+      workshopCost: 220000,
+      theme: 'loft',
+      roomStyle: 'town',
+      desc: 'Уютный дом с крытым тёплым боксом на 4 авто и местом под домашний подъёмник.'
+    },
+    {
+      id: 'loft_port',
+      name: 'Индустриальный лофт у Порта',
+      short: 'Лофт · Порт',
+      dk: 4,
+      cost: 540000,
+      baseSlots: 6,
+      maxSlots: 10,
+      slotUpgradeCost: 115000,
+      hasBuiltInWorkshop: false,
+      workshopCost: 340000,
+      theme: 'loft',
+      roomStyle: 'loft',
+      desc: 'Высокие потолки, кирпич, панорамное окно на порт и просторный ангар для коллекции.'
+    },
+    {
+      id: 'villa_coast',
+      name: 'Коттедж на Побережье',
+      short: 'Коттедж · Элитный',
+      dk: 6,
+      cost: 1850000,
+      baseSlots: 10,
+      maxSlots: 16,
+      slotUpgradeCost: 240000,
+      hasBuiltInWorkshop: false,
+      workshopCost: 520000,
+      theme: 'club',
+      roomStyle: 'villa',
+      desc: 'Светлый дом со стеклянным шоурумом и паркингом на 10 машин.'
+    },
+    {
+      id: 'mansion_elite',
+      name: 'Особняк Синдиката',
+      short: 'Особняк · Элитный',
+      dk: 6,
+      cost: 6500000,
+      baseSlots: 20,
+      maxSlots: 40,
+      slotUpgradeCost: 480000,
+      hasBuiltInWorkshop: true,
+      workshopCost: 0,
+      theme: 'bunker',
+      roomStyle: 'mansion',
+      desc: 'Закрытая резиденция с подземным паркингом и встроенной про-мастерской с механиками.'
+    }
+  ];
+
+  function getHomeById(id) {
+    return HOMES.find(h => h.id === id) || HOMES[0];
+  }
+
+  function calcHomeSlots(saveObj) {
+    const hm = saveObj?.exp?.home;
+    const def = getHomeById(hm?.currentId || 'apt_1');
+    const extra = Math.max(0, Number(hm?.extraSlots?.[def.id]) || 0);
+    const ownedCars = Object.keys(saveObj?.o || {}).filter(k => saveObj.o[k]).length;
+    const baseCap = Math.min(def.maxSlots, def.baseSlots + extra);
+    // Старые машины игрока не пропадают; для покупки новой нужен свободный слот дома
+    return Math.max(baseCap, ownedCars);
+  }
+
+  D.GARAGE_SLOT_BASE = 2;
+  D.GARAGE_SLOT_MAX = 40;
+  D.calcSlotCost = curSlots => {
+    const hm = window.ND?.S?.exp?.home;
+    const def = getHomeById(hm?.currentId || 'apt_1');
+    return def.slotUpgradeCost || 45000;
+  };
+  D.getHomeById = getHomeById;
+  D.calcHomeSlots = calcHomeSlots;
+
+  // =========================================================================
+  // 4. ЕДИНЫЙ ПАКЕТ ДАННЫХ EXP (ПРОЛОГ, ДОМА, СОПЕРНИКИ, СЮЖЕТ, БОССЫ)
+  // =========================================================================
   D.EXP = {
+    HOMES,
+    CITY_WORKSHOP_DK: 1, // Городская мастерская в Промзоне
+
+    PROLOGUE: {
+      friendName: 'Санька',
+      friendRole: 'Твой кент',
+      friendAvatar: 'av_hoodie',
+      introSlides: [
+        { speaker: 'Ты', side: 'left', text: 'Голова гудит... Снова съёмная однушка, пустой карман и дождь за окном.' },
+        { speaker: 'Санька (Кент)', side: 'right', text: 'Просыпайся, брат! Хватит киснуть в четырёх стенах. После всего, что было, можно жёстко подняться.' },
+        { speaker: 'Санька (Кент)', side: 'right', text: 'Во дворе уже греется моя тачка — сегодня ночной старт в Центре. Покажешь класс на 402 метра, и подгоню тебе ключи от твоей первой машины!' }
+      ],
+      winDialogue: [
+        { speaker: 'Санька (Кент)', side: 'right', text: 'Красавчик! Руки помнят, старт просто пушка. Уговор есть уговор — выбирай любую из трёх машин на площадке, загоняем в гараж твоей хаты!' }
+      ],
+      starterSpecs: [
+        {
+          id: 'st_classic',
+          title: 'Уличная классика',
+          tagline: 'Надёжный задний привод · мощный подхват со старта',
+          matchRe: /vaz|2107|2105|lada|жигул|bm|e30|e36|mark|chaser/i,
+          fallbackIdx: 0
+        },
+        {
+          id: 'st_jdm',
+          title: 'Городской хэтч',
+          tagline: 'Лёгкий кузов · цепкий передний привод и быстрый отклик',
+          matchRe: /civic|golf|2108|2109|2114|priora|integra|crx/i,
+          fallbackIdx: 1
+        },
+        {
+          id: 'st_coupe',
+          title: 'Дрифт-купе',
+          tagline: 'Отличный баланс шасси · высокий потенциал под турбо',
+          matchRe: /silvia|240sx|350|s13|s14|miata|rx|eclipse|celica/i,
+          fallbackIdx: 2
+        }
+      ]
+    },
+
+    DRAG_RIVALS: {
+      street: [
+        { name: 'Костя «Клён»', avatar: '🧢', style: 'launch', styleLabel: 'Резкий старт', pre: 'Не спи на светофоре, новичок!', win: 'Ладно, старт у тебя бодрый...', lose: 'Надо прогревать резину, брат.' },
+        { name: 'Дима Сокол', avatar: '🕶️', style: 'topend', styleLabel: 'Тяга на верхах', pre: 'Посмотрим, как твоя едет после сотни.', win: 'До финиша не дотянул, зачёт.', lose: 'Моторчик слабоват на прямой!' },
+        { name: 'Лера VTEC', avatar: '🎧', style: 'precision', styleLabel: 'Точные шифты', pre: 'Чистые переключения решают всё.', win: 'Чётко отщёлкал передачи!', lose: 'Перекручиваешь — теряешь время.' }
+      ],
+      pro: [
+        { name: 'Макс «Стрип»', avatar: '🏁', style: 'launch', styleLabel: 'Мощный лаунч', pre: 'В Про-лиге ошибки не прощают.', win: 'Сильный заезд, респект.', lose: 'С таким стартом тут делать нечего.' },
+        { name: 'Артём «Буст»', avatar: '🔥', style: 'topend', styleLabel: 'Поздний накат', pre: 'На второй половине трассы я тебя съем.', win: 'Удержал отрыв — красиво!', lose: 'Слышал, как турбина запела?' },
+        { name: 'Кира GT', avatar: '⚡', style: 'precision', styleLabel: 'Идеальный темп', pre: 'Ни одного лишнего миллиметра букса.', win: 'Ты сегодня быстрее, признаю.', lose: 'Настрой главную пару, потом приезжай.' }
+      ],
+      elite: [
+        { name: 'Виктор «Синдикат»', avatar: '👑', style: 'precision', styleLabel: 'Элитный расчёт', pre: 'На этом уровне решает каждая сотая.', win: 'Редкий талант. Город запомнит.', lose: 'До элиты ещё расти и расти.' },
+        { name: 'Разор-99', avatar: '💀', style: 'launch', styleLabel: 'Агрессивный старт', pre: 'Уходи с полосы, пока турбина цела!', win: 'Чёрт... ты реально вывез!', lose: 'Съел со старта и не подавился.' },
+        { name: 'Тень V12', avatar: '🦅', style: 'topend', styleLabel: 'Король финиша', pre: 'После 200 км/ч начинается моя трасса.', win: 'Безумный темп! Заслуженная победа.', lose: 'На финишной прямой тебе нет равных? Вряд ли.' }
+      ]
+    },
+
+    STORY_CHAPTERS: [
+      { id: 0, title: 'Глава 1 · Подъём со дна', dk: 0, bossId: 'boss_korshun', summary: 'Санька выводит тебя на ночные заезды Центра. Первая серьёзная проверка против Коршуна.' },
+      { id: 1, title: 'Глава 2 · Железо Промзоны', dk: 1, bossId: 'boss_valera', summary: 'Механики Промзоны не пускают чужаков к подпольным запчастям. Нужно доказать своё право.' },
+      { id: 2, title: 'Глава 3 · Доки и Контрабанда', dk: 4, bossId: 'boss_moryak', summary: 'Санька влип в долг перед портовыми. Забери банк на мокром бетоне Доков.' },
+      { id: 3, title: 'Глава 4 · Ночной Перевал', dk: 2, bossId: 'boss_sneg', summary: 'Горный серпантин и скользкий асфальт — испытание подвески и выдержки.' },
+      { id: 4, title: 'Глава 5 · Вершина Синдиката', dk: 6, bossId: 'boss_voron', summary: 'Финальный вызов главе ночного города на длинной прямой. На кону уважение всего города.' }
+    ],
+
+    BOSSES_EXT: [
+      {
+        id: 'boss_korshun', name: 'Коршун', title: 'Король Центра', dk: 0, dist: 402, wet: 0,
+        mechanic: 'launch_pressure', mechanicDesc: 'Агрессивный лаунч: мгновенно уходит с линии, но слабеет к 300м.',
+        accent: '#d99a38', rewardCash: 65000, rewardRep: 45, rewardTag: 'Кубок Центра',
+        intro: 'Говорят, дружок Саньки решил залезть на мою улицу? Посмотрим, сколько ты продержишься.',
+        onWin: 'Неплохо... Центр теперь знает твоё имя. Но в Промзоне тебя сожрут.',
+        onLose: 'Возвращайся в свою однушку и покрути гайки, пацан.'
+      },
+      {
+        id: 'boss_valera', name: 'Валера «Дизель»', title: 'Хозяин Промзоны', dk: 1, dist: 402, wet: 0,
+        mechanic: 'overboost_burst', mechanicDesc: 'Двойной всплеск буста в середине трассы — держи овербуст в запасе.',
+        accent: '#c93446', rewardCash: 145000, rewardRep: 75, rewardTag: 'Ключ от Промзоны',
+        intro: 'Мои турбины собирались руками, а не с витрины. Покажи, на что способно твоё железо!',
+        onWin: 'Уважаю! Теперь доступ в мои боксы для тебя открыт.',
+        onLose: 'Железо не вывезло. Заезжай в мастерскую и собери мотор по-взрослому.'
+      },
+      {
+        id: 'boss_moryak', name: 'Моряк', title: 'Смотрящий Порта', dk: 4, dist: 402, wet: 1,
+        mechanic: 'wet_grip', mechanicDesc: 'Мокрый бетон Доков: перегазовка губит старт, решает плавный зацеп.',
+        accent: '#4a90d9', rewardCash: 280000, rewardRep: 110, rewardTag: 'Долг Саньки закрыт',
+        intro: 'Твой кент задолжал докам. Выиграешь на мокром бетоне — спишем долг и заберёшь кассу.',
+        onWin: 'Чисто сработано! Передай Саньке, что мы в расчёте.',
+        onLose: 'Поплыл на лужах! Здесь нужна мягкая подвеска и холодная голова.'
+      },
+      {
+        id: 'boss_sneg', name: 'Снежный Барс', title: 'Призрак Перевала', dk: 2, dist: 402, wet: 1,
+        mechanic: 'cold_precision', mechanicDesc: 'Холодный асфальт и идеальные переключения без единого промаха.',
+        accent: '#7aa7d9', rewardCash: 520000, rewardRep: 160, rewardTag: 'Знак Перевала',
+        intro: 'Здесь не греют резину — здесь чувствуют сцепление кончиками пальцев.',
+        onWin: 'Ты поймал ритм дороги. Перевал признаёт тебя.',
+        onLose: 'Слишком много суеты на старте. Успокой правую ногу.'
+      },
+      {
+        id: 'boss_voron', name: 'Ворон', title: 'Глава Синдиката', dk: 6, dist: 804, wet: 0,
+        mechanic: 'long_804_king', mechanicDesc: 'Длинная трасса 804м: максималка, длинная главная пара и расчёт овербуста.',
+        accent: '#b83242', rewardCash: 1500000, rewardRep: 320, rewardTag: 'Корона Города',
+        intro: 'Ты прошёл путь от однушки до Элитного района. Но на 804 метрах король здесь один.',
+        onWin: 'Город твой. Ты реально поднялся с самого низа и сломал систему.',
+        onLose: 'Красивая история, но на вершине нет места вторым.'
+      }
+    ],
+
     CLIENT_ORDERS: [
       { id: 'co_drift_dark', client: 'Артём «Боком»', car: 'Nissan 350Z', task: 'Жёсткая подвеска (8+), шины ур.3+.', req: { stiffMin: 8, tireLv: 3 }, pay: 28000, rep: 18 },
       { id: 'co_sleeper',    client: 'Виктор из Промзоны', car: 'Слипер', task: 'Мотор ур.5+, без спойлера, сток диски.', req: { engLv: 5, noWing: true, stockRim: true }, pay: 36000, rep: 24 },
@@ -204,23 +429,23 @@
       { id: 'co_vip_clean',  client: 'Инвестор Сити', car: 'Ferrari 812', task: 'Установлен винил, шины и турбина 95%+.', req: { vinyl: true, fullMaint: true }, pay: 95000, rep: 45 }
     ],
     MEETUPS: [
-      { id: 'mt_embank', name: 'Сходка у Порта',     dk: 3, minPi: 180, pot: 45000,  reward: 'Банк $45K', desc: 'Ночная дуэль на банк.' },
+      { id: 'mt_embank', name: 'Сходка у Порта',      dk: 3, minPi: 180, pot: 45000,  reward: 'Банк $45K', desc: 'Ночная дуэль на банк.' },
       { id: 'mt_air',    name: 'Ночная Взлётка 804м', dk: 7, minPi: 420, pot: 140000, reward: 'Банк $140K', desc: 'Заезд на максимальную скорость.' },
       { id: 'mt_under',  name: 'Закрытый клуб',       dk: 4, minPi: 750, pot: 380000, reward: 'Банк $380K', desc: 'Элитная сходка с риском облавы.' }
     ],
     STEALTH_CFG: { engineOffCoolMul: 2.8, shadowZoneCoolMul: 3.2 },
     WEATHER_TRAPS: [
-      { id: 'w_clear',  name: 'Сухой асфальт',      gripMul: 1.00, bonusMul: 1.00 },
-      { id: 'w_rain',   name: 'Ливень',             gripMul: 0.82, bonusMul: 1.30 },
-      { id: 'w_ice',    name: 'Гололёд',            gripMul: 0.72, bonusMul: 1.45 },
-      { id: 'w_fog',    name: 'Густой туман',       gripMul: 0.94, bonusMul: 1.25 }
+      { id: 'w_clear',  name: 'Сухой асфальт', gripMul: 1.00, bonusMul: 1.00 },
+      { id: 'w_rain',   name: 'Ливень',        gripMul: 0.82, bonusMul: 1.30 },
+      { id: 'w_ice',    name: 'Гололёд',       gripMul: 0.72, bonusMul: 1.45 },
+      { id: 'w_fog',    name: 'Густой туман',  gripMul: 0.94, bonusMul: 1.25 }
     ],
     STREET_DUEL_CFG: { dist: 280, minBet: 2500, maxBet: 75000, cooldownSec: 20 },
     SEASON_CONTRACTS: [
-      { id: 'sc_0', dk: 0, title: 'Хозяин Центра',      goals: { drag: 3, jobs: 2 }, prize: 65000,  rewardTag: 'Скидка 15% на свапы' },
-      { id: 'sc_1', dk: 1, title: 'Железо Промзоны',    goals: { drag: 4, jobs: 3 }, prize: 110000, rewardTag: 'Деталь со свалки' },
-      { id: 'sc_3', dk: 3, title: 'Контрабандист Доков',goals: { drag: 5, jobs: 3 }, prize: 220000, rewardTag: 'Контейнер Порта' },
-      { id: 'sc_6', dk: 6, title: 'Тень Бизнес-Сити',   goals: { drag: 6, jobs: 4 }, prize: 650000, rewardTag: 'Эксклюзивный винил' }
+      { id: 'sc_0', dk: 0, title: 'Хозяин Центра',       goals: { drag: 3, jobs: 2 }, prize: 65000,  rewardTag: 'Скидка 15% на свапы' },
+      { id: 'sc_1', dk: 1, title: 'Железо Промзоны',     goals: { drag: 4, jobs: 3 }, prize: 110000, rewardTag: 'Деталь со свалки' },
+      { id: 'sc_3', dk: 3, title: 'Контрабандист Доков', goals: { drag: 5, jobs: 3 }, prize: 220000, rewardTag: 'Контейнер Порта' },
+      { id: 'sc_6', dk: 6, title: 'Тень Бизнес-Сити',    goals: { drag: 6, jobs: 4 }, prize: 650000, rewardTag: 'Эксклюзивный винил' }
     ],
     TELEMETRY_CFG: { idealShiftLow: 0.84, idealShiftHigh: 0.97 },
     HEIST_TARGETS: [
@@ -248,12 +473,12 @@
     ],
     PAWN_CFG: { loanRatio: 0.60, interestRatio: 0.15, durationHours: 24 },
     SURFACE_META: {
-      'асфальт':           { idealStiff: [6, 9], idealFd: [3.6, 4.1], bonus: 1.05, hint: 'Подвеска 6–9, пара 3.6–4.1' },
-      'клейкий стрип':     { idealStiff: [8, 10], idealFd: [3.9, 4.5], bonus: 1.08, hint: 'Подвеска 8–10, пара 3.9–4.5' },
-      'влажный асфальт':   { idealStiff: [3, 6], idealFd: [3.1, 3.6], bonus: 1.07, hint: 'Подвеска 3–6, пара 3.1–3.6' },
-      'бетон/лужи':        { idealStiff: [3, 6], idealFd: [3.1, 3.6], bonus: 1.07, hint: 'Подвеска 3–6, длинная пара' },
-      'бетон/кочки':       { idealStiff: [2, 5], idealFd: [3.4, 3.9], bonus: 1.08, hint: 'Подвеска 2–5 против кочек' },
-      'снег/лёд':          { idealStiff: [1, 4], idealFd: [2.9, 3.4], bonus: 1.10, hint: 'Подвеска 1–4, пара 2.9–3.4' }
+      'асфальт':         { idealStiff: [6, 9], idealFd: [3.6, 4.1], bonus: 1.05, hint: 'Подвеска 6–9, пара 3.6–4.1' },
+      'клейкий стрип':   { idealStiff: [8, 10], idealFd: [3.9, 4.5], bonus: 1.08, hint: 'Подвеска 8–10, пара 3.9–4.5' },
+      'влажный асфальт': { idealStiff: [3, 6], idealFd: [3.1, 3.6], bonus: 1.07, hint: 'Подвеска 3–6, пара 3.1–3.6' },
+      'бетон/лужи':      { idealStiff: [3, 6], idealFd: [3.1, 3.6], bonus: 1.07, hint: 'Подвеска 3–6, длинная пара' },
+      'бетон/кочки':     { idealStiff: [2, 5], idealFd: [3.4, 3.9], bonus: 1.08, hint: 'Подвеска 2–5 против кочек' },
+      'снег/лёд':        { idealStiff: [1, 4], idealFd: [2.9, 3.4], bonus: 1.10, hint: 'Подвеска 1–4, пара 2.9–3.4' }
     },
     SERIAL_PARTS: [
       { id: 'sp_garrett', name: 'Турбина Garrett-X',     u: 1, maxEdition: 10, bonusPct: 4, pr: 240000, col: '#e8ba4a' },
@@ -266,8 +491,8 @@
       { id: 'vip_banker',  title: 'VIP-Эскорт: Банкир',    dk: 6, armor: 100, ambushes: 3, pay: 115000 }
     ],
     TRUST_TUNE: { cost: 45000, successChance: 0.65, rebuildCost: 65000 },
-    UG_HYPER_UPGRADE: { cost: 4500000000, addHp: 500, name: 'Подпольный форсаж +500 л.с.' },
-    MULTI_CASE_MAX: 5,
+    UG_HYPER_UPGRADE: { baseCost: 2400000, addHp: 500, unlimited: true, name: 'Подпольный форсаж +500 л.с.' },
+    MULTI_CASE_MAX: 1, // Кейсы открываются строго по одному с анимацией
     CONVOY_CFG: { truckHp: 100, cashLoot: 140000, caseId: 2 },
     PURGE_CFG: { everyHours: 4, durationMin: 20 },
     SLEEPER_MODS: [
