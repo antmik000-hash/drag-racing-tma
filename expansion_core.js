@@ -59,7 +59,13 @@
     const st = document.createElement('style');
     st.id = 'ndExpCoreCss';
     st.textContent = `
-      .exp-race-hud{display:flex;flex-direction:column;gap:4px;padding:5px 8px;border-radius:8px;background:#0d1018;border:1px solid #262e42;margin-bottom:4px}
+      /* Жёсткая стабилизация кнопок и мультитача в драге (ничего не смещается и не теряет касания!) */
+      #racePanel, #racePanel .race-bar, #racePanel .ctl3, #racePanel .ctl3 .mid, #racePanel .ctl3 button{
+        touch-action:none!important;user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important;box-sizing:border-box;
+      }
+      #racePanel .ctl3 .mid{display:flex!important;flex-direction:column!important;gap:5px!important;justify-content:stretch!important}
+      #racePanel .ctl3 .mid button{flex:1 1 0!important;min-height:0!important;margin:0!important}
+      .exp-race-hud{display:flex;flex-direction:column;justify-content:center;gap:4px;height:42px;min-height:42px;max-height:42px;overflow:hidden;padding:4px 8px;border-radius:8px;background:#0d1018;border:1px solid #262e42;margin-bottom:4px;contain:layout style}
       .exp-stat-strip{display:flex;justify-content:space-between;align-items:center;font-family:"JetBrains Mono",monospace;font-size:10px;color:#aeb7cc}
       .exp-stat-strip b{color:#f0f4fc}
       .exp-ob-row{display:flex;align-items:center;gap:8px}
@@ -100,8 +106,10 @@
       .exp-hud-selected{outline:2.5px solid #38e89b!important;box-shadow:0 0 20px rgba(56,232,155,.8)!important}
       /* Карточка соперника до и после драга (имя, аватар, стиль, реплика) */
       .exp-rival-pre{
-        display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;
-        background:rgba(14,18,28,.95);border:1px solid #303a52;margin-bottom:5px;
+        position:fixed;left:10px;right:10px;top:calc(52px + env(safe-area-inset-top, 0px));z-index:95;
+        display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:10px;
+        background:rgba(14,18,28,.94);border:1px solid #303a52;pointer-events:none;
+        box-shadow:0 8px 22px rgba(0,0,0,.65);
         transition:opacity .35s ease,transform .35s ease
       }
       .exp-rival-pre.fade{opacity:0;transform:translateY(-6px);pointer-events:none}
@@ -551,27 +559,60 @@
     updateLiveDragHud(R, tele);
   }
 
+  let _lastDragHudMs = 0;
   function updateLiveDragHud(R, tele) {
     const hud = document.getElementById('expRaceHud');
     if (!hud || R.ph === 'finish') return;
+
+    const nowMs = performance.now();
+    if (nowMs - _lastDragHudMs < 85) return; // макс ~12 обновлений/сек — 0 лагов и 0 дёрганий layout!
+    _lastDragHudMs = nowMs;
+
+    if (!hud._refs) {
+      hud.innerHTML = `
+        <div class="exp-stat-strip">
+          <span><b data-r="kmh">0</b> км/ч</span>
+          <span>0-100: <b data-r="t100">—</b></span>
+          <span data-r="gapW"><b data-r="gap">0.0м</b></span>
+          <span data-r="tier"></span>
+        </div>
+        <div class="exp-ob-row">
+          <span class="mono" style="font-size:9px" data-r="obTxt">ОВЕРБУСТ 0%</span>
+          <div class="exp-ob-track"><div data-r="obBar" style="width:0%"></div></div>
+        </div>`;
+      hud._refs = {
+        kmh: hud.querySelector('[data-r="kmh"]'),
+        t100: hud.querySelector('[data-r="t100"]'),
+        gapW: hud.querySelector('[data-r="gapW"]'),
+        gap: hud.querySelector('[data-r="gap"]'),
+        tier: hud.querySelector('[data-r="tier"]'),
+        obTxt: hud.querySelector('[data-r="obTxt"]'),
+        obBar: hud.querySelector('[data-r="obBar"]')
+      };
+    }
+
+    const rf = hud._refs;
     const kmh = Math.round(Math.max(0, (R.me?.v || 0) * 3.6));
     const gapM = R.ta ? 0 : ((R.me?.x || 0) - (R.ai?.x || 0));
-    const gapStr = R.ta ? `${R.D}м` : `${gapM >= 0 ? '+' : ''}${gapM.toFixed(1)}м`;
-    const t100Str = tele.t100 ? tele.t100.toFixed(2) + 'с' : '—';
     const heatPct = Math.round(Math.min(100, EXP_RT.obHeat * 100));
     const barCol = EXP_RT.obBlown ? '#666' : (heatPct >= 80 ? '#e03e4a' : (heatPct >= 45 ? '#ebb434' : '#4aa3f0'));
 
-    hud.innerHTML = `
-      <div class="exp-stat-strip">
-        <span><b>${kmh}</b> км/ч</span>
-        <span>0-100: <b>${t100Str}</b></span>
-        <span style="color:${gapM >= 0 ? '#6ee0a0' : '#ff6b78'}"><b>${gapStr}</b></span>
-        <span style="color:${EXP_RT.aiObActive ? '#ff5268' : '#d99a38'}">${EXP_RT.aiObActive ? 'ИИ BOOST!' : EXP_RT.aiTier}</span>
-      </div>
-      <div class="exp-ob-row">
-        <span class="mono" style="font-size:9px;color:${EXP_RT.obBlown ? '#e05252' : '#cfd6e4'}">${EXP_RT.obBlown ? 'ТУРБИНА ПРОБИТА' : 'ОВЕРБУСТ ' + heatPct + '%'}</span>
-        <div class="exp-ob-track"><div style="width:${heatPct}%;background:${barCol}"></div></div>
-      </div>`;
+    if (rf.kmh) rf.kmh.textContent = String(kmh);
+    if (rf.t100) rf.t100.textContent = tele.t100 ? tele.t100.toFixed(2) + 'с' : '—';
+    if (rf.gap) rf.gap.textContent = R.ta ? `${R.D}м` : `${gapM >= 0 ? '+' : ''}${gapM.toFixed(1)}м`;
+    if (rf.gapW) rf.gapW.style.color = gapM >= 0 ? '#6ee0a0' : '#ff6b78';
+    if (rf.tier) {
+      rf.tier.textContent = EXP_RT.aiObActive ? 'ИИ BOOST!' : EXP_RT.aiTier;
+      rf.tier.style.color = EXP_RT.aiObActive ? '#ff5268' : '#d99a38';
+    }
+    if (rf.obTxt) {
+      rf.obTxt.textContent = EXP_RT.obBlown ? 'ТУРБИНА ПРОБИТА' : 'ОВЕРБУСТ ' + heatPct + '%';
+      rf.obTxt.style.color = EXP_RT.obBlown ? '#e05252' : '#cfd6e4';
+    }
+    if (rf.obBar) {
+      rf.obBar.style.width = heatPct + '%';
+      rf.obBar.style.background = barCol;
+    }
 
     const preEl = document.getElementById('expRivalPre');
     if (preEl) {
@@ -625,17 +666,22 @@
         btn.id = 'btnOverboost';
         btn.className = 'b exp-ob-btn';
         btn.textContent = 'BOOST';
-        btn.addEventListener('pointerdown', e => {
+        const pressOb = e => {
           e.preventDefault();
-          try { btn.setPointerCapture(e.pointerId); } catch {}
+          e.stopPropagation();
+          if (e.pointerId != null) { try { btn.setPointerCapture(e.pointerId); } catch {} }
           if (!EXP_RT.obBlown && ND.RT?.R?.ph === 'go') {
+            if (!EXP_RT.obHeld) {
+              window.NDAudio?.init?.();
+              window.NDAudio?.beep?.(640, 0.04, 'triangle', 0.05);
+            }
             EXP_RT.obHeld = true;
-            window.NDAudio?.init?.();
-            window.NDAudio?.beep?.(640, 0.04, 'triangle', 0.05);
           }
-        });
-        const rel = () => { EXP_RT.obHeld = false; };
-        ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => btn.addEventListener(ev, rel));
+        };
+        const relOb = e => { if (e && e.cancelable) e.preventDefault(); EXP_RT.obHeld = false; };
+        btn.addEventListener('pointerdown', pressOb, { passive: false });
+        btn.addEventListener('touchstart', pressOb, { passive: false });
+        ['pointerup', 'pointercancel', 'lostpointercapture', 'touchend', 'touchcancel'].forEach(ev => btn.addEventListener(ev, relOb, { passive: false }));
         mid.appendChild(btn);
       }
       return;
@@ -704,6 +750,10 @@
     const btns = card.querySelector('.grid2, .b.go');
     if (btns) card.insertBefore(box, btns);
     else card.appendChild(box);
+
+    document.getElementById('expRivalPre')?.remove();
+    window.NDStory?.onRaceFinishCheck?.();
+    window.NDStory?.injectFinishStoryButton?.();
   }
 
   // =========================================================================
@@ -1170,7 +1220,6 @@
       document.getElementById('expCitySide')?.classList.add('hidden');
       return;
     }
-    if (EXP_RT.fxCv) EXP_RT.fxCv.style.display = 'block';
     if (EXP_RT.duelCooldown > 0) EXP_RT.duelCooldown = Math.max(0, EXP_RT.duelCooldown - dt);
 
     const wList = getExp().WEATHER_TRAPS || [{ id: 'w_clear', name: 'Ясно' }];
@@ -1184,21 +1233,27 @@
     }
 
     const cv = EXP_RT.fxCv, g = EXP_RT.fxCtx;
-    if (cv && g) {
-      const rw = window.innerWidth, rh = window.innerHeight;
-      if (cv.width !== rw || cv.height !== rh) { cv.width = rw; cv.height = rh; }
-      g.clearRect(0, 0, rw, rh);
-      if (wObj.id === 'w_rain') {
-        g.strokeStyle = 'rgba(155,195,235,0.24)'; g.lineWidth = 1.2; g.beginPath();
-        for (const r of EXP_RT.rainDrops) {
-          r.y += dt * r.sp * 1.4; r.x -= dt * 0.15;
-          if (r.y > 1) { r.y = -0.05; r.x = Math.random(); }
-          if (r.x < 0) r.x += 1;
-          g.moveTo(r.x * rw, r.y * rh); g.lineTo(r.x * rw - 3, r.y * rh + r.l);
+    const needFx = wObj.id === 'w_rain' || EXP_RT.stealthOff;
+    if (cv) {
+      if (!needFx) {
+        if (cv.style.display !== 'none') cv.style.display = 'none';
+      } else if (g) {
+        if (cv.style.display !== 'block') cv.style.display = 'block';
+        const rw = Math.round(window.innerWidth * 0.65), rh = Math.round(window.innerHeight * 0.65);
+        if (cv.width !== rw || cv.height !== rh) { cv.width = rw; cv.height = rh; }
+        g.clearRect(0, 0, rw, rh);
+        if (wObj.id === 'w_rain') {
+          g.strokeStyle = 'rgba(155,195,235,0.24)'; g.lineWidth = 1.2; g.beginPath();
+          for (const r of EXP_RT.rainDrops) {
+            r.y += dt * r.sp * 1.4; r.x -= dt * 0.15;
+            if (r.y > 1) { r.y = -0.05; r.x = Math.random(); }
+            if (r.x < 0) r.x += 1;
+            g.moveTo(r.x * rw, r.y * rh); g.lineTo(r.x * rw - 3, r.y * rh + r.l);
+          }
+          g.stroke();
         }
-        g.stroke();
+        if (EXP_RT.stealthOff) { g.fillStyle = 'rgba(5,8,14,0.32)'; g.fillRect(0, 0, rw, rh); }
       }
-      if (EXP_RT.stealthOff) { g.fillStyle = 'rgba(5,8,14,0.32)'; g.fillRect(0, 0, rw, rh); }
     }
 
     if (now - lastCityTick > 350) { lastCityTick = now; renderCityUi(); }
@@ -1372,7 +1427,8 @@
     bind1v1RaceWatchdog();
     ensureDriftCfgButton();
     const _sbClean = document.getElementById('sheetBody');
-    if (_sbClean) new MutationObserver(() => { cleanCustomCarThumbs(); enforceBrowserOnlyCases(); }).observe(_sbClean, { childList: true, subtree: true });
+    let _sbTimer = 0;
+    if (_sbClean) new MutationObserver(() => { if (_sbTimer) return; _sbTimer = setTimeout(() => { _sbTimer = 0; cleanCustomCarThumbs(); enforceBrowserOnlyCases(); }, 70); }).observe(_sbClean, { childList: true, subtree: true });
     cleanCustomCarThumbs();
     window.NDExpCore = {
       state: EXP_RT,
