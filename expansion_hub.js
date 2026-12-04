@@ -1038,8 +1038,7 @@
   }
 
   function ensurePhoneDom() {
-    const _hs0 = getHomeState();
-    document.body.classList.toggle('nd-clean-hud', !!(_hs0?.hm?.atHome || _hs0?.hm?.inDistrict));
+    document.body.classList.add('nd-clean-hud');
 
     if (!document.getElementById('ndPhoneSvgDefs')) {
       const wrap = document.createElement('div');
@@ -2442,16 +2441,47 @@
   // =========================================================================
   // 10. СТРОГИЙ ЗАПРЕТ КЕЙСОВ ВНЕ БРАУЗЕРА И МАССОВОГО ОТКРЫТИЯ x5
   // =========================================================================
+  let _supScheduled = false;
   function suppressLegacyShowroomCases() {
-    const sb = document.getElementById('sheetBody');
-    if (!sb) return;
-    sb.querySelectorAll('button').forEach(b => {
-      const txt = (b.textContent || '').toLowerCase();
-      if (/(×|x|х)\s*5|5\s*кейс|открыть\s*5/.test(txt)) b.style.display = 'none';
-      if ((window.ND?.RT?.sheet === 'shop' || window.ND?.RT?.sheet === 'cases') && /кейс/.test(txt)) b.style.display = 'none';
+    if (_supScheduled) return;
+    _supScheduled = true;
+    requestAnimationFrame(() => {
+      _supScheduled = false;
+      const sb = document.getElementById('sheetBody');
+      if (!sb) return;
+      const sh = window.ND?.RT?.sheet || '';
+
+      // 1. В окне Боссов полностью убираем старый сюжет («СЮЖЕТ (29/42)») и оставляем только 30 Боссов!
+      if (sh === 'boss' || sh === 'story' || /чёрный список|сюжет/i.test(document.getElementById('sheetTitle')?.textContent || '')) {
+        const stTitle = document.getElementById('sheetTitle');
+        if (stTitle && /сюжет/i.test(stTitle.textContent || '')) stTitle.textContent = 'ЧЁРНЫЙ СПИСОК БОССОВ';
+        let bossTabBtn = null, storyTabActive = false;
+        sb.querySelectorAll('button').forEach(b => {
+          const txt = (b.textContent || '').trim().toLowerCase();
+          if (/^сюжет\s*\(/.test(txt) || txt === 'сюжет' || txt.includes('продолжить сюжет')) {
+            if (b.classList.contains('on') || b.classList.contains('active') || b.classList.contains('go')) storyTabActive = true;
+            b.style.display = 'none';
+          }
+          if (/30\s*боссов|боссов\s*\(/.test(txt)) {
+            bossTabBtn = b;
+            b.style.width = '100%';
+            b.style.flex = '1';
+          }
+        });
+        if (storyTabActive && bossTabBtn && !bossTabBtn.classList.contains('on')) {
+          bossTabBtn.click();
+        }
+      }
+
+      // 2. Убираем массовое открытие x5 и старые кейсы вне Браузера
+      sb.querySelectorAll('button').forEach(b => {
+        const txt = (b.textContent || '').toLowerCase();
+        if (/(×|x|х)\s*5|5\s*кейс|открыть\s*5/.test(txt)) b.style.display = 'none';
+        if ((sh === 'shop' || sh === 'cases') && /кейс/.test(txt)) b.style.display = 'none';
+      });
+      const oldSingle = document.getElementById('expSingleCaseBox');
+      if (oldSingle) oldSingle.remove();
     });
-    const oldSingle = document.getElementById('expSingleCaseBox');
-    if (oldSingle) oldSingle.remove();
   }
 
   function install() {
@@ -2479,7 +2509,7 @@
 
     if (!window.NDHomeScene && !document.querySelector('script[src*="home_scene.js"]')) {
       const sc = document.createElement('script');
-      sc.src = './home_scene.js?v=41';
+      sc.src = './home_scene.js?v=42';
       document.body.appendChild(sc);
     }
 
@@ -2497,8 +2527,8 @@
         st.hm.atHome = mode === 'home';
         st.hm.inDistrict = mode === 'district';
         ND.save();
-        // На старой 2D глобальной карте ('global') убираем nd-clean-hud, чтобы родная 2D-карта и кнопки работали!
-        document.body.classList.toggle('nd-clean-hud', mode !== 'global');
+        // Старая нижняя панель #nav скрыта везде (Боссы, Сюжет и Дом вынесены в чистую верхнюю панель на 2D-карте)
+        document.body.classList.add('nd-clean-hud');
         updateEdgeVisibility();
         if (mode === 'home') {
           window.NDWorldMap?.hide?.();
@@ -2524,7 +2554,7 @@
             st.hm.atHome = false;
             st.hm.inDistrict = false;
             ND.save();
-            document.body.classList.remove('nd-clean-hud');
+            document.body.classList.add('nd-clean-hud');
             updateEdgeVisibility();
             window.NDHomeScene?.hide?.();
             window.NDStory?.updateGlobalMapStoryBar?.();
