@@ -1467,6 +1467,7 @@
   }
 
   function step(dt) {
+    if (window.__ND_UG_OPEN) return;
     const ND = window.ND; if (!ND) return;
     const RT = ND.RT, S = ND.S, c = RT.C; if (!c) return;
     const jy = RT.jy, K = RT.K;
