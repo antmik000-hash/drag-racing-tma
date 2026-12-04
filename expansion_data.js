@@ -138,19 +138,40 @@
   }
   D.ORD.sort((a, b) => (D.CARS[a]?.pr || 0) - (D.CARS[b]?.pr || 0));
 
+  function resolveUgBonusHp(u) {
+    if (!u) return 0;
+    if (typeof u._ugBonusHp === 'number') return u._ugBonusHp;
+    const stMap = window.ND?.S?.st;
+    if (stMap && typeof stMap === 'object') {
+      for (const k in stMap) {
+        const q = stMap[k];
+        if (q && q.u === u) {
+          const val = Math.max(0, Number(q.ugBonusHp) || 0);
+          try { Object.defineProperty(u, '_ugBonusHp', { value: val, writable: true, enumerable: false, configurable: true }); } catch {}
+          return val;
+        }
+      }
+    }
+    return 0;
+  }
+
   const origCalcHp = D.calcRealisticHp;
   D.calcRealisticHp = (baseHp, u, swapId = 0, cls = 'D', turboHp = 100) => {
+    const ugAdd = resolveUgBonusHp(u);
     const isPhantom = baseHp >= 3000;
+    let baseRes;
     if (!isPhantom && typeof origCalcHp === 'function') {
-      return origCalcHp(baseHp, u, swapId, cls, turboHp);
+      baseRes = origCalcHp(baseHp, u, swapId, cls, turboHp);
+    } else {
+      const sw = (D.ENGINE_SWAPS || [])[swapId] || { addHp: 0 };
+      const lvEng = u?.[0] || 0;
+      const lvTrb = u?.[1] || 0;
+      const tbHealth = Math.max(0.65, Math.min(1, (turboHp ?? 100) / 100));
+      const raw = (baseHp + (sw.addHp || 0)) * (1 + 0.032 * lvEng + 0.036 * lvTrb * tbHealth);
+      const cap = isPhantom ? 5600 : Math.max(Math.round(baseHp * 1.48), (D.CLASS_HP_CAP?.[cls] || 650));
+      baseRes = Math.round(Math.min(cap, raw));
     }
-    const sw = (D.ENGINE_SWAPS || [])[swapId] || { addHp: 0 };
-    const lvEng = u?.[0] || 0;
-    const lvTrb = u?.[1] || 0;
-    const tbHealth = Math.max(0.65, Math.min(1, (turboHp ?? 100) / 100));
-    const raw = (baseHp + (sw.addHp || 0)) * (1 + 0.032 * lvEng + 0.036 * lvTrb * tbHealth);
-    const cap = isPhantom ? 5600 : Math.max(Math.round(baseHp * 1.48), (D.CLASS_HP_CAP?.[cls] || 650));
-    return Math.round(Math.min(cap, raw));
+    return Math.round(baseRes + ugAdd);
   };
 
   const WHEEL_FIX_PATTERNS = [
@@ -245,6 +266,8 @@
       { id: 'vip_banker',  title: 'VIP-Эскорт: Банкир',    dk: 6, armor: 100, ambushes: 3, pay: 115000 }
     ],
     TRUST_TUNE: { cost: 45000, successChance: 0.65, rebuildCost: 65000 },
+    UG_HYPER_UPGRADE: { cost: 4500000000, addHp: 500, name: 'Подпольный форсаж +500 л.с.' },
+    MULTI_CASE_MAX: 5,
     CONVOY_CFG: { truckHp: 100, cashLoot: 140000, caseId: 2 },
     PURGE_CFG: { everyHours: 4, durationMin: 20 },
     SLEEPER_MODS: [
