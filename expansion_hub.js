@@ -7,7 +7,11 @@
   function getND() { return window.ND; }
   function getExp() { return window.NDData?.EXP || {}; }
   function getCars() { return window.NDData?.CARS || []; }
-  function getDist(dk) { return window.NDData?.DIST?.[dk] || window.NDData?.DIST?.[0] || { n: 'Центр', col: '#c93446' }; }
+  function getDist(dk) {
+    const list = window.NDData?.DIST || [];
+    const idx = Math.max(0, Math.min(Math.max(0, list.length - 1), Number(dk) || 0));
+    return list[idx] || { n: 'Центр', col: '#c93446' };
+  }
 
   function injectStyles() {
     if (document.getElementById('ndExpHubCss')) return;
@@ -75,7 +79,6 @@
     getND()?.save();
   }
 
-  // ===== ОФФЛАЙН-ТОП + ФИКС МАШИНЫ НА МАКС Л.С. =====
   function syncOfflineLeaderboard() {
     const ost = window.NDOnline?.state, ND = getND();
     if (!ost || !ND) return;
@@ -101,7 +104,6 @@
     (ost.leaderboard?.byWealth || []).forEach(ingest);
     (ost.leaderboard?.byHp || []).forEach(ingest);
 
-    // Точный расчёт сильнейшей машины игрока (исправляет баг «3400 л.с. / Lancer 300 л.с.»)
     const cars = getCars();
     let myMaxHp = 0, myTopCar = ND.S.cur, myWorth = Math.max(0, Math.round(ND.S.cash || 0));
     Object.keys(ND.S.o || {}).forEach(k => {
@@ -126,7 +128,6 @@
     };
   }
 
-  // ===== УПРАВЛЕНИЕ ВИДИМОСТЬЮ КНОПКИ (СТРОГО ТОЛЬКО НА ГОЛОЙ КАРТЕ) =====
   function updateFabVisibility() {
     const fab = document.getElementById('hubFab');
     if (!fab) return;
@@ -135,7 +136,6 @@
     fab.classList.toggle('hidden', !onBareMap);
   }
 
-  // Встраиваем компактные точки входа прямо в родные вкладки (Гараж / Заказы / Онлайн)
   function decorateActiveSheet() {
     const ND = getND(), body = document.getElementById('sheetBody');
     if (!ND || !body || body.querySelector('.hub-inline-card')) return;
