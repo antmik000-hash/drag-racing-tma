@@ -1,3 +1,4 @@
+// v28
 (() => {
   'use strict';
 
@@ -5,9 +6,36 @@
     obHeld: false, obHeat: 0, obBlown: false, obWarnT: 0,
     bogT: 0, aiObActive: false, aiObDone: false, aiObLeft: 0, aiTier: 'УЛИЧНЫЙ', aiPace: 1.0,
     raceRef: null, tele: null, lastGear: 1,
+    // Запись заезда игрока и воспроизведение записи (призрака) владельца территории
+    recSamples: [], recNextT: 0, recDone: false, recFinishT: 0,
+    pendingGhost: null, activeGhost: null,
     weatherIdx: 0, weatherNextAt: 0, stealthOff: false, duelCooldown: 0,
     fxCv: null, fxCtx: null, rainDrops: []
   };
+
+  function sampleGhostAt(samples, tSec) {
+    if (!Array.isArray(samples) || samples.length < 2) return null;
+    const t100 = Math.max(0, tSec * 100);
+    const last = samples[samples.length - 1];
+    if (t100 >= last[0]) {
+      const extraSec = (t100 - last[0]) / 100;
+      const v = Math.max(0, last[2] / 10);
+      return { x: last[1] / 10 + v * extraSec, v, flags: last[3] || 0 };
+    }
+    let lo = 0, hi = samples.length - 1;
+    while (lo < hi - 1) {
+      const mid = (lo + hi) >> 1;
+      if (samples[mid][0] <= t100) lo = mid; else hi = mid;
+    }
+    const a = samples[lo], b = samples[hi];
+    const span = Math.max(1, b[0] - a[0]);
+    const f = Math.max(0, Math.min(1, (t100 - a[0]) / span));
+    return {
+      x: (a[1] + (b[1] - a[1]) * f) / 10,
+      v: (a[2] + (b[2] - a[2]) * f) / 10,
+      flags: a[3] || 0
+    };
+  }
 
   function getExp() { return window.NDData?.EXP || {}; }
   function getDist(dk) {
@@ -46,24 +74,25 @@
       .tele-chip.early{border:1px solid #a87b2d;color:#ebb434}
       .tele-chip.late{border:1px solid #a8323f;color:#ff7a85}
       .exp-tele-tip{font-size:10px;line-height:1.35;color:#c4cde0;border-top:1px solid #20283a;padding-top:4px}
-      .exp-city-side{position:fixed;left:8px;top:292px;z-index:26;display:flex;flex-direction:column;gap:6px}
+      .exp-city-side{position:fixed;left:8px;top:276px;z-index:48;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
       .exp-city-side.hidden{display:none!important}
-      .exp-city-side button{width:58px;padding:6px 3px;border-radius:10px;background:rgba(14,18,28,.92);border:1px solid #2c354c;color:#dbe2f0;font-family:"JetBrains Mono",monospace;font-size:8.2px;font-weight:700;cursor:pointer;text-align:center;line-height:1.15}
+      .exp-city-side button{width:60px;padding:6px 3px;border-radius:10px;background:rgba(14,18,28,.94);border:1px solid #2c354c;color:#dbe2f0;font-family:"JetBrains Mono",monospace;font-size:8.2px;font-weight:700;cursor:pointer;text-align:center;line-height:1.15;pointer-events:auto}
       .exp-city-side button.on{border-color:#d99a38;color:#ebb434;background:rgba(36,26,14,.94)}
       .exp-city-side button.crim{border-color:#9e2634;color:#ffb8bf;background:rgba(38,14,19,.94)}
       .exp-city-side button.ws{border-color:#e11d48;color:#fecdd3;background:rgba(36,12,20,.94)}
-      .exp-city-side button.cfg{border-color:#475569;color:#cbd5e1;background:rgba(15,20,30,.92)}
-      .exp-drift-cfg{position:fixed;left:8px;top:178px;z-index:28;padding:6px 8px;border-radius:9px;background:rgba(14,18,28,.92);border:1px solid #475569;color:#e2e8f0;font-family:"JetBrains Mono",monospace;font-size:9px;font-weight:700;cursor:pointer}
+      .exp-city-side button.cfg{border-color:#f59e0b;color:#fde68a;background:rgba(28,22,12,.94)}
+      .exp-drift-cfg{position:fixed;left:8px;top:178px;z-index:48;padding:6px 9px;border-radius:9px;background:rgba(24,20,12,.94);border:1px solid #f59e0b;color:#fde68a;font-family:"JetBrains Mono",monospace;font-size:9px;font-weight:700;cursor:pointer;pointer-events:auto}
       .exp-drift-cfg.hidden{display:none!important}
-      .exp-hud-ed-bar{position:fixed;left:8px;right:8px;top:52px;z-index:120;padding:8px 10px;border-radius:10px;background:rgba(10,14,22,.96);border:1.5px solid #f59e0b;box-shadow:0 8px 26px rgba(0,0,0,.78);display:flex;flex-direction:column;gap:6px}
+      body.exp-hud-editing{touch-action:none!important;overscroll-behavior:none!important;user-select:none!important}
+      .exp-hud-ed-bar{position:fixed;left:8px;right:8px;top:52px;z-index:130;padding:8px 10px;border-radius:10px;background:rgba(10,14,22,.97);border:1.5px solid #f59e0b;box-shadow:0 8px 26px rgba(0,0,0,.82);display:flex;flex-direction:column;gap:6px;pointer-events:auto}
       .exp-hud-ed-bar.hidden{display:none!important}
       .exp-hud-ed-row{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
       .exp-hud-ed-bar b{font-size:10px;color:#fde68a;font-family:"JetBrains Mono",monospace}
-      .exp-hud-ed-bar .eb{padding:5px 8px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-family:"JetBrains Mono",monospace;font-size:9.5px;font-weight:700;cursor:pointer}
+      .exp-hud-ed-bar .eb{padding:6px 9px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-family:"JetBrains Mono",monospace;font-size:9.5px;font-weight:700;cursor:pointer}
       .exp-hud-ed-bar .eb.ok{background:#15803d;border-color:#22c55e}
       .exp-hud-ed-bar .eb.rst{background:#7f1d1d;border-color:#ef4444}
-      .exp-hud-editable{outline:2px dashed #f59e0b!important;outline-offset:2px;box-shadow:0 0 14px rgba(245,158,11,.45)!important;touch-action:none!important;user-select:none!important}
-      .exp-hud-selected{outline:2.5px solid #38e89b!important;box-shadow:0 0 18px rgba(56,232,155,.7)!important}
+      .exp-hud-editable{outline:2px dashed #f59e0b!important;outline-offset:2px;box-shadow:0 0 14px rgba(245,158,11,.55)!important;touch-action:none!important;user-select:none!important;pointer-events:auto!important}
+      .exp-hud-selected{outline:2.5px solid #38e89b!important;box-shadow:0 0 20px rgba(56,232,155,.8)!important}
     `;
     document.head.appendChild(st);
   }
@@ -118,19 +147,34 @@
     EXP_RT.aiObLeft = 0;
     EXP_RT.lastGear = R.me?.gear || 1;
 
-    // Определяем жёсткость ИИ соперника (чтобы драг перестал быть халявой!)
+    // Инициализируем запись заезда и подключаем призрака, если это захват территории
+    EXP_RT.recSamples = [[0, 0, 0, 0]];
+    EXP_RT.recNextT = 0.08;
+    EXP_RT.recDone = false;
+    EXP_RT.recFinishT = 0;
+    EXP_RT.activeGhost = EXP_RT.pendingGhost || null;
+    EXP_RT.pendingGhost = null;
+
     const nm = String(R.nm || '');
-    const isBoss = !!R.boss || /босс|трон|турнир|охот|гран-при/i.test(nm);
-    const isPro = /сходк|война|эстафет|стрим|клан/i.test(nm) || (R.pr || 0) >= 40000;
-    if (isBoss) {
-      EXP_RT.aiTier = 'БОСС / ЭЛИТА';
-      EXP_RT.aiPace = 1.055 + Math.random() * 0.035;
-    } else if (isPro) {
-      EXP_RT.aiTier = 'ПРОФИ';
-      EXP_RT.aiPace = 1.015 + Math.random() * 0.035;
+    if (EXP_RT.activeGhost) {
+      EXP_RT.aiTier = 'ЗАПИСЬ ' + String(EXP_RT.activeGhost.ownerNick || 'ИГРОКА').slice(0, 10);
+      EXP_RT.aiPace = 1.0;
+    } else if (R.ta && /захват/i.test(nm)) {
+      EXP_RT.aiTier = 'ЗАПИСЬ ЗАХВАТА';
+      EXP_RT.aiPace = 1.0;
     } else {
-      EXP_RT.aiTier = 'УЛИЧНЫЙ';
-      EXP_RT.aiPace = 0.975 + Math.random() * 0.04;
+      const isBoss = !!R.boss || /босс|турнир|охот|гран-при/i.test(nm);
+      const isPro = /сходк|война|эстафет|стрим|клан/i.test(nm) || (R.pr || 0) >= 40000;
+      if (isBoss) {
+        EXP_RT.aiTier = 'БОСС / ЭЛИТА';
+        EXP_RT.aiPace = 1.005 + Math.random() * 0.032;
+      } else if (isPro) {
+        EXP_RT.aiTier = 'ПРОФИ';
+        EXP_RT.aiPace = 0.975 + Math.random() * 0.03;
+      } else {
+        EXP_RT.aiTier = 'УЛИЧНЫЙ';
+        EXP_RT.aiPace = 0.94 + Math.random() * 0.035;
+      }
     }
 
     EXP_RT.tele = {
@@ -216,37 +260,71 @@
         EXP_RT.obHeat = Math.max(0, EXP_RT.obHeat - obCfg.coolRate * dt);
       }
 
-      // 4. ЖЁСТКИЙ КОНКУРЕНТНЫЙ ИИ СОПЕРНИКА (НЕ ДАЁТ ПРОЕХАТЬ НА ХАЛЯВУ!)
-      if (!R.ta && !R.live && !R.online && ai && ai.x < R.D) {
-        // Базовая калибровка темпа ИИ по реальной энерговооружённости игрока (включая свапы и Phantom)
+      // 3B. ЗАПИСЬ ТРАЕКТОРИИ ИГРОКА ДЛЯ ПРИЗРАКА ТЕРРИТОРИИ (КАЖДЫЕ 80мс)
+      if (!EXP_RT.recDone && EXP_RT.recSamples.length < 410) {
+        const flags = (me.nit ? 1 : 0) | (EXP_RT.obHeld ? 2 : 0) | ((Math.max(0, me.gear || 0) & 15) << 2);
+        if (me.x >= R.D) {
+          EXP_RT.recSamples.push([Math.round(R.clock * 100), Math.round(R.D * 10), Math.round(Math.max(0, me.v) * 10), flags]);
+          EXP_RT.recDone = true;
+          EXP_RT.recFinishT = R.clock;
+        } else if (R.clock >= EXP_RT.recNextT) {
+          EXP_RT.recNextT = R.clock + 0.08;
+          EXP_RT.recSamples.push([Math.round(R.clock * 100), Math.round(Math.max(0, me.x) * 10), Math.round(Math.max(0, me.v) * 10), flags]);
+        }
+      }
+
+      // 4. ПРИЗРАК ВЛАДЕЛЬЦА ТЕРРИТОРИИ ИЛИ КОНКУРЕНТНЫЙ ИИ СОПЕРНИКА
+      if (EXP_RT.activeGhost && !R.ta && ai) {
+        const gh = EXP_RT.activeGhost;
+        if (Array.isArray(gh.ghost) && gh.ghost.length >= 2) {
+          const gs = sampleGhostAt(gh.ghost, R.clock);
+          if (gs) {
+            ai.x = gs.x;
+            ai.v = gs.v;
+            ai.nit = !!(gs.flags & 1);
+            ai.spin = (ai.spin || 0) + gs.v * dt * 2.8;
+            const ghOb = !!(gs.flags & 2);
+            EXP_RT.aiObActive = ghOb;
+            if (ghOb && Math.random() < 0.7) {
+              ND.addPart(ai.x - 4.2, -33, -34, (Math.random() - 0.5) * 14, 0.15, '#4cc3ff', 4.5, 'dot', 0);
+            }
+          }
+        } else if (gh.bestTime > 2) {
+          // Если у старого владельца нет семплов — честный темп строго под его лучшее время bestTime
+          const f = Math.min(1.25, R.clock / gh.bestTime);
+          const gx = R.D * Math.pow(Math.max(0, f), 1.38);
+          const gv = (R.D * 1.38 / gh.bestTime) * Math.pow(Math.max(0.05, f), 0.38);
+          ai.x = gx; ai.v = gv;
+          ai.spin = (ai.spin || 0) + gv * dt * 2.8;
+          ai.nit = f > 0.35 && f < 0.85;
+        }
+      } else if (!R.ta && !R.live && !R.online && ai && ai.x < R.D) {
         const myPwr = (me.hp || 150) / Math.max(650, me.w || 1200);
         const aiPwr = (ai.hp || 150) / Math.max(650, ai.w || 1200);
         const pwrGap = Math.max(0, myPwr * EXP_RT.aiPace - aiPwr);
-        const targetAccel = (11.5 + Math.min(42, myPwr * 34)) * EXP_RT.aiPace;
+        const targetAccel = (10.6 + Math.min(39, myPwr * 31.5)) * EXP_RT.aiPace;
 
-        // Уверенный старт и ровный разгон без провалов ИИ
-        if (R.clock > 0.11) {
-          const desiredV = Math.min(148, targetAccel * Math.pow(R.clock, 0.72) * (car?.isSpeedKing ? 1.18 : 1.0));
+        if (R.clock > 0.14) {
+          const desiredV = Math.min(144, targetAccel * Math.pow(R.clock, 0.72) * (car?.isSpeedKing ? 1.14 : 1.0));
           if (ai.v < desiredV) {
-            const catchRate = pwrGap > 0.05 ? 18 : 11;
-            ai.v += Math.min(catchRate * dt, (desiredV - ai.v) * 2.6 * dt);
+            const catchRate = pwrGap > 0.05 ? 14 : 9.5;
+            ai.v += Math.min(catchRate * dt, (desiredV - ai.v) * 2.2 * dt);
           }
         }
 
-        // ИИ-Овербуст на 44–84% дистанции (давит тебя к финишу!)
         const progAi = ai.x / Math.max(100, R.D);
-        if (!EXP_RT.aiObDone && progAi >= 0.44 && progAi <= 0.78) {
+        if (!EXP_RT.aiObDone && progAi >= 0.48 && progAi <= 0.78) {
           EXP_RT.aiObActive = true;
           EXP_RT.aiObDone = true;
-          EXP_RT.aiObLeft = EXP_RT.aiTier === 'БОСС / ЭЛИТА' ? 2.4 : 1.75;
-          ND.say('! СОПЕРНИК ВКЛЮЧИЛ ОВЕРБУСТ!', 1.2);
+          EXP_RT.aiObLeft = EXP_RT.aiTier === 'БОСС / ЭЛИТА' ? 1.8 : 1.35;
+          ND.say('! СОПЕРНИК ВКЛЮЧИЛ ОВЕРБУСТ!', 1.1);
         }
         if (EXP_RT.aiObActive && EXP_RT.aiObLeft > 0) {
           EXP_RT.aiObLeft -= dt;
-          ai.v += (EXP_RT.aiTier === 'БОСС / ЭЛИТА' ? 11.5 : 8.2) * dt;
+          ai.v += (EXP_RT.aiTier === 'БОСС / ЭЛИТА' ? 6.8 : 4.8) * dt;
           ai.nit = true;
-          if (Math.random() < 0.75) {
-            ND.addPart(ai.x - 4.2, -33, -34, (Math.random() - 0.5) * 14, 0.15, '#ff4a5a', 4.6, 'dot', 0);
+          if (Math.random() < 0.7) {
+            ND.addPart(ai.x - 4.2, -33, -34, (Math.random() - 0.5) * 14, 0.15, '#ff4a5a', 4.5, 'dot', 0);
           }
           if (EXP_RT.aiObLeft <= 0) EXP_RT.aiObActive = false;
         }
@@ -288,6 +366,12 @@
       if (!ND.RT.res.t100 && tele.t100) ND.RT.res.t100 = tele.t100;
       const realTrap = tele.trapKmh || Math.round(tele.peakKmh);
       if (realTrap > (ND.RT.res.trap || 0)) ND.RT.res.trap = realTrap;
+      if (!EXP_RT.recDone) {
+        EXP_RT.recDone = true;
+        EXP_RT.recFinishT = ND.RT.res.my || R.clock || 12;
+        EXP_RT.recSamples.push([Math.round(EXP_RT.recFinishT * 100), Math.round(R.D * 10), Math.round(Math.max(10, me.v) * 10), 0]);
+      }
+      window.NDHub?.onRaceFinishCheck?.();
     }
 
     updateLiveDragHud(R, tele);
@@ -431,6 +515,363 @@
     }
   }
 
+
+  // =========================================================================
+  // КАСТОМИЗАЦИЯ КНОПОК УПРАВЛЕНИЯ (ГОРОД И ДРИФТ) — DRAG + РАЗМЕР + ПРОЗРАЧНОСТЬ
+  // =========================================================================
+  const HUD_KEY = 'nd_hud_layout_v2';
+  const HUD_ED = { active: false, mode: '', selKey: '', els: new Map(), drag: null, bound: false };
+
+  function loadHudLayouts() {
+    try { return JSON.parse(localStorage.getItem(HUD_KEY) || '{}'); } catch { return {}; }
+  }
+  function saveHudLayouts(obj) {
+    try { localStorage.setItem(HUD_KEY, JSON.stringify(obj)); } catch {}
+  }
+
+  function getActiveDrivingMode() {
+    const ND = window.ND;
+    if (document.body.classList.contains('city') || ND?.RT?.mode === 'city') return 'city';
+    if (document.body.classList.contains('drift') || ND?.RT?.mode === 'drift') return 'drift';
+    return '';
+  }
+
+  function btnStableKey(el, idx) {
+    if (el.id) return 'id_' + el.id;
+    const txt = (el.textContent || '').replace(/\s+/g, '').slice(0, 14);
+    return 'tx_' + (txt || idx);
+  }
+
+  function isElementVisible(el) {
+    if (!el || !el.isConnected) return false;
+    let cur = el;
+    while (cur && cur !== document.body) {
+      const st = getComputedStyle(cur);
+      if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
+      cur = cur.parentElement;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width >= 24 && r.height >= 20;
+  }
+
+  function discoverControlButtons(mode) {
+    const found = new Map();
+    const skipIds = new Set([
+      'dExit', 'dSnw', 'dRoom', 'cExit', 'bExit', 'bSpot',
+      'expBtnStealth', 'expBtnDuel', 'expBtnWsGps', 'expBtnHudEd', 'expDriftCfgBtn',
+      'hubFab', 'hubClose', 'ugClose', 'mcResClose', 'mcResOk'
+    ]);
+    const knownIds = mode === 'city'
+      ? ['bLt', 'bRt', 'bG', 'bB', 'bDr', 'bN']
+      : ['dLt', 'dRt', 'dL', 'dR', 'dLeft', 'dRight', 'dGas', 'dG', 'dBrk', 'dB', 'dBrake', 'dHb', 'dH', 'dHand', 'dDr', 'dN2o', 'dN'];
+
+    knownIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (el && isElementVisible(el)) found.set(btnStableKey(el, 0), el);
+    });
+
+    // Универсальный поиск всех видимых кнопок / тач-педалей управления в нижней части экрана
+    const minY = window.innerHeight * 0.36;
+    const maxW = window.innerWidth * 0.55;
+    const maxH = window.innerHeight * 0.36;
+    document.querySelectorAll('button, [role="button"], .cbtn, .dbtn, .dctl > div, .ctl > div').forEach((el, idx) => {
+      if (skipIds.has(el.id)) return;
+      if (el.closest('#expHudEdBar, #hubOverlay, #ugOverlay, #mcResOverlay, #sheet, #nav, .top, .exp-city-side, #racePanel')) return;
+      if (el.querySelector('button')) return; // пропускаем контейнеры-обёртки
+      if (!isElementVisible(el)) return;
+      const r = el.getBoundingClientRect();
+      if (r.top < minY || r.width > maxW || r.height > maxH) return;
+      const key = btnStableKey(el, idx);
+      if (!found.has(key)) found.set(key, el);
+    });
+    return found;
+  }
+
+  function setBtnFixedStyle(el, xPx, yPx, wPx, hPx, sc, op, zIdx) {
+    el.style.setProperty('position', 'fixed', 'important');
+    el.style.setProperty('left', Math.round(xPx) + 'px', 'important');
+    el.style.setProperty('top', Math.round(yPx) + 'px', 'important');
+    el.style.setProperty('right', 'auto', 'important');
+    el.style.setProperty('bottom', 'auto', 'important');
+    el.style.setProperty('margin', '0', 'important');
+    if (wPx > 0) el.style.setProperty('width', Math.round(wPx) + 'px', 'important');
+    if (hPx > 0) el.style.setProperty('height', Math.round(hPx) + 'px', 'important');
+    el.style.setProperty('transform', `scale(${sc || 1})`, 'important');
+    el.style.setProperty('transform-origin', 'center center', 'important');
+    el.style.setProperty('opacity', String(op ?? 1), 'important');
+    el.style.setProperty('z-index', String(zIdx || 38), 'important');
+  }
+
+  function applySavedHudLayout(mode) {
+    if (!mode || HUD_ED.active) return;
+    const all = loadHudLayouts();
+    const map = all[mode];
+    if (!map || !Object.keys(map).length) return;
+    const btns = discoverControlButtons(mode);
+    // Сначала снимаем размеры, потом применяем position:fixed (чтобы flex/grid не прыгали!)
+    const snap = [];
+    btns.forEach((el, key) => {
+      const cfg = map[key];
+      if (!cfg) return;
+      if (!el.dataset.origStyleSaved) {
+        el.dataset.origStyleSaved = '1';
+        el.dataset.origStyle = el.getAttribute('style') || '';
+      }
+      const r = el.getBoundingClientRect();
+      snap.push({ el, cfg, w: cfg.w || r.width, h: cfg.h || r.height });
+    });
+    snap.forEach(({ el, cfg, w, h }) => {
+      const xPx = Math.max(4, Math.min(window.innerWidth - Math.max(36, w) - 4, cfg.x * window.innerWidth));
+      const yPx = Math.max(76, Math.min(window.innerHeight - Math.max(36, h) - 4, cfg.y * window.innerHeight));
+      setBtnFixedStyle(el, xPx, yPx, w, h, cfg.sc || 1, cfg.op ?? 1, 38);
+    });
+  }
+
+  function ensureDriftCfgButton() {
+    let b = document.getElementById('expDriftCfgBtn');
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'expDriftCfgBtn';
+      b.className = 'exp-drift-cfg hidden';
+      b.textContent = '⚙ КНОПКИ';
+      b.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        openHudEditor('drift');
+      });
+      document.body.appendChild(b);
+    }
+    const inDrift = document.body.classList.contains('drift') || window.ND?.RT?.mode === 'drift';
+    b.classList.toggle('hidden', !inDrift || HUD_ED.active);
+    if (inDrift && !HUD_ED.active) {
+      setTimeout(() => applySavedHudLayout('drift'), 90);
+      setTimeout(() => applySavedHudLayout('drift'), 320);
+    }
+  }
+
+  function ensureHudEdBar() {
+    let bar = document.getElementById('expHudEdBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'expHudEdBar';
+      bar.className = 'exp-hud-ed-bar hidden';
+      bar.innerHTML = `
+        <div class="exp-hud-ed-row">
+          <b id="expHudEdTitle">НАСТРОЙКА КНОПОК · ТЯНИ ПАЛЬЦЕМ</b>
+          <button class="eb ok" data-hed="done">ГОТОВО ✓</button>
+        </div>
+        <div class="exp-hud-ed-row">
+          <button class="eb" data-hed="sm">РАЗМЕР −</button>
+          <button class="eb" data-hed="lg">РАЗМЕР +</button>
+          <button class="eb" data-hed="op">ПРОЗРАЧН.</button>
+          <button class="eb rst" data-hed="reset">СБРОС</button>
+        </div>`;
+      bar.addEventListener('click', e => {
+        const b = e.target.closest('[data-hed]');
+        if (!b) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const act = b.dataset.hed;
+        if (act === 'done') closeHudEditor(true);
+        else if (act === 'reset') resetHudEditor();
+        else if (act === 'sm') nudgeSelectedBtn(-0.1, 0);
+        else if (act === 'lg') nudgeSelectedBtn(0.1, 0);
+        else if (act === 'op') nudgeSelectedBtn(0, -0.15);
+      });
+      document.body.appendChild(bar);
+    }
+    return bar;
+  }
+
+  function openHudEditor(mode) {
+    const m = mode || getActiveDrivingMode();
+    if (!m) return;
+    const found = discoverControlButtons(m);
+    if (!found.size) {
+      window.ND?.say?.('НЕТ КНОПОК НА ЭКРАНЕ (ВКЛЮЧИ КНОПКИ В НАСТРОЙКАХ)', 2.0);
+      return;
+    }
+
+    // Сбрасываем залипшие нажатия авто на время редактирования
+    const C = window.ND?.RT?.C;
+    if (C) { C.lt = false; C.rt = false; C.gasB = false; C.brake = false; C.drf = false; C.nit = false; }
+
+    HUD_ED.active = true;
+    HUD_ED.mode = m;
+    HUD_ED.selKey = '';
+    HUD_ED.els = found;
+    document.body.classList.add('exp-hud-editing');
+
+    // ШАГ 1: сначала читаем реальные координаты ВСЕХ кнопок (до изменения layout!)
+    const all = loadHudLayouts();
+    if (!all[m]) all[m] = {};
+    const rects = new Map();
+    HUD_ED.els.forEach((el, key) => {
+      if (!el.dataset.origStyleSaved) {
+        el.dataset.origStyleSaved = '1';
+        el.dataset.origStyle = el.getAttribute('style') || '';
+      }
+      const r = el.getBoundingClientRect();
+      rects.set(key, r);
+      if (!all[m][key]) {
+        all[m][key] = {
+          x: r.left / window.innerWidth,
+          y: r.top / window.innerHeight,
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+          sc: 1,
+          op: 1
+        };
+      }
+    });
+
+    // ШАГ 2: фиксируем каждую кнопку в координатах экрана
+    HUD_ED.els.forEach((el, key) => {
+      const cfg = all[m][key];
+      const r = rects.get(key);
+      const w = cfg.w || Math.round(r.width);
+      const h = cfg.h || Math.round(r.height);
+      const xPx = Math.max(4, Math.min(window.innerWidth - Math.max(36, w) - 4, cfg.x * window.innerWidth));
+      const yPx = Math.max(112, Math.min(window.innerHeight - Math.max(36, h) - 4, cfg.y * window.innerHeight));
+      setBtnFixedStyle(el, xPx, yPx, w, h, cfg.sc || 1, cfg.op ?? 1, 120);
+      el.classList.add('exp-hud-editable');
+    });
+    saveHudLayouts(all);
+
+    const bar = ensureHudEdBar();
+    bar.classList.remove('hidden');
+    document.getElementById('expHudEdTitle').textContent = `НАСТРОЙКА (${m === 'drift' ? 'ДРИФТ' : 'ГОРОД'}) · НАЙДЕНО ${found.size}`;
+    document.getElementById('expDriftCfgBtn')?.classList.add('hidden');
+    window.ND?.say?.('ТЯНИ ЛЮБУЮ КНОПКУ ПАЛЬЦЕМ И ЖМИ ГОТОВО ✓', 1.8);
+  }
+
+  function nudgeSelectedBtn(dSc, dOp) {
+    if (!HUD_ED.active || !HUD_ED.selKey) {
+      window.ND?.say?.('СНАЧАЛА НАЖМИ НА КНОПКУ, ЧТОБЫ ВЫБРАТЬ ЕЁ', 1.4);
+      return;
+    }
+    const all = loadHudLayouts(), cfg = all[HUD_ED.mode]?.[HUD_ED.selKey];
+    const el = HUD_ED.els.get(HUD_ED.selKey);
+    if (!cfg || !el) return;
+    if (dSc) cfg.sc = Math.max(0.6, Math.min(1.6, +((cfg.sc || 1) + dSc).toFixed(2)));
+    if (dOp) {
+      let next = +((cfg.op ?? 1) + dOp).toFixed(2);
+      if (next < 0.4) next = 1.0;
+      cfg.op = next;
+    }
+    el.style.setProperty('transform', `scale(${cfg.sc})`, 'important');
+    el.style.setProperty('opacity', String(cfg.op), 'important');
+    saveHudLayouts(all);
+    document.getElementById('expHudEdTitle').textContent = `РАЗМЕР ${Math.round(cfg.sc * 100)}% · ПРОЗР. ${Math.round(cfg.op * 100)}%`;
+  }
+
+  function resetHudEditor() {
+    const all = loadHudLayouts();
+    delete all[HUD_ED.mode];
+    saveHudLayouts(all);
+    HUD_ED.els.forEach(el => {
+      el.classList.remove('exp-hud-editable', 'exp-hud-selected');
+      el.setAttribute('style', el.dataset.origStyle || '');
+    });
+    closeHudEditor(false);
+    window.ND?.say?.('РАСКЛАДКА КНОПОК СБРОШЕНА ПО УМОЛЧАНИЮ', 1.5);
+  }
+
+  function closeHudEditor(showToast) {
+    HUD_ED.active = false;
+    HUD_ED.drag = null;
+    document.body.classList.remove('exp-hud-editing');
+    HUD_ED.els.forEach(el => {
+      el.classList.remove('exp-hud-editable', 'exp-hud-selected');
+      if (el.style.position === 'fixed') el.style.setProperty('z-index', '38', 'important');
+    });
+    document.getElementById('expHudEdBar')?.classList.add('hidden');
+    ensureDriftCfgButton();
+    if (showToast) window.ND?.say?.('РАСКЛАДКА КНОПОК СОХРАНЕНА ✓', 1.5);
+  }
+
+  function bindHudEditorPointerCapture() {
+    if (HUD_ED.bound) return;
+    HUD_ED.bound = true;
+
+    const findHit = (target, cx, cy) => {
+      let hitKey = '', hitEl = null;
+      HUD_ED.els.forEach((el, k) => {
+        if (hitEl) return;
+        if (el === target || el.contains(target)) { hitKey = k; hitEl = el; }
+      });
+      if (!hitEl && Number.isFinite(cx) && Number.isFinite(cy)) {
+        HUD_ED.els.forEach((el, k) => {
+          if (hitEl) return;
+          const r = el.getBoundingClientRect();
+          if (cx >= r.left - 8 && cx <= r.right + 8 && cy >= r.top - 8 && cy <= r.bottom + 8) {
+            hitKey = k; hitEl = el;
+          }
+        });
+      }
+      return { hitKey, hitEl };
+    };
+
+    // Блокируем свайп Telegram WebApp во время перетаскивания кнопки
+    addEventListener('touchmove', e => {
+      if (HUD_ED.active && HUD_ED.drag) e.preventDefault();
+    }, { passive: false, capture: true });
+
+    addEventListener('pointerdown', e => {
+      if (!HUD_ED.active) return;
+      if (e.target.closest('#expHudEdBar')) return;
+      const { hitKey, hitEl } = findHit(e.target, e.clientX, e.clientY);
+      if (!hitEl) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      HUD_ED.els.forEach(el => el.classList.remove('exp-hud-selected'));
+      hitEl.classList.add('exp-hud-selected');
+      HUD_ED.selKey = hitKey;
+      const r = hitEl.getBoundingClientRect();
+      const origL = Number.isFinite(parseFloat(hitEl.style.left)) ? parseFloat(hitEl.style.left) : r.left;
+      const origT = Number.isFinite(parseFloat(hitEl.style.top)) ? parseFloat(hitEl.style.top) : r.top;
+      HUD_ED.drag = {
+        key: hitKey, el: hitEl, pid: e.pointerId,
+        startX: e.clientX, startY: e.clientY,
+        origL, origT, btnW: r.width || 56, btnH: r.height || 56
+      };
+      const lbl = (hitEl.textContent || hitEl.id || 'КНОПКА').replace(/\s+/g, ' ').trim().slice(0, 12);
+      const titleEl = document.getElementById('expHudEdTitle');
+      if (titleEl) titleEl.textContent = `ВЫБРАНО: ${lbl} · ТЯНИ`;
+    }, true);
+
+    addEventListener('pointermove', e => {
+      if (!HUD_ED.active || !HUD_ED.drag || e.pointerId !== HUD_ED.drag.pid) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const d = HUD_ED.drag;
+      const maxX = Math.max(8, window.innerWidth - Math.max(36, d.btnW) - 4);
+      const maxY = Math.max(114, window.innerHeight - Math.max(36, d.btnH) - 4);
+      const nx = Math.max(4, Math.min(maxX, d.origL + (e.clientX - d.startX)));
+      const ny = Math.max(112, Math.min(maxY, d.origT + (e.clientY - d.startY)));
+      d.el.style.setProperty('left', Math.round(nx) + 'px', 'important');
+      d.el.style.setProperty('top', Math.round(ny) + 'px', 'important');
+    }, true);
+
+    const endDrag = e => {
+      if (!HUD_ED.active || !HUD_ED.drag || e.pointerId !== HUD_ED.drag.pid) return;
+      e.stopImmediatePropagation();
+      const d = HUD_ED.drag;
+      const all = loadHudLayouts();
+      if (!all[HUD_ED.mode]) all[HUD_ED.mode] = {};
+      const prev = all[HUD_ED.mode][d.key] || { sc: 1, op: 1, w: Math.round(d.btnW), h: Math.round(d.btnH) };
+      all[HUD_ED.mode][d.key] = {
+        ...prev,
+        x: (parseFloat(d.el.style.left) || 0) / window.innerWidth,
+        y: (parseFloat(d.el.style.top) || 0) / window.innerHeight
+      };
+      saveHudLayouts(all);
+      HUD_ED.drag = null;
+    };
+    addEventListener('pointerup', endDrag, true);
+    addEventListener('pointercancel', endDrag, true);
+  }
+
   function handleCityAction(code) {
     const ND = window.ND;
     if (!ND || ND.RT?.mode !== 'city') return;
@@ -473,6 +914,10 @@
 
   let lastCityTick = 0;
   function stepCitySystems(dt, now) {
+    if (window.__ND_UG_OPEN) {
+      if (EXP_RT.fxCv) EXP_RT.fxCv.style.display = 'none';
+      return;
+    }
     ensureCityUi();
     const ND = window.ND;
     if (!ND || ND.RT?.mode !== 'city') {
@@ -633,271 +1078,6 @@
 
 
   // =========================================================================
-  // КАСТОМИЗАЦИЯ КНОПОК УПРАВЛЕНИЯ (ГОРОД И ДРИФТ) — DRAG + РАЗМЕР + ПРОЗРАЧНОСТЬ
-  // =========================================================================
-  const HUD_KEY = 'nd_hud_layout_v1';
-  const HUD_ED = { active: false, mode: '', selKey: '', els: new Map(), drag: null };
-
-  function loadHudLayouts() {
-    try { return JSON.parse(localStorage.getItem(HUD_KEY) || '{}'); } catch { return {}; }
-  }
-  function saveHudLayouts(obj) {
-    try { localStorage.setItem(HUD_KEY, JSON.stringify(obj)); } catch {}
-  }
-
-  function getActiveDrivingMode() {
-    if (document.body.classList.contains('city')) return 'city';
-    if (document.body.classList.contains('drift')) return 'drift';
-    return '';
-  }
-
-  function btnStableKey(el, idx) {
-    if (el.id) return 'id_' + el.id;
-    const txt = (el.textContent || '').replace(/\s+/g, '').slice(0, 12);
-    return 'tx_' + (txt || idx);
-  }
-
-  function discoverControlButtons(mode) {
-    const found = new Map();
-    const skipIds = new Set(['dExit', 'dSnw', 'dRoom', 'expBtnHudEd', 'expDriftCfgBtn', 'hubFab', 'hubClose']);
-    const knownIds = mode === 'city'
-      ? ['bLt', 'bRt', 'bG', 'bB', 'bDr', 'bN', 'bSpot']
-      : ['dLt', 'dRt', 'dL', 'dR', 'dGas', 'dG', 'dBrk', 'dB', 'dHb', 'dH', 'dDr', 'dN2o', 'dN'];
-
-    knownIds.forEach(id => {
-      const el = document.getElementById(id);
-      if (el && el.offsetWidth > 16 && el.offsetHeight > 16) found.set(btnStableKey(el, 0), el);
-    });
-
-    // Универсальный поиск всех видимых кнопок управления в нижней половине экрана (работает и для дрифта с любыми ID!)
-    const minY = window.innerHeight * 0.48;
-    document.querySelectorAll('button').forEach((el, idx) => {
-      if (skipIds.has(el.id)) return;
-      if (el.closest('#expHudEdBar, #hubOverlay, #ugOverlay, #sheet, #nav, .top, .exp-city-side')) return;
-      const st = getComputedStyle(el);
-      if (st.display === 'none' || st.visibility === 'hidden') return;
-      const r = el.getBoundingClientRect();
-      if (r.width < 28 || r.height < 24 || r.top < minY) return;
-      const key = btnStableKey(el, idx);
-      if (!found.has(key)) found.set(key, el);
-    });
-    return found;
-  }
-
-  function applySavedHudLayout(mode) {
-    if (!mode) return;
-    const all = loadHudLayouts();
-    const map = all[mode];
-    if (!map || !Object.keys(map).length) return;
-    const btns = discoverControlButtons(mode);
-    btns.forEach((el, key) => {
-      const cfg = map[key];
-      if (!cfg) return;
-      if (!el.dataset.origStyleSaved) {
-        el.dataset.origStyleSaved = '1';
-        el.dataset.origStyle = el.getAttribute('style') || '';
-      }
-      el.style.position = 'fixed';
-      el.style.left = Math.round(cfg.x * window.innerWidth) + 'px';
-      el.style.top = Math.round(cfg.y * window.innerHeight) + 'px';
-      el.style.right = 'auto';
-      el.style.bottom = 'auto';
-      el.style.margin = '0';
-      el.style.transform = `scale(${cfg.sc || 1})`;
-      el.style.transformOrigin = 'center center';
-      el.style.opacity = String(cfg.op ?? 1);
-      el.style.zIndex = '32';
-    });
-  }
-
-  function ensureDriftCfgButton() {
-    let b = document.getElementById('expDriftCfgBtn');
-    if (!b) {
-      b = document.createElement('button');
-      b.id = 'expDriftCfgBtn';
-      b.className = 'exp-drift-cfg hidden';
-      b.textContent = '⚙ КНОПКИ';
-      b.onclick = () => openHudEditor('drift');
-      document.body.appendChild(b);
-    }
-    const inDrift = document.body.classList.contains('drift');
-    b.classList.toggle('hidden', !inDrift || HUD_ED.active);
-    if (inDrift && !HUD_ED.active) setTimeout(() => applySavedHudLayout('drift'), 120);
-  }
-
-  function ensureHudEdBar() {
-    let bar = document.getElementById('expHudEdBar');
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.id = 'expHudEdBar';
-      bar.className = 'exp-hud-ed-bar hidden';
-      bar.innerHTML = `
-        <div class="exp-hud-ed-row">
-          <b id="expHudEdTitle">НАСТРОЙКА КНОПОК · ПЕРЕТАЩИ ПАЛЬЦЕМ</b>
-          <button class="eb ok" data-hed="done">ГОТОВО ✓</button>
-        </div>
-        <div class="exp-hud-ed-row">
-          <button class="eb" data-hed="sm">РАЗМЕР −</button>
-          <button class="eb" data-hed="lg">РАЗМЕР +</button>
-          <button class="eb" data-hed="op">ПРОЗРАЧН.</button>
-          <button class="eb rst" data-hed="reset">СБРОС</button>
-        </div>`;
-      bar.addEventListener('click', e => {
-        const b = e.target.closest('[data-hed]');
-        if (!b) return;
-        const act = b.dataset.hed;
-        if (act === 'done') closeHudEditor(true);
-        else if (act === 'reset') resetHudEditor();
-        else if (act === 'sm') nudgeSelectedBtn(-0.1, 0);
-        else if (act === 'lg') nudgeSelectedBtn(0.1, 0);
-        else if (act === 'op') nudgeSelectedBtn(0, -0.15);
-      });
-      document.body.appendChild(bar);
-    }
-    return bar;
-  }
-
-  function openHudEditor(mode) {
-    const m = mode || getActiveDrivingMode();
-    if (!m) return;
-    HUD_ED.active = true;
-    HUD_ED.mode = m;
-    HUD_ED.selKey = '';
-    HUD_ED.els = discoverControlButtons(m);
-
-    // Фиксируем текущие координаты всех кнопок в viewport, чтобы их можно было свободно тягать
-    const all = loadHudLayouts();
-    if (!all[m]) all[m] = {};
-    HUD_ED.els.forEach((el, key) => {
-      if (!el.dataset.origStyleSaved) {
-        el.dataset.origStyleSaved = '1';
-        el.dataset.origStyle = el.getAttribute('style') || '';
-      }
-      const r = el.getBoundingClientRect();
-      if (!all[m][key]) {
-        all[m][key] = { x: r.left / window.innerWidth, y: r.top / window.innerHeight, sc: 1, op: 1 };
-      }
-      el.style.position = 'fixed';
-      el.style.left = Math.round(all[m][key].x * window.innerWidth) + 'px';
-      el.style.top = Math.round(all[m][key].y * window.innerHeight) + 'px';
-      el.style.right = 'auto';
-      el.style.bottom = 'auto';
-      el.style.margin = '0';
-      el.style.width = Math.round(r.width) + 'px';
-      el.style.height = Math.round(r.height) + 'px';
-      el.style.transform = `scale(${all[m][key].sc || 1})`;
-      el.style.transformOrigin = 'center center';
-      el.style.opacity = String(all[m][key].op ?? 1);
-      el.style.zIndex = '115';
-      el.classList.add('exp-hud-editable');
-    });
-    saveHudLayouts(all);
-
-    const bar = ensureHudEdBar();
-    bar.classList.remove('hidden');
-    document.getElementById('expHudEdTitle').textContent = `НАСТРОЙКА (${m === 'drift' ? 'ДРИФТ' : 'ГОРОД'}) · ТЯНИ КНОПКИ`;
-    document.getElementById('expDriftCfgBtn')?.classList.add('hidden');
-    window.ND?.say?.('ПЕРЕТАСКИВАЙ КНОПКИ КАК УДОБНО И ЖМИ ГОТОВО', 1.8);
-  }
-
-  function nudgeSelectedBtn(dSc, dOp) {
-    if (!HUD_ED.active || !HUD_ED.selKey) {
-      window.ND?.say?.('СНАЧАЛА НАЖМИ НА КНОПКУ, ЧТОБЫ ВЫБРАТЬ ЕЁ', 1.3);
-      return;
-    }
-    const all = loadHudLayouts(), cfg = all[HUD_ED.mode]?.[HUD_ED.selKey];
-    const el = HUD_ED.els.get(HUD_ED.selKey);
-    if (!cfg || !el) return;
-    if (dSc) cfg.sc = Math.max(0.6, Math.min(1.6, +((cfg.sc || 1) + dSc).toFixed(2)));
-    if (dOp) {
-      let next = +((cfg.op ?? 1) + dOp).toFixed(2);
-      if (next < 0.4) next = 1.0;
-      cfg.op = next;
-    }
-    el.style.transform = `scale(${cfg.sc})`;
-    el.style.opacity = String(cfg.op);
-    saveHudLayouts(all);
-    document.getElementById('expHudEdTitle').textContent = `РАЗМЕР ${Math.round(cfg.sc * 100)}% · ПРОЗР. ${Math.round(cfg.op * 100)}%`;
-  }
-
-  function resetHudEditor() {
-    const all = loadHudLayouts();
-    delete all[HUD_ED.mode];
-    saveHudLayouts(all);
-    HUD_ED.els.forEach(el => {
-      el.classList.remove('exp-hud-editable', 'exp-hud-selected');
-      el.setAttribute('style', el.dataset.origStyle || '');
-    });
-    closeHudEditor(false);
-    window.ND?.say?.('РАСКЛАДКА КНОПОК СБРОШЕНА ПО УМОЛЧАНИЮ', 1.5);
-  }
-
-  function closeHudEditor(showToast) {
-    HUD_ED.active = false;
-    HUD_ED.drag = null;
-    HUD_ED.els.forEach(el => {
-      el.classList.remove('exp-hud-editable', 'exp-hud-selected');
-      el.style.zIndex = '32';
-    });
-    document.getElementById('expHudEdBar')?.classList.add('hidden');
-    ensureDriftCfgButton();
-    if (showToast) window.ND?.say?.('РАСКЛАДКА КНОПОК СОХРАНЕНА ✓', 1.5);
-  }
-
-  function bindHudEditorPointerCapture() {
-    addEventListener('pointerdown', e => {
-      if (!HUD_ED.active) return;
-      if (e.target.closest('#expHudEdBar')) return;
-      let hitKey = '', hitEl = null;
-      HUD_ED.els.forEach((el, k) => {
-        if (el === e.target || el.contains(e.target)) { hitKey = k; hitEl = el; }
-      });
-      if (!hitEl) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      HUD_ED.els.forEach(el => el.classList.remove('exp-hud-selected'));
-      hitEl.classList.add('exp-hud-selected');
-      HUD_ED.selKey = hitKey;
-      const r = hitEl.getBoundingClientRect();
-      HUD_ED.drag = {
-        key: hitKey, el: hitEl, pid: e.pointerId,
-        startX: e.clientX, startY: e.clientY,
-        origL: parseFloat(hitEl.style.left) || r.left,
-        origT: parseFloat(hitEl.style.top) || r.top
-      };
-    }, true);
-
-    addEventListener('pointermove', e => {
-      if (!HUD_ED.active || !HUD_ED.drag || e.pointerId !== HUD_ED.drag.pid) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      const d = HUD_ED.drag;
-      const nx = Math.max(4, Math.min(window.innerWidth - 44, d.origL + (e.clientX - d.startX)));
-      const ny = Math.max(106, Math.min(window.innerHeight - 44, d.origT + (e.clientY - d.startY)));
-      d.el.style.left = Math.round(nx) + 'px';
-      d.el.style.top = Math.round(ny) + 'px';
-    }, true);
-
-    const endDrag = e => {
-      if (!HUD_ED.active || !HUD_ED.drag || e.pointerId !== HUD_ED.drag.pid) return;
-      e.stopImmediatePropagation();
-      const d = HUD_ED.drag;
-      const all = loadHudLayouts();
-      if (!all[HUD_ED.mode]) all[HUD_ED.mode] = {};
-      const prev = all[HUD_ED.mode][d.key] || { sc: 1, op: 1 };
-      all[HUD_ED.mode][d.key] = {
-        ...prev,
-        x: (parseFloat(d.el.style.left) || 0) / window.innerWidth,
-        y: (parseFloat(d.el.style.top) || 0) / window.innerHeight
-      };
-      saveHudLayouts(all);
-      HUD_ED.drag = null;
-    };
-    addEventListener('pointerup', endDrag, true);
-    addEventListener('pointercancel', endDrag, true);
-  }
-
-  // =========================================================================
   // СТРАХОВКА 1v1 ДРАГА (ACK + АВТОЗАПУСК ВЫЗЫВАЮЩЕГО ИГРОКА ПРИ ПОЛУЧЕНИИ race_start)
   // =========================================================================
   let lastLiveRoomId = '';
@@ -947,9 +1127,23 @@
     bindHudEditorPointerCapture();
     bind1v1RaceWatchdog();
     ensureDriftCfgButton();
-    setInterval(cleanCustomCarThumbs, 600);
+    const _sbClean = document.getElementById('sheetBody');
+    if (_sbClean) new MutationObserver(() => cleanCustomCarThumbs()).observe(_sbClean, { childList: true, subtree: true });
     cleanCustomCarThumbs();
-    window.NDExpCore = { state: EXP_RT, startCityOperation, evalSurfaceMeta, isPurgeNow };
+    window.NDExpCore = {
+      state: EXP_RT,
+      startCityOperation,
+      evalSurfaceMeta,
+      isPurgeNow,
+      openHudEditor,
+      closeHudEditor,
+      resetHudEditor,
+      setActiveGhost: gh => { EXP_RT.pendingGhost = gh || null; },
+      getLastGhost: () => ({
+        samples: EXP_RT.recSamples ? EXP_RT.recSamples.slice(0, 420) : [],
+        finishT: EXP_RT.recFinishT || 0
+      })
+    };
     requestAnimationFrame(loop);
   }
 
