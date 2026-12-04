@@ -1810,11 +1810,21 @@
       }
     }
 
-    // Полицейские блокпосты с шипами на 2+ звёздах
+    // Узнаваемость машины ("Слух" / ориентировка): копы быстрее палят известную тачку и чаще ставят шипы!
+    const curNotoriety = window.NDData?.getCarNotoriety?.(S, S.cur) || 0;
+    if (wantedStars === 0 && curNotoriety >= 60 && SPEC_OP?.type !== 'purge' && curKmhNow > 70) {
+      const spotRange = 240 + curNotoriety * 2.6;
+      const spotted = RT.COPS.some(cp => cp.patrol && Math.hypot(cp.x - c.x, cp.y - c.y) < spotRange && hasLineOfSight(cp.x, cp.y, c.x, c.y));
+      if (spotted) {
+        addWanted(1, `КОПЫ УЗНАЛИ ТАЧКУ ПО ОРИЕНТИРОВКЕ (${curNotoriety}%)!`);
+      }
+    }
+
+    // Полицейские блокпосты с шипами на 2+ звёздах (при высоком слухе — чаще!)
     if (wantedStars >= 2 && SPEC_OP?.type !== 'purge') {
-      spikeSpawnCD -= dt;
+      spikeSpawnCD -= dt * (curNotoriety >= 60 ? 1.35 : 1.0);
       if (spikeSpawnCD <= 0) {
-        spikeSpawnCD = Math.max(12, 22 - wantedStars * 2);
+        spikeSpawnCD = Math.max(10, 22 - wantedStars * 2 - (curNotoriety >= 60 ? 3 : 0));
         spawnPoliceSpikeRoadblock(c);
       }
     }
@@ -1853,7 +1863,9 @@
         if (wantedDecay <= 0) {
           wantedStars = 0;
           RT.COPS.forEach(cp => { cp.patrol = true; cp.caught = 0; });
-          ND.say('ТЫ СКРЫЛСЯ ОТ ПОЛИЦИИ!', 1.8);
+          const newNoto = window.NDData?.addCarNotoriety?.(S, S.cur, 12) || 0;
+          ND.save?.();
+          ND.say(`ТЫ СКРЫЛСЯ ОТ ПОЛИЦИИ! (СЛУХ ${newNoto}%)`, 2.0);
         }
       }
     }
@@ -1923,12 +1935,13 @@
           const q = ND.st(S.cur);
           q.c = ((q.c || 0) + 1) % Math.max(1, (window.NDData?.COL?.length || 10));
           q.tire = 100;
+          window.NDData?.resetCarNotoriety?.(S, S.cur);
           if (RT.C) RT.C.flatT = 0;
           wantedStars = 0; SPIKES.length = 0;
           RT.COPS.forEach(cp => { cp.patrol = true; cp.caught = 0; });
           ND.save();
           window.NDAudio?.beep?.(920, 0.2, 'triangle', 0.09);
-          ND.say(`ПЕРЕКРАСКА В ПОДПОЛЬЕ (-${ND.fmt$(fee)})! ХВОСТ СБРОШЕН!`, 2.4);
+          ND.say(`ПЕРЕКРАСКА В ПОДПОЛЬЕ (-${ND.fmt$(fee)})! ОРИЕНТИРОВКА СБРОШЕНА!`, 2.4);
         } else {
           ND.say(`НУЖНО ${ND.fmt$(fee)} НА ПЕРЕКРАСКУ`, 1.4);
         }
@@ -2736,7 +2749,8 @@
     const yHud = S.set.ctl === 'btn' ? h - 122 : h - 42;
     m.fillStyle = '#d99a38'; m.font = '700 14px "JetBrains Mono",monospace'; m.fillText(`${Math.round(sp * 0.9)} км/ч`, 14, yHud);
     m.fillStyle = fuel < 20 ? '#e05252' : '#cfd6e0'; m.font = '700 9px "JetBrains Mono",monospace';
-    m.fillText(`БАК ${fuel}% · ШИНЫ ${tire}%`, 14, yHud + 12);
+    const hudNoto = window.NDData?.getCarNotoriety?.(S, S.cur) || 0;
+    m.fillText(`БАК ${fuel}% · ШИНЫ ${tire}%${hudNoto >= 20 ? ` · СЛУХ ${hudNoto}%` : ''}`, 14, yHud + 12);
     m.fillStyle = '#232838'; m.fillRect(14, yHud + 17, 92, 5); m.fillStyle = '#52a5e0'; m.fillRect(14, yHud + 17, 92 * c.n2, 5);
 
     const maxArrest = RT.COPS.reduce((acc, cp) => Math.max(acc, cp.caught || 0), 0);
@@ -2841,6 +2855,14 @@
       ND.RT.WS = null; ND.RT.mode = 'city';
     }
   }
+
+  const releaseCityControls = () => {
+    const c = window.ND?.RT?.C;
+    if (c) { c.gasB = false; c.brake = false; c.lt = false; c.rt = false; c.drf = false; c.nit = false; }
+  };
+  window.addEventListener('blur', releaseCityControls);
+  window.addEventListener('touchcancel', releaseCityControls, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseCityControls(); });
 
   window.NDCity = { enter, exit, teleport, step, draw, hud, startJob, startSpecialOp, setGpsToNearest, triggerNearSpot, startWash, washDraw, wipe, getWanted: () => wantedStars, setWanted: v => { wantedStars = v; } };
 })();
