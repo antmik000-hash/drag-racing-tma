@@ -553,12 +553,7 @@
       { id: 'il_sprint', op: 'sprint', title: 'Нелегальный стрит-спринт', riskLabel: 'Риск умеренный',    riskPct: 45, payText: '$35 000+',            desc: 'Свободный заезд через 4 точки города среди трафика.' }
     ],
 
-    // Кейсы — ТОЛЬКО в Браузере -> Кейсер, строго по одному (MULTI_CASE_MAX = 1)
-    CASES_CATALOG: [
-      { id: 0, name: 'Уличный кейс',   price: 15000,  accent: '#4da3ff', cashBase: 14000,  carChance: 0.10, maxCarPr: 180000,  desc: 'Детали тюнинга, наличные и шанс на уличное авто.' },
-      { id: 1, name: 'Кейс Порта',     price: 55000,  accent: '#e5a443', cashBase: 52000,  carChance: 0.14, maxCarPr: 750000,  desc: 'Улучшенные узлы Stage 2-3, крупный кэш и купе.' },
-      { id: 2, name: 'Про-кейс Элиты', price: 180000, accent: '#d13b4c', cashBase: 175000, carChance: 0.18, maxCarPr: 3500000, desc: 'Редкие гоночные детали и премиальные спорткары.' }
-    ],
+    // Оригинальные кейсы берутся напрямую из window.NDData.CASES / window.NDContainers
 
     CLIENT_ORDERS: [
       { id: 'co_drift_dark',  client: 'Артём Боком',        car: 'Nissan 350Z',     task: 'Жёсткая подвеска (8+), шины ур. 3+.',          req: { stiffMin: 8, tireLv: 3 }, pay: 28000, rep: 18 },
