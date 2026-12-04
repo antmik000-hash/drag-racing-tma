@@ -9,14 +9,17 @@
   };
 
   function getExp() { return window.NDData?.EXP || {}; }
-  function getDist(dk) { return window.NDData?.DIST?.[dk] || window.NDData?.DIST?.[0] || { n: 'Центр', surface: 'асфальт' }; }
+  function getDist(dk) {
+    const list = window.NDData?.DIST || [];
+    const idx = Math.max(0, Math.min(Math.max(0, list.length - 1), Number(dk) || 0));
+    return list[idx] || { n: 'Центр', surface: 'асфальт' };
+  }
   function isPurgeNow() {
     const cfg = getExp().PURGE_CFG || { everyHours: 4, durationMin: 20 };
     const d = new Date();
     return (d.getHours() % cfg.everyHours === 0) && d.getMinutes() < cfg.durationMin;
   }
 
-  // Самостоятельная инъекция стилей (не требует ручной правки style.css)
   function injectStyles() {
     if (document.getElementById('ndExpCoreCss')) return;
     const st = document.createElement('style');
@@ -42,13 +45,12 @@
       .tele-chip.early{border:1px solid #a87b2d;color:#ebb434}
       .tele-chip.late{border:1px solid #a8323f;color:#ff7a85}
       .exp-tele-tip{font-size:10px;line-height:1.35;color:#c4cde0;border-top:1px solid #20283a;padding-top:4px}
-      /* Аккуратные кнопки в городе строго слева под Друзья — ничего не перекрывают */
       .exp-city-side{position:fixed;left:8px;top:292px;z-index:26;display:flex;flex-direction:column;gap:6px}
       .exp-city-side.hidden{display:none!important}
       .exp-city-side button{width:58px;padding:7px 3px;border-radius:10px;background:rgba(14,18,28,.92);border:1px solid #2c354c;color:#dbe2f0;font-family:"JetBrains Mono",monospace;font-size:8.5px;font-weight:700;cursor:pointer;text-align:center;line-height:1.15}
       .exp-city-side button.on{border-color:#d99a38;color:#ebb434;background:rgba(36,26,14,.94)}
       .exp-city-side button.crim{border-color:#9e2634;color:#ffb8bf;background:rgba(38,14,19,.94)}
-      .exp-city-op{position:fixed;left:74px;right:126px;top:96px;z-index:26;padding:5px 8px;border-radius:8px;background:rgba(18,13,20,.92);border:1px solid #b83242;display:flex;align-items:center;justify-content:space-between;gap:6px;pointer-events:auto}
+      .exp-city-op{position:fixed;left:74px;right:116px;top:96px;z-index:26;padding:5px 8px;border-radius:8px;background:rgba(18,13,20,.92);border:1px solid #b83242;display:flex;align-items:center;justify-content:space-between;gap:6px;pointer-events:auto}
       .exp-city-op.hidden{display:none!important}
       .exp-city-op b{display:block;font-size:9.5px;color:#ebb434}
       .exp-city-op span{display:block;font-size:9px;color:#e8ecf4;font-family:"JetBrains Mono",monospace}
@@ -56,7 +58,6 @@
     document.head.appendChild(st);
   }
 
-  // Фикс наложения кнопок в дрифте (сдвигаем кнопки ниже счётчика и миникарты)
   function fixDriftButtons() {
     if (!document.body.classList.contains('drift')) return;
     const ids = ['dExit', 'dSnw', 'dRoom'];
@@ -85,7 +86,13 @@
     const stiffOk = q.suspStiff >= cfg.idealStiff[0] && q.suspStiff <= cfg.idealStiff[1];
     const fdOk = q.fd >= cfg.idealFd[0] && q.fd <= cfg.idealFd[1];
     const score = (stiffOk ? 1 : 0) + (fdOk ? 1 : 0);
-    return { match: score === 2, partial: score === 1, mult: score === 2 ? cfg.bonus : (score === 1 ? 1 + (cfg.bonus - 1) * 0.45 : 1), surface: surf, hint: cfg.hint };
+    return {
+      match: score === 2,
+      partial: score === 1,
+      mult: score === 2 ? cfg.bonus : (score === 1 ? 1 + (cfg.bonus - 1) * 0.45 : 1),
+      surface: surf,
+      hint: cfg.hint
+    };
   }
 
   function resetRaceTracking(R) {
@@ -112,7 +119,6 @@
       return;
     }
 
-    // Защита: если dk вышел за пределы 0..7, зажимаем в допустимый диапазон
     const maxDk = Math.max(0, (window.NDData?.DIST?.length || 8) - 1);
     if (R.dk > maxDk) R.dk = R.dk % (maxDk + 1);
 
@@ -263,7 +269,6 @@
     const tele = EXP_RT.tele;
     if (!card || !tele || document.getElementById('expTeleBox')) return;
 
-    // Исправляем отображение 0-100 и финишной скорости в карточке результата
     card.querySelectorAll('.stat-box').forEach(sb => {
       const lbl = sb.querySelector('.m')?.textContent || '';
       const val = sb.querySelector('b');
@@ -304,7 +309,6 @@
     else card.appendChild(box);
   }
 
-  // ===== ГОРОД: ЧИСТЫЕ КНОПКИ СЛЕВА + РЕАЛЬНЫЙ GPS ЧЕРЕЗ NDR.startCityJob =====
   function ensureCityUi() {
     if (!document.getElementById('expCitySide')) {
       const side = document.createElement('div');
@@ -370,7 +374,6 @@
     }
   }
 
-  // Запуск новых заданий через РЕАЛЬНЫЙ GPS-движок города (window.NDR.startCityJob)
   function startCityOperation(type) {
     const ND = window.ND, exp = getExp();
     if (!ND) return;
@@ -417,7 +420,6 @@
     if (stBtn) { stBtn.classList.toggle('on', EXP_RT.stealthOff); stBtn.innerHTML = EXP_RT.stealthOff ? 'МОТОР<br>OFF' : 'СТЕЛС<br>МОТОР'; }
     if (duBtn) duBtn.innerHTML = EXP_RT.duelCooldown > 0 ? `ДУЭЛЬ<br>${Math.ceil(EXP_RT.duelCooldown)}с` : 'ДУЭЛЬ<br>280м';
 
-    // Если GPS-задание города (ND.RT.J) закончилось — убираем плашку
     if (EXP_RT.cityOp && !ND.RT.J) EXP_RT.cityOp = null;
 
     if (EXP_RT.cityOp) {
@@ -483,7 +485,6 @@
       }
     }
 
-    // Эффект дождя/тумана/стелса
     const cv = EXP_RT.fxCv, g = EXP_RT.fxCtx;
     if (cv && g) {
       const rw = window.innerWidth, rh = window.innerHeight;
@@ -523,7 +524,6 @@
 
     injectStyles();
 
-    // Надёжный MutationObserver на #racePanel и body — срабатывает даже при локальном ui()
     const rp = document.getElementById('racePanel');
     if (rp) new MutationObserver(() => decorateRacePanel()).observe(rp, { childList: true });
     new MutationObserver(() => {
