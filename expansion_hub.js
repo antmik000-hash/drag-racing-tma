@@ -2250,7 +2250,7 @@
 
     if (!window.NDHomeScene && !document.querySelector('script[src*="home_scene.js"]')) {
       const sc = document.createElement('script');
-      sc.src = './home_scene.js?v=35';
+      sc.src = './home_scene.js?v=38';
       document.body.appendChild(sc);
     }
 
