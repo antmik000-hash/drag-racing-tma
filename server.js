@@ -1,62 +1,9 @@
 'use strict';
 
-const fs = require('fs'); const path = require('path');
-// === ПОСТОЯННЫЙ ОФФЛАЙН-ТОП ИГРОКОВ ===
-const LB_FILE = path.join(__dirname, 'leaderboard_cache.json');
-const lbStore = new Map();
-try {
-  if (fs.existsSync(LB_FILE)) {
-    const saved = JSON.parse(fs.readFileSync(LB_FILE, 'utf8'));
-    if (Array.isArray(saved)) saved.forEach(r => { if (r && r.key) lbStore.set(r.key, r); });
-  }
-} catch {}
-
-let lbSaveTimer = null;
-function scheduleLbSave() {
-  if (lbSaveTimer) return;
-  lbSaveTimer = setTimeout(() => {
-    lbSaveTimer = null;
-    try { fs.writeFileSync(LB_FILE, JSON.stringify([...lbStore.values()].slice(0, 500))); } catch {}
-  }, 4000);
-}
-
-function recordPlayerToLeaderboard(p) {
-  if (!p || !p.nick) return;
-  const key = String(p.ukey || p.nick).toLowerCase();
-  const prev = lbStore.get(key) || {};
-  lbStore.set(key, {
-    key,
-    id: p.id || prev.id || key,
-    nick: p.nick,
-    avatar: p.avatar || prev.avatar || 'av_helmet',
-    lvl: Math.max(1, Number(p.lvl) || prev.lvl || 1),
-    clan: p.clan || '',
-    netWorth: Math.max(0, Number(p.netWorth) || prev.netWorth || 0),
-    maxHp: Math.max(0, Number(p.maxHp) || Number(p.hp) || prev.maxHp || 0),
-    bestCar: p.bestCar ?? p.car ?? prev.bestCar ?? 0,
-    bestCarHp: Math.max(0, Number(p.bestCarHp) || Number(p.hp) || prev.bestCarHp || 0),
-    carsCount: Math.max(1, Number(p.carsCount) || prev.carsCount || 1),
-    lastSeen: Date.now()
-  });
-  scheduleLbSave();
-}
-
-function buildOfflineLeaderboard(onlinePlayersList) {
-  const onlineKeys = new Set();
-  for (const p of onlinePlayersList) {
-    recordPlayerToLeaderboard(p);
-    onlineKeys.add(String(p.ukey || p.nick || '').toLowerCase());
-  }
-  const all = [...lbStore.values()].map(r => ({
-    ...r,
-    online: onlineKeys.has(r.key)
-  }));
-  return {
-    byWealth: [...all].sort((a, b) => (b.netWorth || 0) - (a.netWorth || 0)).slice(0, 50),
-    byHp: [...all].sort((a, b) => (b.maxHp || 0) - (a.maxHp || 0)).slice(0, 50)
-  };
-}
+const fs = require('fs');
+const path = require('path');
 const http = require('http');
+
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
@@ -87,6 +34,31 @@ const clients = new Map();        // connId -> client
 const byUserKey = new Map();      // userKey -> connId
 const cloudSaves = new Map();     // userKey -> saveObj
 const leaderboardDB = new Map();  // userKey -> rankRecord
+const LB_FILE = path.join(__dirname, 'leaderboard_cache.json');
+try {
+  if (fs.existsSync(LB_FILE)) {
+    const savedLb = JSON.parse(fs.readFileSync(LB_FILE, 'utf8'));
+    if (Array.isArray(savedLb)) {
+      for (const r of savedLb) {
+        if (r && r.ukey) leaderboardDB.set(r.ukey, r);
+      }
+    }
+  }
+} catch {}
+
+let lbSaveTimer = null;
+function scheduleLbSave() {
+  if (lbSaveTimer) return;
+  lbSaveTimer = setTimeout(() => {
+    lbSaveTimer = null;
+    try {
+      const list = [...leaderboardDB.values()]
+        .sort((a, b) => (b.netWorth || 0) - (a.netWorth || 0))
+        .slice(0, 500);
+      fs.writeFileSync(LB_FILE, JSON.stringify(list));
+    } catch {}
+  }, 3000);
+}
 const clans = new Map();          // tag -> clanObj
 const friendsDB = new Map();      // userKey -> { friends: Set, incoming: Map, meta: {} }
 const challenges = new Map();     // chalId -> chalObj
@@ -96,7 +68,6 @@ const mmQueue = [];
 
 let nextId = 1;
 let presenceTimer = null;
-recordPlayerToLeaderboard(player);
 
 function send(ws, obj) {
   if (ws && ws.readyState === 1) {
@@ -134,6 +105,7 @@ function updateLeaderboardEntry(c) {
     carsCount: Math.max(1, Number(c.carsCount) || 1),
     updatedAt: Date.now()
   });
+  scheduleLbSave();
 }
 
 function buildLeaderboardPayload() {
@@ -143,7 +115,9 @@ function buildLeaderboardPayload() {
     const online = !!(connId && clients.has(connId));
     all.push({ ...rec, id: online ? connId : '', online });
   }
- const lb = buildOfflineLeaderboard([...clients.values()].map(c => c.player).filter(Boolean));
+  const byWealth = [...all].sort((a, b) => (b.netWorth || 0) - (a.netWorth || 0)).slice(0, 50);
+  const byHp = [...all].sort((a, b) => (b.maxHp || 0) - (a.maxHp || 0)).slice(0, 50);
+  return { t: 'lb_data', byWealth, byHp };
 }
 
 function applyProfileFields(c, msg) {
