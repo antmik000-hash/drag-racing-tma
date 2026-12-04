@@ -1,8 +1,41 @@
 (() => {
   'use strict';
 
-  const THREE_VER = '0.164.1';
-  const CDN_BASE = `https://cdn.jsdelivr.net/npm/three@${THREE_VER}`;
+  const ESM_THREE = 'https://esm.sh/three@0.164.1';
+  async function loadThreeBundle() {
+    let THREE = null;
+    try {
+      THREE = await import(ESM_THREE);
+    } catch {
+      try {
+        THREE = await import('https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js');
+      } catch {
+        return null;
+      }
+    }
+    const opt = async path => {
+      try { return await import(`${ESM_THREE}/${path}`); } catch { return {}; }
+    };
+    const [gl, dr, rg, ec, rp, ub, op] = await Promise.all([
+      opt('examples/jsm/loaders/GLTFLoader.js'),
+      opt('examples/jsm/loaders/DRACOLoader.js'),
+      opt('examples/jsm/loaders/RGBELoader.js'),
+      opt('examples/jsm/postprocessing/EffectComposer.js'),
+      opt('examples/jsm/postprocessing/RenderPass.js'),
+      opt('examples/jsm/postprocessing/UnrealBloomPass.js'),
+      opt('examples/jsm/postprocessing/OutputPass.js')
+    ]);
+    return {
+      THREE,
+      GLTFLoader: gl.GLTFLoader || null,
+      DRACOLoader: dr.DRACOLoader || null,
+      RGBELoader: rg.RGBELoader || null,
+      EffectComposer: ec.EffectComposer || null,
+      RenderPass: rp.RenderPass || null,
+      UnrealBloomPass: ub.UnrealBloomPass || null,
+      OutputPass: op.OutputPass || null
+    };
+  }
   const DRACO_CDN = 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/';
 
   const ASSETS = {
@@ -504,20 +537,12 @@
     const q = window.NDHomeScene?.getQuality?.() || 'med';
     const isLow = q === 'low';
 
-    let THREE, GLTFLoader, DRACOLoader, RGBELoader, EffectComposer, RenderPass, UnrealBloomPass, OutputPass;
-    try {
-      THREE = await import(`${CDN_BASE}/build/three.module.js`);
-      ({ GLTFLoader }      = await import(`${CDN_BASE}/examples/jsm/loaders/GLTFLoader.js`));
-      ({ DRACOLoader }     = await import(`${CDN_BASE}/examples/jsm/loaders/DRACOLoader.js`));
-      ({ RGBELoader }      = await import(`${CDN_BASE}/examples/jsm/loaders/RGBELoader.js`));
-      ({ EffectComposer }  = await import(`${CDN_BASE}/examples/jsm/postprocessing/EffectComposer.js`));
-      ({ RenderPass }      = await import(`${CDN_BASE}/examples/jsm/postprocessing/RenderPass.js`));
-      ({ UnrealBloomPass } = await import(`${CDN_BASE}/examples/jsm/postprocessing/UnrealBloomPass.js`));
-      ({ OutputPass }      = await import(`${CDN_BASE}/examples/jsm/postprocessing/OutputPass.js`));
-    } catch {
+    const bundle = await loadThreeBundle();
+    if (!bundle || !bundle.THREE) {
       ST.booting = false;
       return false;
     }
+    const { THREE, GLTFLoader, DRACOLoader, RGBELoader, EffectComposer, RenderPass, UnrealBloomPass, OutputPass } = bundle;
 
     ST.THREE = THREE;
     ST.clock = new THREE.Clock();
@@ -543,7 +568,7 @@
     camera.lookAt(0.3, 1.05, 0);
     ST.camera = camera;
 
-    if (!isLow) {
+    if (!isLow && RGBELoader) {
       const pmrem = new THREE.PMREMGenerator(renderer);
       new RGBELoader().load(ASSETS.hdri, t => {
         t.mapping = THREE.EquirectangularReflectionMapping;
@@ -552,11 +577,13 @@
         t.dispose(); pmrem.dispose();
       }, undefined, () => { ST.missingAssets.push(ASSETS.hdri); pmrem.dispose(); });
 
+      if (EffectComposer && RenderPass && UnrealBloomPass && OutputPass) {
       const composer = new EffectComposer(renderer);
       composer.addPass(new RenderPass(scene, camera));
       composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.42, 0.62, 0.74));
       composer.addPass(new OutputPass());
       ST.composer = composer;
+      }
     }
 
     // Освещение ночного двора (луна, фонарь, крыльцо, свет из ворот гаража)
@@ -624,12 +651,11 @@
     scene.add(curb);
 
     // Загрузка glTF/GLB ассетов двора (без примитивных заглушек зданий/деревьев/персонажа!)
-    const draco = new DRACOLoader();
-    draco.setDecoderPath(DRACO_CDN);
-    const gltf = new GLTFLoader();
-    gltf.setDRACOLoader(draco);
+    const gltf = GLTFLoader ? new GLTFLoader() : null;
+    if (gltf && DRACOLoader) { const draco = new DRACOLoader(); draco.setDecoderPath(DRACO_CDN); gltf.setDRACOLoader(draco); }
 
     const loadGlb = (url, cb) => {
+      if (!gltf) return;
       gltf.load(url, g => {
         g.scene.traverse(o => { if (o.isMesh) { o.castShadow = !isLow; o.receiveShadow = !isLow; } });
         cb(g);
