@@ -1346,9 +1346,10 @@
       hide();
       if (choice === 'garage') {
         ND?.enterGarage?.();
+      } else if (choice === 'district') {
+        window.NDPhone?.setLocation?.('district');
       } else {
-        window.NDPhone?.setAtHome?.(false);
-        if (ND?.RT?.mode === 'map') window.NDMap?.setActive?.(true);
+        window.NDPhone?.setLocation?.('global');
       }
     }, 780);
   }
@@ -1383,8 +1384,12 @@
             <span>Гараж</span>
             <svg viewBox="0 0 24 24"><path d="M4 16v-4l2.2-5h11.6L20 12v4z"/><path d="M7 12h10"/></svg>
           </button>
-          <button class="nd-door-btn primary" data-door="map">
-            <span>Глобальная карта</span>
+          <button class="nd-door-btn" data-door="district">
+            <span>Жилой район (2.5D)</span>
+            <svg viewBox="0 0 24 24"><path d="M3.5 11.2L12 4l8.5 7.2"/><path d="M6 10v10h12V10"/></svg>
+          </button>
+          <button class="nd-door-btn primary" data-door="global">
+            <span>Глобальная карта (2D)</span>
             <svg viewBox="0 0 24 24"><path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z"/></svg>
           </button>
         </div>
@@ -1658,17 +1663,17 @@
     setTimeout(syncWithGameMode, 120);
     if (!window.NDDoorFlow && !document.querySelector('script[src*="door_exit.js"]')) {
       const sc = document.createElement('script');
-      sc.src = './door_exit.js?v=39';
+      sc.src = './door_exit.js?v=41';
       document.body.appendChild(sc);
     }
     if (!window.NDWorldMap && !document.querySelector('script[src*="world_map.js"]')) {
       const sc2 = document.createElement('script');
-      sc2.src = './world_map.js?v=40';
+      sc2.src = './world_map.js?v=41';
       document.body.appendChild(sc2);
     }
     if (!window.NDStory && !document.querySelector('script[src*="story_system.js"]')) {
       const sc3 = document.createElement('script');
-      sc3.src = './story_system.js?v=39';
+      sc3.src = './story_system.js?v=41';
       document.body.appendChild(sc3);
     }
 
