@@ -125,11 +125,34 @@ function scheduleTerrSave() {
   }, 1500);
 }
 
-function getTerritoriesObj() {
+function getTerritoriesObj(includeGhost = true) {
   const out = {};
   for (const [dk, rec] of territories.entries()) {
     const connId = byUserKey.get(rec.ownerKey);
-    out[dk] = { ...rec, online: !!(connId && clients.has(connId)) };
+    const hasGhost = Array.isArray(rec.ghost) && rec.ghost.length >= 2;
+    if (includeGhost) {
+      out[dk] = { ...rec, hasGhost, online: !!(connId && clients.has(connId)) };
+    } else {
+      const { ghost, ...lite } = rec;
+      out[dk] = { ...lite, hasGhost, online: !!(connId && clients.has(connId)) };
+    }
+  }
+  return out;
+}
+
+function sanitizeGhost(raw) {
+  if (!Array.isArray(raw) || raw.length < 2) return [];
+  const out = [];
+  const lim = Math.min(420, raw.length);
+  for (let i = 0; i < lim; i++) {
+    const s = raw[i];
+    if (!Array.isArray(s) || s.length < 3) continue;
+    out.push([
+      Math.max(0, Math.min(60000, Math.round(Number(s[0]) || 0))),
+      Math.max(0, Math.min(12000, Math.round(Number(s[1]) || 0))),
+      Math.max(0, Math.min(3000, Math.round(Number(s[2]) || 0))),
+      Math.round(Number(s[3]) || 0)
+    ]);
   }
   return out;
 }
@@ -357,7 +380,7 @@ function flushPresence() {
     byLoc[c.loc || 0] = (byLoc[c.loc || 0] || 0) + 1;
   }
   const clanList = buildClanList();
-  const msg = JSON.stringify({ t: 'world', players, byLoc, totalOnline: clients.size, clans: clanList, territories: getTerritoriesObj() });
+  const msg = JSON.stringify({ t: 'world', players, byLoc, totalOnline: clients.size, clans: clanList, territories: getTerritoriesObj(false) });
   for (const c of clients.values()) {
     if (c.ws.readyState === 1) {
       try { c.ws.send(msg); } catch {}
@@ -772,8 +795,16 @@ wss.on('connection', (ws, req) => {
       if (msg.profile) applyProfileFields(c, msg.profile);
       const dk = Number(msg.dk);
       if (!Number.isInteger(dk) || dk < 0 || dk > 7) return;
-      if (!c.ukey || c.ukey.startsWith('tmp_')) return;
+      // Гарантируем валидный ukey даже если игрок ещё не прислал tgId
+      if (!c.ukey || c.ukey.startsWith('tmp_')) {
+        const fallbackNick = String(msg.profile?.nick || msg.nick || c.nick || ('racer_' + c.id)).slice(0, 22);
+        c.nick = fallbackNick;
+        c.ukey = 'nk_' + fallbackNick.toLowerCase().replace(/^@/, '').trim();
+        byUserKey.set(c.ukey, c.id);
+      }
       const prev = territories.get(dk);
+      const cleanGhost = sanitizeGhost(msg.ghost);
+      const runTime = +(Math.max(2.2, Math.min(60, Number(msg.time) || 12.5))).toFixed(3);
       const rec = {
         dk,
         ownerKey: c.ukey,
@@ -781,9 +812,11 @@ wss.on('connection', (ws, req) => {
         ownerClan: c.clan || '',
         ownerClanCol: c.clanCol || '#465066',
         hp: Math.max(80, Math.round(Number(msg.hp) || c.hp || 150)),
-        bestTime: +(Math.max(2.5, Math.min(45, Number(msg.time) || 12.5))).toFixed(3),
+        bestTime: runTime,
         car: Math.max(0, Number(msg.car ?? c.car) || 0),
         col: Number(msg.col ?? c.col) || 0,
+        ext: (msg.ext && typeof msg.ext === 'object') ? msg.ext : (c.ext || {}),
+        ghost: cleanGhost,
         capturedAt: Date.now()
       };
       territories.set(dk, rec);
@@ -796,14 +829,14 @@ wss.on('connection', (ws, req) => {
       if (prev && prev.ownerKey && prev.ownerKey !== c.ukey) {
         const prevC = resolveLiveClient(null, prev.ownerKey);
         if (prevC) {
-          send(prevC.ws, { t: 'toast', msg: `⚔ ${c.nick} ОТЖАЛ У ТЕБЯ РАЙОН #${dk + 1}!` });
+          send(prevC.ws, { t: 'toast', msg: `⚔ ${c.nick} ПОБИЛ ТВОЮ ЗАПИСЬ И ОТЖАЛ РАЙОН #${dk + 1}!` });
         }
       }
       broadcastGlobal({
         t: 'terr_sync',
-        territories: getTerritoriesObj(),
+        territories: getTerritoriesObj(true),
         clans: buildClanList(),
-        event: { dk, nick: c.nick, clan: c.clan || '', prevNick: prev?.ownerNick || '' }
+        event: { dk, nick: c.nick, clan: c.clan || '', prevNick: prev?.ownerNick || '', time: runTime }
       });
       broadcastPresence();
       return;
