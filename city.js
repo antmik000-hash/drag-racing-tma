@@ -255,9 +255,9 @@
 
     // 1. Главный Гараж, 3 отдельные МАСТЕРСКИЕ (тюнинг + перекраска/сброс хвоста) и 4 АЗС вне дорог
     SPECIAL_SPOTS.push({ id: 'garage',   label: 'ВОЙТИ В GARAGE',               x: 399,  y: -32,   r: 92, col: '#c93446', tag: 'GARAGE' });
-    SPECIAL_SPOTS.push({ id: 'workshop', label: 'МАСТЕРСКАЯ · ТЮНИНГ / ПОКРАСКА', x: -416, y: -440,  r: 96, col: '#f59e0b', tag: 'WORKSHOP' });
-    SPECIAL_SPOTS.push({ id: 'workshop', label: 'МАСТЕРСКАЯ · ТЮНИНГ / ПОКРАСКА', x: 269,  y: -1101, r: 96, col: '#f59e0b', tag: 'WORKSHOP' });
-    SPECIAL_SPOTS.push({ id: 'workshop', label: 'МАСТЕРСКАЯ · ТЮНИНГ / ПОКРАСКА', x: 206,  y: 1059,  r: 96, col: '#f59e0b', tag: 'WORKSHOP' });
+    SPECIAL_SPOTS.push({ id: 'underground', label: 'ПОДПОЛЬНАЯ МАСТЕРСКАЯ И СВАЛКА', x: -416, y: -440,  r: 96, col: '#e11d48', tag: 'UNDERGROUND' });
+    SPECIAL_SPOTS.push({ id: 'underground', label: 'ПОДПОЛЬНАЯ МАСТЕРСКАЯ И СВАЛКА', x: 269,  y: -1101, r: 96, col: '#e11d48', tag: 'UNDERGROUND' });
+    SPECIAL_SPOTS.push({ id: 'underground', label: 'ПОДПОЛЬНАЯ МАСТЕРСКАЯ И СВАЛКА', x: 206,  y: 1059,  r: 96, col: '#e11d48', tag: 'UNDERGROUND' });
     SPECIAL_SPOTS.push({ id: 'gas',      label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО',  x: -293, y: 206,   r: 92, col: '#38bdf8', tag: 'GAS / PIT' });
     SPECIAL_SPOTS.push({ id: 'gas',      label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО',  x: -261, y: -1055, r: 92, col: '#38bdf8', tag: 'GAS / PIT' });
     SPECIAL_SPOTS.push({ id: 'gas',      label: 'АЗС: ТОПЛИВО + ШИНЫ + ТУРБО',  x: 1191, y: 1137,  r: 92, col: '#38bdf8', tag: 'GAS / PIT' });
@@ -1908,12 +1908,12 @@
       startSpecialOp('sprint', { nick: RT.nearSpot.nick });
       return;
     }
-    if (RT.nearSpot.id === 'workshop') {
-      bankHotCombo('МАСТЕРСКАЯ');
+    if (RT.nearSpot.id === 'underground') {
+      bankHotCombo('ПОДПОЛЬНАЯ МАСТЕРСКАЯ');
       if (wantedStars > 0) {
         const minCopD = RT.COPS.reduce((a, cp) => cp.patrol ? a : Math.min(a, Math.hypot(RT.C.x - cp.x, RT.C.y - cp.y)), 9999);
         if (minCopD < 155) {
-          ND.say('КОПЫ ПРЯМО НА ХВОСТЕ — ОТОРВИСЬ, ЧТОБЫ ПЕРЕКРАСИТЬСЯ!', 1.8);
+          ND.say('КОПЫ ПРЯМО НА ХВОСТЕ — ОТОРВИСЬ, ЧТОБЫ ЗАЕХАТЬ В ПОДПОЛЬЕ!', 1.8);
           return;
         }
         const fee = wantedStars * 1500;
@@ -1927,19 +1927,18 @@
           RT.COPS.forEach(cp => { cp.patrol = true; cp.caught = 0; });
           ND.save();
           window.NDAudio?.beep?.(920, 0.2, 'triangle', 0.09);
-          ND.say(`ПЕРЕКРАСКА ЗА ${ND.fmt$(fee)}! РОЗЫСК СНЯТ И ШИНЫ ЦЕЛЫ!`, 2.4);
+          ND.say(`ПЕРЕКРАСКА В ПОДПОЛЬЕ (-${ND.fmt$(fee)})! ХВОСТ СБРОШЕН!`, 2.4);
         } else {
           ND.say(`НУЖНО ${ND.fmt$(fee)} НА ПЕРЕКРАСКУ`, 1.4);
         }
         return;
       }
-      exit();
-      ND.enterGarage?.();
-      setTimeout(() => {
-        if (ND.RT) ND.RT.sheet = 'workshop';
-        document.querySelector('[data-a="openws"], [data-tab="workshop"], [data-sh="workshop"]')?.click();
-        ND.ui?.();
-      }, 60);
+      if (window.NDHub?.openUnderground) {
+        window.NDHub.openUnderground('scrap');
+      } else {
+        exit();
+        ND.enterGarage?.();
+      }
       return;
     }
     if (RT.nearSpot.id === 'garage') {
@@ -2253,14 +2252,14 @@
         m.strokeStyle = '#c93446'; m.lineWidth = 1.4; m.stroke();
         m.fillStyle = '#fff'; m.font = `700 ${Math.max(8, Math.round(9.5 * z))}px "JetBrains Mono",monospace`;
         m.textAlign = 'center'; m.textBaseline = 'middle'; m.fillText('GARAGE', sx, sy - bh * 0.48 + 9.5 * z);
-      } else if (sp.id === 'workshop') {
+      } else if (sp.id === 'underground') {
         const bw = 122 * z, bh = 78 * z;
         // Асфальтовая площадка с жёлто-чёрной разметкой
         m.fillStyle = '#181c24'; rrect(m, sx - bw * 0.64, sy - bh * 0.65, bw * 1.28, bh * 1.40, 6 * z); m.fill();
-        m.strokeStyle = 'rgba(245, 158, 11, 0.65)'; m.lineWidth = 1.6; m.strokeRect(sx - bw * 0.58, sy + bh * 0.08, bw * 1.16, bh * 0.56);
+        m.strokeStyle = 'rgba(225, 29, 72, 0.72)'; m.lineWidth = 1.6; m.strokeRect(sx - bw * 0.58, sy + bh * 0.08, bw * 1.16, bh * 0.56);
         // Оранжевый свет из открытого тюнинг-бокса
         const glow = m.createLinearGradient(sx, sy + bh * 0.04, sx, sy + bh * 0.64);
-        glow.addColorStop(0, 'rgba(245, 158, 11, 0.45)'); glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        glow.addColorStop(0, 'rgba(225, 29, 72, 0.48)'); glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
         m.fillStyle = glow; m.fillRect(sx - bw * 0.38, sy + bh * 0.06, bw * 0.76, bh * 0.54);
         // 2.5D ангар мастерской
         m.fillStyle = 'rgba(0,0,0,0.52)'; m.fillRect(sx - bw * 0.5 + 5 * z, sy - bh * 0.62 + 6 * z, bw, bh * 0.74);
@@ -2272,7 +2271,7 @@
         m.fillStyle = '#0d1018'; rrect(m, sx - 44 * z, sy - bh * 0.48, 88 * z, 18 * z, 4); m.fill();
         m.strokeStyle = '#f59e0b'; m.lineWidth = 1.5; m.stroke();
         m.fillStyle = '#fde68a'; m.font = `700 ${Math.max(8, Math.round(9.2 * z))}px "JetBrains Mono",monospace`;
-        m.textAlign = 'center'; m.textBaseline = 'middle'; m.fillText('WORKSHOP', sx, sy - bh * 0.48 + 9.5 * z);
+        m.textAlign = 'center'; m.textBaseline = 'middle'; m.fillText('ПОДПОЛЬЕ', sx, sy - bh * 0.48 + 9.5 * z);
       } else {
         const bw = 116 * z, bh = 72 * z;
         // Площадка АЗС с колонками
