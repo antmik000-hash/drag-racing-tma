@@ -765,8 +765,10 @@
     let rewardNote = '';
 
     if (won && stSave) {
-      const firstWin = !stSave.defeatedBosses[boss.id];
+      if (!stSave.bossRewarded) stSave.bossRewarded = {};
+      const firstWin = !stSave.bossRewarded[boss.id];
       stSave.defeatedBosses[boss.id] = 1;
+      if (firstWin) stSave.bossRewarded[boss.id] = 1;
       if (firstWin) {
         ND.S.rep = (ND.S.rep || 0) + (boss.rewardRep || 45);
         if (!Array.isArray(ND.S.cases)) ND.S.cases = [0, 0, 0];
@@ -821,7 +823,10 @@
       nextBtn.onclick = () => {
         window.NDAudio?.click?.();
         hideOverlay();
-        openStoryDossier();
+        const ND2 = getND();
+        if (ND2?.RT) { ND2.RT.res = null; ND2.RT.R = null; ND2.RT.mode = 'map'; }
+        document.body.classList.remove('inrace');
+        startNextStoryStep();
       };
     }
     const retryBtn = box.querySelector('#stPostRetry');
@@ -834,19 +839,93 @@
     }
   }
 
+  function resolveStoryContextForRace(R) {
+    if (!R) return null;
+    if (ST.activeContext) return ST.activeContext;
+    // Резерв при реванше («ЕЩЁ РАЗ» -> имя «РЕВАНШ: ...») или потере контекста: сопоставляем с текущим этапом сюжета!
+    const nxt = getNextStep();
+    if (!nxt || nxt.allDone) return null;
+    const rn = String(R.name || '').toLowerCase();
+    if (nxt.step.kind === 'boss') {
+      const b = getBossById(nxt.step.bossId);
+      if (b && (R.boss || rn.includes(String(b.name || '').toLowerCase()))) {
+        return { kind: 'boss', chapterId: nxt.chapterIdx, boss: b, step: nxt.step };
+      }
+    } else if (nxt.step.rivalName && rn.includes(String(nxt.step.rivalName).toLowerCase())) {
+      return { kind: 'step', chapterId: nxt.chapterIdx, step: nxt.step };
+    }
+    if (rn.includes('пролог')) return { kind: 'prologue' };
+    return null;
+  }
+
+  function injectFinishStoryButton() {
+    const ND = getND();
+    const res = ND?.RT?.res;
+    const R = ND?.RT?.R;
+    if (!res || !R) return;
+    const card = document.querySelector('#racePanel .card');
+    if (!card || document.getElementById('stFinishNextBtn')) return;
+
+    const ctx = resolveStoryContextForRace(R);
+    // Проверяем, был ли это сюжетный заезд (либо уже засчитанный за этот R)
+    const isStoryRace = !!ctx || ST.lastStoryRaceRef === R;
+    if (!isStoryRace) return;
+
+    const nxt = getNextStep();
+    const btn = document.createElement('button');
+    btn.id = 'stFinishNextBtn';
+    btn.className = 'b go';
+    btn.style.cssText = 'width:100%;margin-top:8px;min-height:46px;font-weight:800;background:#e5a443!important;border-color:#f5cf84!important;color:#140e05!important';
+
+    if (res.win) {
+      btn.textContent = nxt.allDone
+        ? 'СЮЖЕТ ЗАВЕРШЁН · ОТКРЫТЬ КАМПАНИЮ'
+        : `ПРОДОЛЖИТЬ СЮЖЕТ: ${nxt.step.title.toUpperCase()} →`;
+      btn.onclick = () => {
+        window.NDAudio?.click?.();
+        if (ND.RT) { ND.RT.res = null; ND.RT.R = null; ND.RT.mode = 'map'; }
+        document.body.classList.remove('inrace');
+        startNextStoryStep();
+      };
+    } else {
+      btn.textContent = 'ПОВТОРИТЬ СЮЖЕТНЫЙ ЭТАП →';
+      btn.onclick = () => {
+        window.NDAudio?.click?.();
+        if (ND.RT) { ND.RT.res = null; ND.RT.R = null; ND.RT.mode = 'map'; }
+        document.body.classList.remove('inrace');
+        startNextStoryStep();
+      };
+    }
+
+    const btns = card.querySelector('.grid2');
+    if (btns) card.insertBefore(btn, btns);
+    else card.appendChild(btn);
+  }
+
   function onRaceFinishCheck() {
     const ND = getND();
     const res = ND?.RT?.res;
     const R = ND?.RT?.R;
-    if (!res || !R || ST.lastHandledRace === R) return;
-    if (!ST.activeContext) return;
+    if (!res || !R) return;
+
+    const ctx = resolveStoryContextForRace(R);
+    if (!ctx) return;
+
+    if (ST.lastHandledRace === R) {
+      injectFinishStoryButton();
+      return;
+    }
 
     ST.lastHandledRace = R;
-    const ctx = ST.activeContext;
-    ST.activeContext = null;
+    ST.lastStoryRaceRef = R;
     const won = !!res.win;
 
+    // Если игрок ПРОИГРАЛ — НЕ стираем ST.activeContext, чтобы победа в реванше («ЕЩЁ РАЗ») 100% засчиталась!
+    if (won) ST.activeContext = null;
+    else ST.activeContext = ctx;
+
     if (ctx.kind === 'prologue') {
+      injectFinishStoryButton();
       setTimeout(() => {
         if (won) {
           playCutscene(
@@ -861,12 +940,25 @@
             { badge: 'ПРОЛОГ · РЕВАНШ', lastBtn: 'Повторить заезд' }
           );
         }
-      }, 950);
+      }, 750);
       return;
     }
 
     if (ctx.kind === 'boss' && ctx.boss) {
-      setTimeout(() => showBossPostRace(ctx.boss, won), 950);
+      // Сразу сохраняем победу, не дожидаясь закрытия модалки!
+      if (won) {
+        const stSave = ensureStorySave();
+        if (stSave && !stSave.defeatedBosses[ctx.boss.id]) {
+          stSave.defeatedBosses[ctx.boss.id] = 1;
+          const chObj = CHAPTERS.find(c => c.bossId === ctx.boss.id);
+          if (chObj) chObj.steps.forEach(s => { stSave.completedSteps[s.id] = 1; });
+          syncLinearIndices(stSave);
+          ND.save();
+          updateGlobalMapStoryBar();
+        }
+      }
+      injectFinishStoryButton();
+      setTimeout(() => showBossPostRace(ctx.boss, won), 750);
       return;
     }
 
@@ -879,9 +971,21 @@
           ND.save();
           updateGlobalMapStoryBar();
         }
+        injectFinishStoryButton();
+        const nxt = getNextStep();
+        const nextLabel = nxt.allDone ? 'К досье сюжета' : `Далее: ${nxt.step.title}`;
+        const onPostDone = () => {
+          if (!nxt.allDone) {
+            if (ND.RT) { ND.RT.res = null; ND.RT.R = null; ND.RT.mode = 'map'; }
+            document.body.classList.remove('inrace');
+            startNextStoryStep();
+          }
+        };
         if (ctx.step.postCutscene?.length) {
-          setTimeout(() => playCutscene(ctx.step.postCutscene, null, { badge: 'СЮЖЕТ · ДАЛЕЕ' }), 950);
+          setTimeout(() => playCutscene(ctx.step.postCutscene, onPostDone, { badge: 'СЮЖЕТ · ЭТАП ПРОЙДЕН', lastBtn: nextLabel }), 750);
         }
+      } else {
+        injectFinishStoryButton();
       }
     }
   }
@@ -1038,8 +1142,9 @@
       bar.id = 'ndGlobalStoryBar';
       bar.className = 'nd-gmap-bar hidden';
       bar.innerHTML = `
-        <button class="nd-gmap-btn home" id="ndGmHomeBtn">Мой дом (2.5D)</button>
-        <button class="nd-gmap-btn story" id="ndGmStoryBtn"><span id="ndGmStoryTxt">Сюжет</span><b>Открыть</b></button>`;
+        <button class="nd-gmap-btn home" id="ndGmHomeBtn">Дом (2.5D)</button>
+        <button class="nd-gmap-btn story" id="ndGmStoryBtn"><span id="ndGmStoryTxt">Сюжет</span></button>
+        <button class="nd-gmap-btn" id="ndGmBossBtn" style="flex-shrink:0;border-color:rgba(209,59,76,.62);background:rgba(44,16,22,.92);color:#ffc4cb">Боссы</button>`;
       document.body.appendChild(bar);
       bar.querySelector('#ndGmHomeBtn').onclick = () => {
         window.NDAudio?.init?.(); window.NDAudio?.click?.();
@@ -1048,6 +1153,12 @@
       bar.querySelector('#ndGmStoryBtn').onclick = () => {
         window.NDAudio?.init?.(); window.NDAudio?.click?.();
         openStoryDossier();
+      };
+      bar.querySelector('#ndGmBossBtn').onclick = () => {
+        window.NDAudio?.init?.(); window.NDAudio?.click?.();
+        const ND2 = getND();
+        if (ND2?.openSheet) ND2.openSheet('boss');
+        else document.querySelector('#nav [data-sh="boss"], [data-sh="boss"]')?.click();
       };
     }
     return bar;
@@ -1074,7 +1185,7 @@
       if (txtEl) {
         txtEl.textContent = nxt.allDone
           ? 'Сюжет: все 5 глав пройдены'
-          : `Сюжет · Гл.${nxt.chapterIdx + 1} (${nxt.stepIdx + 1}/${nxt.chapter.steps.length}): ${nxt.step.title}`;
+          : `Сюжет Гл.${nxt.chapterIdx + 1}: ${nxt.step.title}`;
       }
     }
   }
@@ -1096,7 +1207,7 @@
     ensureStorySave();
 
     new MutationObserver(updateGlobalMapStoryBar).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    setInterval(updateGlobalMapStoryBar, 700);
+    setInterval(() => { updateGlobalMapStoryBar(); onRaceFinishCheck(); }, 450);
     setTimeout(updateGlobalMapStoryBar, 200);
 
     window.NDStory = {
@@ -1112,6 +1223,7 @@
       getCurrentChapter,
       getCurrentBoss,
       updateGlobalMapStoryBar,
+      injectFinishStoryButton,
       onRaceFinishCheck
     };
   }
