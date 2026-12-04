@@ -537,6 +537,89 @@
     addEventListener('keyup', e => { if (e.code === 'KeyO' || e.code === 'ShiftRight') EXP_RT.obHeld = false; });
     addEventListener('blur', () => { EXP_RT.obHeld = false; });
 
+
+  // ===== АВТООЧИСТКА БЕЛОГО ФОНА НА МИНИАТЮРАХ НОВЫХ АВТО (САЛОН / ГАРАЖ / ТОП) =====
+  const CLEAN_THUMB_CACHE = new Map();
+  const CLEAN_THUMB_PENDING = new Set();
+
+  function makeTransparentThumb(src, cb) {
+    if (CLEAN_THUMB_CACHE.has(src)) { cb(CLEAN_THUMB_CACHE.get(src)); return; }
+    if (CLEAN_THUMB_PENDING.has(src)) return;
+    CLEAN_THUMB_PENDING.add(src);
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      try {
+        const w = 320, h = Math.max(40, Math.round(w * im.naturalHeight / im.naturalWidth));
+        const cn = document.createElement('canvas'); cn.width = w; cn.height = h;
+        const x = cn.getContext('2d', { willReadFrequently: true });
+        x.drawImage(im, 0, 0, w, h);
+        const img = x.getImageData(0, 0, w, h), d = img.data, total = w * h;
+        const vis = new Uint8Array(total), q = new Int32Array(total);
+        let hd = 0, tl = 0;
+        const isW = p4 => d[p4 + 3] < 12 || (Math.min(d[p4], d[p4 + 1], d[p4 + 2]) > 202 && (Math.max(d[p4], d[p4 + 1], d[p4 + 2]) - Math.min(d[p4], d[p4 + 1], d[p4 + 2])) < 38);
+        const push = i => { if (i >= 0 && i < total && !vis[i] && isW(i * 4)) { vis[i] = 1; q[tl++] = i; } };
+        const bfs = () => { while (hd < tl) { const i = q[hd++], cx = i % w, cy = (i - cx) / w; if (cx > 0) push(i - 1); if (cx < w - 1) push(i + 1); if (cy > 0) push(i - w); if (cy < h - 1) push(i + w); } };
+        for (let i = 0; i < w; i++) { push(i); push((h - 1) * w + i); }
+        for (let j = 0; j < h; j++) { push(j * w); push(j * w + w - 1); }
+        bfs();
+        let minX = w, maxX = 0, minY = h, maxY = 0;
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+          const idx = j * w + i;
+          if (!vis[idx] && d[idx * 4 + 3] > 20) { if (i < minX) minX = i; if (i > maxX) maxX = i; if (j < minY) minY = j; if (j > maxY) maxY = j; }
+        }
+        if (maxX > minX && maxY > minY) {
+          const bw = maxX - minX, bh = maxY - minY, y0 = minY + Math.floor(bh * 0.76);
+          for (let j = y0; j <= maxY; j++) for (let i = minX; i <= maxX; i++) {
+            if ((i >= minX + bw * 0.14 && i <= minX + bw * 0.28) || (i >= minX + bw * 0.72 && i <= minX + bw * 0.86)) continue;
+            push(j * w + i);
+          }
+          bfs();
+        }
+        for (let i = 0; i < total; i++) if (vis[i]) d[i * 4 + 3] = 0;
+        if (maxX > minX && maxY > minY) {
+          for (let i = minX; i <= maxX; i++) {
+            let bot = -1;
+            for (let j = maxY; j >= Math.max(minY, maxY - 10); j--) if (d[(j * w + i) * 4 + 3] > 0) { bot = j; break; }
+            if (bot < 0 || bot < maxY - 5) continue;
+            let top = bot; while (top > minY && d[((top - 1) * w + i) * 4 + 3] > 0) top--;
+            if (bot - top + 1 <= 8) for (let j = top; j <= bot; j++) d[(j * w + i) * 4 + 3] = 0;
+          }
+        }
+        x.putImageData(img, 0, 0);
+        const url = cn.toDataURL('image/png');
+        CLEAN_THUMB_CACHE.set(src, url);
+        CLEAN_THUMB_PENDING.delete(src);
+        cb(url);
+      } catch { CLEAN_THUMB_PENDING.delete(src); }
+    };
+    im.onerror = () => CLEAN_THUMB_PENDING.delete(src);
+    im.src = src;
+  }
+
+  function cleanCustomCarThumbs() {
+    document.querySelectorAll('img[src*="cars/custom/"]').forEach(img => {
+      if (img.dataset.expClean) return;
+      const origSrc = img.getAttribute('src');
+      if (!origSrc || origSrc.startsWith('data:')) return;
+      if (CLEAN_THUMB_CACHE.has(origSrc)) {
+        img.dataset.expClean = '1';
+        img.src = CLEAN_THUMB_CACHE.get(origSrc);
+        img.style.background = 'transparent';
+      } else {
+        makeTransparentThumb(origSrc, url => {
+          document.querySelectorAll(`img[src="${origSrc}"]`).forEach(el => {
+            el.dataset.expClean = '1';
+            el.src = url;
+            el.style.background = 'transparent';
+          });
+        });
+      }
+    });
+  }
+
+    setInterval(cleanCustomCarThumbs, 600);
+    cleanCustomCarThumbs();
     window.NDExpCore = { state: EXP_RT, startCityOperation, evalSurfaceMeta, isPurgeNow };
     requestAnimationFrame(loop);
   }
