@@ -1,0 +1,1338 @@
+(() => {
+  'use strict';
+
+  const THREE_VER = '0.164.1';
+  const CDN_BASE = `https://cdn.jsdelivr.net/npm/three@${THREE_VER}`;
+  const DRACO_CDN = 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/';
+
+  const QUALITY_CFG = {
+    high: { dpr: 2.0, shadows: true,  shadowSize: 1024, bloom: true,  hdri: true,  texSize: 1024, lod: 0 },
+    med:  { dpr: 1.5, shadows: true,  shadowSize: 512,  bloom: true,  hdri: true,  texSize: 512,  lod: 1 },
+    low:  { dpr: 1.0, shadows: false, shadowSize: 0,    bloom: false, hdri: false, texSize: 512,  lod: 2 }
+  };
+
+  // Габариты стартовой однокомнатной квартиры (в метрах, Y вверх, камера смотрит по -Z)
+  const ROOM = {
+    w: 6.4,
+    d: 4.8,
+    h: 2.95,
+    walkMinX: -2.65,
+    walkMaxX: 2.65,
+    walkMinZ: -1.75,
+    walkMaxZ: 1.75,
+    // Якоря объектов (для загрузки GLB, коллизий и мировых подсказок)
+    bed:     { x: -2.05, z: -1.10, ry: 0,           box: { x0: -2.95, x1: -1.10, z0: -2.15, z1: -0.25 } },
+    kitchen: { x: -2.15, z: 1.18,  ry: Math.PI / 2, box: { x0: -3.05, x1: -1.35, z0: 0.48,  z1: 2.05 } },
+    desk:    { x: 0.35,  z: -1.68, ry: 0,           box: { x0: -0.45, x1: 1.25,  z0: -2.25, z1: -1.15 } },
+    rug:     { x: 0.0,   z: 0.25,  ry: 0 },
+    lamp:    { x: 0.92,  z: -1.72, y: 0.78 },
+    props:   { x: 0.20,  z: -1.65, y: 0.78 },
+    window:  { x: -0.65, y: 1.58,  z: -2.38, w: 2.1, h: 1.38 },
+    door:    { x: 2.52,  y: 0,     z: -2.36, w: 0.96, h: 2.12, triggerDist: 1.18 }
+  };
+
+  const COLLIDERS = [ROOM.bed.box, ROOM.kitchen.box, ROOM.desk.box];
+
+  const ASSET_PATHS = {
+    hdri: 'assets/home/env/dikhololo_night_1k.hdr',
+    textures: {
+      wood:    { d: 'assets/home/textures/wood_floor_diff_1k.webp',   n: 'assets/home/textures/wood_floor_nor_gl_1k.webp',   r: 'assets/home/textures/wood_floor_rough_1k.webp' },
+      plaster: { d: 'assets/home/textures/plaster_grey_diff_1k.webp', n: 'assets/home/textures/plaster_grey_nor_gl_1k.webp', r: 'assets/home/textures/plaster_grey_rough_1k.webp' },
+      tile:    { d: 'assets/home/textures/ceramic_tile_diff_1k.webp', n: 'assets/home/textures/ceramic_tile_nor_gl_1k.webp', r: 'assets/home/textures/ceramic_tile_rough_1k.webp' }
+    },
+    models: {
+      character_player: 'assets/home/character_player.glb',
+      smartphone:       'assets/home/smartphone.glb',
+      bed:              'assets/home/bed.glb',
+      desk_set:         'assets/home/desk_set.glb',
+      kitchen_corner:   'assets/home/kitchen_corner.glb',
+      rug:              'assets/home/rug.glb',
+      desk_lamp:        'assets/home/desk_lamp.glb',
+      props_clutter:    'assets/home/props_clutter.glb',
+      door_assembly:    'assets/home/door_assembly.glb'
+    }
+  };
+
+  const ST = {
+    mounted: false,
+    visible: false,
+    booting: false,
+    ready: false,
+    quality: 'med',
+    THREE: null,
+    renderer: null,
+    composer: null,
+    bloomPass: null,
+    scene: null,
+    camera: null,
+    clock: null,
+    raf: 0,
+    container: null,
+    canvas: null,
+    missingAssets: [],
+    loadedAssets: {},
+
+    // Персонаж и управление пальцем
+    player: {
+      x: 0.15, z: 0.45, yaw: 0.25,
+      targetX: 0.15, targetZ: 0.45,
+      speed: 0, maxSpeed: 1.65,
+      walking: false,
+      holdingPhone: true,
+      phoneFocus: 0, // 0..1 плавный зум камеры к телефону
+      stepPhase: 0,
+      root: null,
+      mixer: null,
+      clips: {},
+      curClip: '',
+      handBone: null,
+      phoneLight: null,
+      phoneNode: null
+    },
+
+    // Дверь
+    door: {
+      pivot: null,
+      openTarget: 0,
+      openVal: 0,
+      hallLight: null,
+      near: false,
+      busy: false
+    },
+
+    // Ввод пальцем
+    drag: { active: false, pid: -1, startX: 0, startY: 0, moved: false },
+    floorMarker: null,
+    floorMarkerAlpha: 0,
+
+    // Мониторинг FPS (>= 30 fps)
+    fpsFrames: 0,
+    fpsAccum: 0,
+    lowFpsStreak: 0,
+
+    // Мировые HTML-подсказки (привязаны к 3D-координатам, не к низу экрана)
+    promptPhone: null,
+    promptDoor: null,
+    lampLight: null,
+    cityParallaxMesh: null,
+    raycaster: null,
+    floorPlane: null
+  };
+
+  function getND() { return window.ND; }
+
+  // =========================================================================
+  // 1. АВТООПРЕДЕЛЕНИЕ КАЧЕСТВА (LOW / MED / HIGH)
+  // =========================================================================
+  function detectInitialQuality() {
+    if (window.ND?.S?.set?.lowQ) return 'low';
+    const cores = navigator.hardwareConcurrency || 4;
+    const mem = navigator.deviceMemory || 4;
+    const dpr = window.devicePixelRatio || 1;
+    let gpu = '';
+    try {
+      const tc = document.createElement('canvas');
+      const gl = tc.getContext('webgl2') || tc.getContext('webgl');
+      const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+      if (ext) gpu = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '').toLowerCase();
+    } catch {}
+
+    if (/mali-4|mali-t|adreno\s*[345]\d\d|powervr|swiftshader|llvmpipe/.test(gpu) || cores <= 2 || mem <= 2) {
+      return 'low';
+    }
+    if (/apple\s*gpu|adreno\s*[67]\d\d|mali-g7|rtx|gtx|radeon|rx\s*\d/.test(gpu) && cores >= 6 && mem >= 4 && dpr >= 1.5) {
+      return 'high';
+    }
+    return 'med';
+  }
+
+  // =========================================================================
+  // 2. СТИЛИ СЦЕНЫ ДОМА И МИРОВЫХ ПОДСКАЗОК (БЕЗ КНОПОК ВНИЗУ И БЕЗ ЭМОДЗИ)
+  // =========================================================================
+  function injectStyles() {
+    if (document.getElementById('ndHomeSceneCss')) return;
+    const st = document.createElement('style');
+    st.id = 'ndHomeSceneCss';
+    st.textContent = `
+      .nd-home-stage{
+        position:fixed;inset:0;z-index:45;background:#06080e;
+        overflow:hidden;touch-action:none;user-select:none;
+        transition:opacity .32s ease;
+      }
+      .nd-home-stage.hidden{display:none!important}
+      .nd-home-stage canvas{width:100%;height:100%;display:block;touch-action:none}
+
+      /* Ненавязчивый индикатор качества / локации сверху (без кнопок) */
+      .nd-home-toptag{
+        position:fixed;left:16px;top:calc(12px + env(safe-area-inset-top, 0px));z-index:48;
+        padding:6px 11px;border-radius:10px;
+        background:rgba(10,14,22,.64);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+        border:1px solid rgba(255,255,255,.10);
+        color:rgba(240,243,250,.86);font:500 13px/1.2 "Inter",-apple-system,sans-serif;
+        pointer-events:none;
+      }
+      .nd-home-toptag b{color:#e5a443;font-weight:600}
+
+      /* Мировые подсказки действий — привязаны к 3D-объектам в комнате */
+      .nd-world-anchor{
+        position:fixed;left:0;top:0;z-index:52;
+        transform:translate(-50%,-100%);
+        pointer-events:auto;will-change:transform,opacity;
+        transition:opacity .22s ease;
+      }
+      .nd-world-anchor.is-hidden{opacity:0;pointer-events:none}
+
+      /* Подсказка над телефоном в руке персонажа */
+      .nd-world-chip{
+        min-height:44px;padding:0 14px;border-radius:12px;
+        border:1px solid rgba(77,163,255,.52);
+        background:rgba(12,17,28,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+        color:#eef4ff;font:600 14px/1 "Inter",-apple-system,sans-serif;
+        display:inline-flex;align-items:center;gap:8px;cursor:pointer;
+        box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 18px rgba(77,163,255,.18);
+      }
+      .nd-world-chip:active{transform:scale(.96)}
+      .nd-world-chip svg{width:18px;height:18px;stroke:#7bc2ff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+      /* Компактная карточка выбора у двери (строго 2 пункта: Гараж и Глобальная карта) */
+      .nd-door-card{
+        width:224px;padding:10px;border-radius:14px;
+        background:rgba(12,16,26,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+        border:1px solid rgba(229,164,67,.48);
+        box-shadow:0 14px 34px rgba(0,0,0,.68);
+        display:flex;flex-direction:column;gap:8px;
+      }
+      .nd-door-title{
+        font:600 13px/1.1 "JetBrains Mono",monospace;color:#f3cf86;
+        letter-spacing:.3px;padding:0 4px;
+      }
+      .nd-door-btn{
+        min-height:44px;padding:9px 12px;border-radius:10px;
+        border:1px solid #2a344c;background:#182032;color:#f0f3fa;
+        font:600 14px/1.2 "Inter",-apple-system,sans-serif;
+        display:flex;align-items:center;justify-content:space-between;gap:8px;
+        cursor:pointer;text-align:left;
+      }
+      .nd-door-btn:active{transform:scale(.97);background:#222d46}
+      .nd-door-btn.primary{
+        background:#e5a443;border-color:#f2be6b;color:#140e05;font-weight:700;
+      }
+      .nd-door-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+
+      /* Подсказка управления пальцем (исчезает после первого движения) */
+      .nd-walk-hint{
+        position:fixed;left:50%;top:calc(54px + env(safe-area-inset-top, 0px));
+        transform:translateX(-50%);z-index:48;
+        padding:7px 14px;border-radius:10px;
+        background:rgba(12,16,26,.72);border:1px solid rgba(255,255,255,.10);
+        color:#c8d2e6;font:500 14px/1.2 "Inter",-apple-system,sans-serif;
+        pointer-events:none;transition:opacity .45s ease;white-space:nowrap;
+      }
+      .nd-walk-hint.fade{opacity:0}
+    `;
+    document.head.appendChild(st);
+  }
+
+  // =========================================================================
+  // 3. ГЕНЕРАТОР PBR-КАРТ (ALBEDO + NORMAL + ROUGHNESS) ДЛЯ АРХИТЕКТУРЫ КОМНАТЫ
+  //    (Используется пока пользователь не положил Poly Haven CC0 WebP в assets/home/textures/)
+  // =========================================================================
+  function buildNormalMapFromHeight(THREE, heightCanvas, strength = 2.0) {
+    const w = heightCanvas.width, h = heightCanvas.height;
+    const hData = heightCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+    const out = document.createElement('canvas');
+    out.width = w; out.height = h;
+    const octx = out.getContext('2d');
+    const oImg = octx.createImageData(w, h);
+    const od = oImg.data;
+    const samp = (x, y) => hData[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = (samp(x + 1, y) - samp(x - 1, y)) * strength;
+        const dy = (samp(x, y + 1) - samp(x, y - 1)) * strength;
+        const len = Math.hypot(dx, dy, 1);
+        const i = (y * w + x) * 4;
+        od[i]     = Math.round(((-dx / len) * 0.5 + 0.5) * 255);
+        od[i + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255);
+        od[i + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255);
+        od[i + 3] = 255;
+      }
+    }
+    octx.putImageData(oImg, 0, 0);
+    const tex = new THREE.CanvasTexture(out);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function makeWoodFloorPbr(THREE, size) {
+    const cDiff = document.createElement('canvas'), cH = document.createElement('canvas'), cR = document.createElement('canvas');
+    cDiff.width = cDiff.height = cH.width = cH.height = cR.width = cR.height = size;
+    const xd = cDiff.getContext('2d'), xh = cH.getContext('2d'), xr = cR.getContext('2d');
+    const planks = 8, ph = size / planks;
+
+    for (let p = 0; p < planks; p++) {
+      const y = p * ph;
+      const base = 42 + ((p * 17) % 14);
+      xd.fillStyle = `rgb(${base + 18},${base + 4},${base - 6})`;
+      xd.fillRect(0, y, size, ph);
+      xh.fillStyle = '#c8c8c8'; xh.fillRect(0, y, size, ph);
+      xr.fillStyle = `rgb(${155 + (p % 3) * 14},${155 + (p % 3) * 14},${155 + (p % 3) * 14})`;
+      xr.fillRect(0, y, size, ph);
+
+      // Текстура волокон дерева
+      for (let g = 0; g < 18; g++) {
+        const gy = y + (g / 18) * ph;
+        xd.fillStyle = g % 2 ? 'rgba(18,10,6,0.14)' : 'rgba(145,104,70,0.08)';
+        xd.fillRect(0, gy, size, 1.5);
+        xh.fillStyle = g % 2 ? 'rgba(140,140,140,0.22)' : 'rgba(225,225,225,0.18)';
+        xh.fillRect(0, gy, size, 1.5);
+      }
+      // Фаски досок и стыки
+      xd.fillStyle = '#140c08'; xd.fillRect(0, y, size, 2);
+      xh.fillStyle = '#202020'; xh.fillRect(0, y, size, 3);
+      xr.fillStyle = '#efefef'; xr.fillRect(0, y, size, 3);
+      const joint = Math.round(((p * 137) % 100) / 100 * size);
+      xd.fillRect(joint, y, 2, ph);
+      xh.fillRect(joint, y, 3, ph);
+    }
+
+    const map = new THREE.CanvasTexture(cDiff);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(3.4, 2.8);
+    const normalMap = buildNormalMapFromHeight(THREE, cH, 2.4);
+    normalMap.repeat.set(3.4, 2.8);
+    const roughnessMap = new THREE.CanvasTexture(cR);
+    roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+    roughnessMap.repeat.set(3.4, 2.8);
+    return { map, normalMap, roughnessMap };
+  }
+
+  function makePlasterWallPbr(THREE, size) {
+    const cDiff = document.createElement('canvas'), cH = document.createElement('canvas'), cR = document.createElement('canvas');
+    cDiff.width = cDiff.height = cH.width = cH.height = cR.width = cR.height = size;
+    const xd = cDiff.getContext('2d'), xh = cH.getContext('2d'), xr = cR.getContext('2d');
+    xd.fillStyle = '#242a37'; xd.fillRect(0, 0, size, size);
+    xh.fillStyle = '#909090'; xh.fillRect(0, 0, size, size);
+    xr.fillStyle = '#d4d4d4'; xr.fillRect(0, 0, size, size);
+
+    // Зернистость штукатурки и лёгкие потёртости
+    for (let i = 0; i < size * 7; i++) {
+      const x = (Math.sin(i * 12.9898) * 43758.5453) % 1;
+      const y = (Math.sin(i * 78.233) * 24634.6345) % 1;
+      const px = Math.abs(x) * size, py = Math.abs(y) * size;
+      const v = (i % 5) * 4;
+      xd.fillStyle = i % 2 ? `rgba(255,255,255,${0.015 + v * 0.001})` : `rgba(8,10,16,${0.035 + v * 0.002})`;
+      xd.fillRect(px, py, 3, 3);
+      xh.fillStyle = i % 2 ? 'rgba(205,205,205,0.2)' : 'rgba(70,70,70,0.2)';
+      xh.fillRect(px, py, 3, 3);
+    }
+
+    // Тонкие реалистичные трещины в штукатурке
+    xd.strokeStyle = 'rgba(10,12,18,0.45)'; xd.lineWidth = 1.2;
+    xh.strokeStyle = '#181818'; xh.lineWidth = 2;
+    const drawCrack = (sx, sy, steps) => {
+      xd.beginPath(); xh.beginPath();
+      let cx = sx, cy = sy;
+      xd.moveTo(cx, cy); xh.moveTo(cx, cy);
+      for (let s = 0; s < steps; s++) {
+        cx += (Math.sin(sx + s * 4.3) * 14);
+        cy += 10 + Math.abs(Math.cos(sy + s * 2.7)) * 12;
+        xd.lineTo(cx, cy); xh.lineTo(cx, cy);
+      }
+      xd.stroke(); xh.stroke();
+    };
+    drawCrack(size * 0.22, size * 0.16, 7);
+    drawCrack(size * 0.78, size * 0.44, 6);
+
+    const map = new THREE.CanvasTexture(cDiff);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(2, 1);
+    const normalMap = buildNormalMapFromHeight(THREE, cH, 1.8);
+    normalMap.repeat.set(2, 1);
+    const roughnessMap = new THREE.CanvasTexture(cR);
+    roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+    roughnessMap.repeat.set(2, 1);
+    return { map, normalMap, roughnessMap };
+  }
+
+  function makeKitchenTilePbr(THREE, size) {
+    const cDiff = document.createElement('canvas'), cH = document.createElement('canvas');
+    cDiff.width = cDiff.height = cH.width = cH.height = size;
+    const xd = cDiff.getContext('2d'), xh = cH.getContext('2d');
+    xd.fillStyle = '#1f2633'; xd.fillRect(0, 0, size, size);
+    xh.fillStyle = '#303030'; xh.fillRect(0, 0, size, size);
+    const cols = 8, rows = 12, cw = size / cols, ch = size / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = (r & 1) ? cw * 0.5 : 0;
+      for (let c = -1; c <= cols; c++) {
+        const tx = c * cw + off, ty = r * ch;
+        const tone = 42 + ((r * 7 + c * 11) & 7);
+        xd.fillStyle = `rgb(${tone},${tone + 5},${tone + 12})`;
+        xd.fillRect(tx + 2, ty + 2, cw - 4, ch - 4);
+        xh.fillStyle = '#dcdcdc';
+        xh.fillRect(tx + 2, ty + 2, cw - 4, ch - 4);
+      }
+    }
+    const map = new THREE.CanvasTexture(cDiff);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    const normalMap = buildNormalMapFromHeight(THREE, cH, 2.2);
+    return { map, normalMap };
+  }
+
+  function makeNightSkylineTexture(THREE) {
+    const cn = document.createElement('canvas');
+    cn.width = 512; cn.height = 256;
+    const x = cn.getContext('2d');
+    const sky = x.createLinearGradient(0, 0, 0, 256);
+    sky.addColorStop(0, '#070b18');
+    sky.addColorStop(0.55, '#14203b');
+    sky.addColorStop(1, '#2c2944');
+    x.fillStyle = sky; x.fillRect(0, 0, 512, 256);
+
+    // Ночная дымка горизонта
+    const glow = x.createRadialGradient(256, 220, 20, 256, 220, 260);
+    glow.addColorStop(0, 'rgba(229,154,78,0.28)');
+    glow.addColorStop(0.6, 'rgba(77,138,215,0.14)');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = glow; x.fillRect(0, 0, 512, 256);
+
+    // 2 слоя силуэтов ночного города + тёплые окна
+    for (let layer = 0; layer < 2; layer++) {
+      const cnt = layer === 0 ? 18 : 13;
+      const bw = 512 / cnt;
+      for (let i = 0; i < cnt; i++) {
+        const bh = (layer === 0 ? 85 : 58) + Math.abs(Math.sin(i * 3.1 + layer * 7)) * (layer === 0 ? 95 : 80);
+        const bx = i * bw, by = 256 - bh;
+        x.fillStyle = layer === 0 ? '#0d1324' : '#080c18';
+        x.fillRect(bx + 1, by, bw - 2, bh);
+        for (let wy = by + 8; wy < 246; wy += 9) {
+          for (let wx = bx + 4; wx < bx + bw - 5; wx += 7) {
+            const h = Math.abs(Math.sin(i * 41 + wy * 13 + wx * 7));
+            if (h > 0.62) {
+              x.fillStyle = h > 0.9 ? 'rgba(130,200,255,0.75)' : 'rgba(255,212,135,0.82)';
+              x.fillRect(wx, wy, 3, 4);
+            }
+          }
+        }
+      }
+    }
+    const tex = new THREE.CanvasTexture(cn);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeSoftContactShadowTex(THREE, isWarm = false) {
+    const cn = document.createElement('canvas');
+    cn.width = cn.height = 128;
+    const x = cn.getContext('2d');
+    const g = x.createRadialGradient(64, 64, 8, 64, 64, 60);
+    if (isWarm) {
+      g.addColorStop(0, 'rgba(229,164,67,0.28)');
+      g.addColorStop(0.55, 'rgba(77,163,255,0.12)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+    } else {
+      g.addColorStop(0, 'rgba(0,0,0,0.68)');
+      g.addColorStop(0.6, 'rgba(0,0,0,0.26)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+    }
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(cn);
+  }
+
+  function loadOptionalTexture(THREE, loader, url, isSrgb, repeatX, repeatY, onApply) {
+    loader.load(
+      url,
+      tex => {
+        if (isSrgb) tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeatX, repeatY);
+        tex.anisotropy = 4;
+        onApply(tex);
+      },
+      undefined,
+      () => { ST.missingAssets.push(url); }
+    );
+  }
+
+  // =========================================================================
+  // 4. ПОСТРОЕНИЕ 2.5D АРХИТЕКТУРЫ КВАРТИРЫ + ЗАГРУЗКА GLTF/GLB (БЕЗ ПРИМИТИВОВ)
+  // =========================================================================
+  async function bootThreeScene() {
+    if (ST.booting || ST.ready) return;
+    ST.booting = true;
+    ST.quality = detectInitialQuality();
+    const qCfg = QUALITY_CFG[ST.quality];
+
+    let THREE, GLTFLoader, DRACOLoader, RGBELoader, EffectComposer, RenderPass, UnrealBloomPass, OutputPass;
+    try {
+      THREE = await import(`${CDN_BASE}/build/three.module.js`);
+      ({ GLTFLoader }      = await import(`${CDN_BASE}/examples/jsm/loaders/GLTFLoader.js`));
+      ({ DRACOLoader }     = await import(`${CDN_BASE}/examples/jsm/loaders/DRACOLoader.js`));
+      ({ RGBELoader }      = await import(`${CDN_BASE}/examples/jsm/loaders/RGBELoader.js`));
+      ({ EffectComposer }  = await import(`${CDN_BASE}/examples/jsm/postprocessing/EffectComposer.js`));
+      ({ RenderPass }      = await import(`${CDN_BASE}/examples/jsm/postprocessing/RenderPass.js`));
+      ({ UnrealBloomPass } = await import(`${CDN_BASE}/examples/jsm/postprocessing/UnrealBloomPass.js`));
+      ({ OutputPass }      = await import(`${CDN_BASE}/examples/jsm/postprocessing/OutputPass.js`));
+    } catch (err) {
+      console.warn('[NDHomeScene] Three.js module load failed:', err);
+      ST.booting = false;
+      return;
+    }
+
+    ST.THREE = THREE;
+    ST.clock = new THREE.Clock();
+    ST.raycaster = new THREE.Raycaster();
+    ST.floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+    // WebGL2 Renderer с ACES Filmic Tone Mapping и цветокоррекцией
+    const renderer = new THREE.WebGLRenderer({ canvas: ST.canvas, antialias: ST.quality !== 'low', powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qCfg.dpr));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = qCfg.shadows;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    ST.renderer = renderer;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#06080f');
+    scene.fog = new THREE.FogExp2('#070a12', 0.042);
+    ST.scene = scene;
+
+    // Фиксированная кинематографичная 2.5D камера (с мягким параллаксом за персонажем)
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const fov = aspect < 0.7 ? 46 : 38;
+    const camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, 40);
+    camera.position.set(0.1, 3.25, 4.95);
+    camera.lookAt(0, 0.85, -0.55);
+    ST.camera = camera;
+
+    // HDRI окружение (Poly Haven CC0) через PMREMGenerator
+    if (qCfg.hdri) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const rgbe = new RGBELoader();
+      rgbe.load(
+        ASSET_PATHS.hdri,
+        hdrTex => {
+          hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+          scene.environment = pmrem.fromEquirectangular(hdrTex).texture;
+          scene.environmentIntensity = 0.55;
+          hdrTex.dispose();
+          pmrem.dispose();
+        },
+        undefined,
+        () => {
+          ST.missingAssets.push(ASSET_PATHS.hdri);
+          pmrem.dispose();
+        }
+      );
+    }
+
+    // Пост-обработка: Bloom на источниках света + OutputPass
+    if (qCfg.bloom) {
+      const composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.34, 0.65, 0.78);
+      composer.addPass(bloom);
+      composer.addPass(new OutputPass());
+      ST.composer = composer;
+      ST.bloomPass = bloom;
+    }
+
+    // ---------- СВЕТОВАЯ СХЕМА (ТЁПЛАЯ ЛАМПА + ХОЛОДНОЕ НОЧНОЕ ОКНО + КОРИДОР) ----------
+    const hemi = new THREE.HemisphereLight('#5c7ca8', '#241a15', 0.55);
+    scene.add(hemi);
+
+    // Холодный свет ночного города из окна
+    const winLight = new THREE.SpotLight('#6ca8ee', 9.5, 11, Math.PI * 0.34, 0.65, 1.4);
+    winLight.position.set(ROOM.window.x, ROOM.window.y + 0.15, ROOM.window.z + 0.25);
+    winLight.target.position.set(ROOM.window.x + 0.4, 0, 0.9);
+    if (qCfg.shadows) {
+      winLight.castShadow = true;
+      winLight.shadow.mapSize.set(qCfg.shadowSize, qCfg.shadowSize);
+      winLight.shadow.bias = -0.0006;
+    }
+    scene.add(winLight, winLight.target);
+
+    // Тёплая настольная лампа у рабочего стола
+    const lampLight = new THREE.PointLight('#ffba6b', 7.2, 7.5, 1.7);
+    lampLight.position.set(ROOM.lamp.x, ROOM.lamp.y + 0.35, ROOM.lamp.z + 0.12);
+    if (qCfg.shadows) {
+      lampLight.castShadow = true;
+      lampLight.shadow.mapSize.set(qCfg.shadowSize, qCfg.shadowSize);
+      lampLight.shadow.bias = -0.0008;
+    }
+    scene.add(lampLight);
+    ST.lampLight = lampLight;
+
+    // Свет коридора за дверью (включается при открывании двери)
+    const hallLight = new THREE.PointLight('#ffcf86', 0, 5.5, 1.6);
+    hallLight.position.set(ROOM.door.x, 1.75, ROOM.door.z - 0.55);
+    scene.add(hallLight);
+    ST.door.hallLight = hallLight;
+
+    // ---------- АРХИТЕКТУРНАЯ КОРОБКА КОМНАТЫ С PBR-НОРМАЛЯМИ И ДЕТАЛЯМИ ----------
+    const texLoader = new THREE.TextureLoader();
+    const woodFb = makeWoodFloorPbr(THREE, qCfg.texSize);
+    const plasterFb = makePlasterWallPbr(THREE, qCfg.texSize);
+    const tileFb = makeKitchenTilePbr(THREE, Math.min(512, qCfg.texSize));
+
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: woodFb.map, normalMap: woodFb.normalMap, normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: woodFb.roughnessMap, roughness: 0.72, metalness: 0.04
+    });
+    const wallMat = new THREE.MeshStandardMaterial({
+      map: plasterFb.map, normalMap: plasterFb.normalMap, normalScale: new THREE.Vector2(0.65, 0.65),
+      roughnessMap: plasterFb.roughnessMap, roughness: 0.88, metalness: 0.02
+    });
+    const tileMat = new THREE.MeshStandardMaterial({
+      map: tileFb.map, normalMap: tileFb.normalMap, roughness: 0.38, metalness: 0.08
+    });
+    const trimMat = new THREE.MeshStandardMaterial({ color: '#1b1615', roughness: 0.62, metalness: 0.05 });
+
+    // Подгружаем внешние Poly Haven CC0 WebP карты, если пользователь уже добавил их в assets/home/textures/
+    loadOptionalTexture(THREE, texLoader, ASSET_PATHS.textures.wood.d, true, 3.4, 2.8, t => { floorMat.map = t; floorMat.needsUpdate = true; });
+    loadOptionalTexture(THREE, texLoader, ASSET_PATHS.textures.wood.n, false, 3.4, 2.8, t => { floorMat.normalMap = t; floorMat.needsUpdate = true; });
+    loadOptionalTexture(THREE, texLoader, ASSET_PATHS.textures.wood.r, false, 3.4, 2.8, t => { floorMat.roughnessMap = t; floorMat.needsUpdate = true; });
+    loadOptionalTexture(THREE, texLoader, ASSET_PATHS.textures.plaster.d, true, 2, 1, t => { wallMat.map = t; wallMat.needsUpdate = true; });
+    loadOptionalTexture(THREE, texLoader, ASSET_PATHS.textures.plaster.n, false, 2, 1, t => { wallMat.normalMap = t; wallMat.needsUpdate = true; });
+    loadOptionalTexture(THREE, texLoader, ASSET_PATHS.textures.tile.d, true, 2, 1.5, t => { tileMat.map = t; tileMat.needsUpdate = true; });
+
+    // Пол
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Задняя стена (составная вокруг оконного и дверного проёмов)
+    const addWallPatch = (w, h, x, y, z, ry = 0, mat = wallMat) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      mesh.position.set(x, y, z);
+      mesh.rotation.y = ry;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    };
+    const bz = -ROOM.d / 2;
+    addWallPatch(ROOM.w, ROOM.h, 0, ROOM.h / 2, bz, 0);
+    addWallPatch(ROOM.d, ROOM.h, -ROOM.w / 2, ROOM.h / 2, 0, Math.PI / 2);
+    addWallPatch(ROOM.d, ROOM.h, ROOM.w / 2, ROOM.h / 2, 0, -Math.PI / 2);
+
+    // Плиточный фартук кухонного угла на левой стене
+    addWallPatch(1.65, 0.95, -ROOM.w / 2 + 0.012, 1.18, 1.25, Math.PI / 2, tileMat);
+
+    // Плинтусы по периметру стен (архитектурная деталь)
+    const addMolding = (w, h, d, x, y, z) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), trimMat);
+      m.position.set(x, y, z);
+      m.receiveShadow = true;
+      scene.add(m);
+    };
+    addMolding(ROOM.w, 0.11, 0.03, 0, 0.055, bz + 0.015);
+    addMolding(0.03, 0.11, ROOM.d, -ROOM.w / 2 + 0.015, 0.055, 0);
+    addMolding(0.03, 0.11, ROOM.d, ROOM.w / 2 - 0.015, 0.055, 0);
+    // Потолочный карниз
+    addMolding(ROOM.w, 0.08, 0.05, 0, ROOM.h - 0.04, bz + 0.025);
+
+    // Розетки и выключатель света у двери (мелкие детали интерьера)
+    const sockMat = new THREE.MeshStandardMaterial({ color: '#cfd6e4', roughness: 0.45 });
+    const addOutlet = (x, y, z) => {
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.014), sockMat);
+      plate.position.set(x, y, z);
+      scene.add(plate);
+    };
+    addOutlet(0.95, 0.36, bz + 0.01);
+    addOutlet(-1.15, 0.36, bz + 0.01);
+    addOutlet(1.88, 1.18, bz + 0.01); // выключатель у двери
+
+    // Окно с параллакс-видом на ночной город + подоконник + мягкий световой шлейф на полу
+    const winBg = new THREE.Mesh(
+      new THREE.PlaneGeometry(ROOM.window.w + 0.45, ROOM.window.h + 0.2),
+      new THREE.MeshBasicMaterial({ map: makeNightSkylineTexture(THREE) })
+    );
+    winBg.position.set(ROOM.window.x, ROOM.window.y, bz + 0.016);
+    scene.add(winBg);
+    ST.cityParallaxMesh = winBg;
+
+    // Рама и переплёт окна + подоконник
+    const frameMat = new THREE.MeshStandardMaterial({ color: '#272f42', roughness: 0.48, metalness: 0.25 });
+    const ww = ROOM.window.w, wh = ROOM.window.h, wx = ROOM.window.x, wy = ROOM.window.y;
+    const addWinBar = (bw, bh, bd, x, y, z) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), frameMat);
+      m.position.set(x, y, z);
+      scene.add(m);
+    };
+    addWinBar(ww + 0.14, 0.07, 0.12, wx, wy + wh / 2, bz + 0.05);
+    addWinBar(ww + 0.24, 0.06, 0.22, wx, wy - wh / 2, bz + 0.09); // подоконник
+    addWinBar(0.07, wh, 0.10, wx - ww / 2, wy, bz + 0.04);
+    addWinBar(0.07, wh, 0.10, wx + ww / 2, wy, bz + 0.04);
+    addWinBar(0.045, wh, 0.06, wx, wy, bz + 0.04);
+    addWinBar(ww, 0.04, 0.06, wx, wy + 0.12, bz + 0.04);
+
+    // Световое пятно от окна на полу (мягкий лунный луч)
+    const shaft = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.4, 2.6),
+      new THREE.MeshBasicMaterial({ map: makeSoftContactShadowTex(THREE, true), transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    shaft.rotation.x = -Math.PI / 2;
+    shaft.position.set(wx + 0.15, 0.004, -0.7);
+    scene.add(shaft);
+
+    // Проём и навесная группа двери (с плавным открыванием по петле)
+    const doorHole = new THREE.Mesh(
+      new THREE.PlaneGeometry(ROOM.door.w, ROOM.door.h),
+      new THREE.MeshBasicMaterial({ color: '#07090f' })
+    );
+    doorHole.position.set(ROOM.door.x, ROOM.door.h / 2, bz + 0.014);
+    scene.add(doorHole);
+    const doorPivot = new THREE.Group();
+    doorPivot.position.set(ROOM.door.x + ROOM.door.w / 2, 0, bz + 0.03);
+    scene.add(doorPivot);
+    ST.door.pivot = doorPivot;
+
+    // Мягкий индикатор цели под пальцем на полу (только во время перетаскивания)
+    const markerGeo = new THREE.RingGeometry(0.14, 0.20, 32);
+    const markerMat = new THREE.MeshBasicMaterial({ color: '#e5a443', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+    const marker = new THREE.Mesh(markerGeo, markerMat);
+    marker.rotation.x = -Math.PI / 2;
+    marker.position.y = 0.012;
+    scene.add(marker);
+    ST.floorMarker = marker;
+
+    // ---------- ЗАГРУЗЧИК GLTF/GLB + DRACO (БЕЗ ПРИМИТИВНЫХ ЗАГЛУШЕК!) ----------
+    const draco = new DRACOLoader();
+    draco.setDecoderPath(DRACO_CDN);
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(draco);
+
+    const shadowTex = makeSoftContactShadowTex(THREE, false);
+    const addBakedContactShadow = (x, z, sx, sz) => {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(sx, sz),
+        new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.72, depthWrite: false })
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, 0.005, z);
+      scene.add(m);
+      return m;
+    };
+
+    const loadGlbAsset = (key, url, onLoaded) => {
+      gltfLoader.load(
+        url,
+        gltf => {
+          gltf.scene.traverse(obj => {
+            if (obj.isMesh) {
+              obj.castShadow = qCfg.shadows;
+              obj.receiveShadow = qCfg.shadows;
+              if (obj.material) obj.material.envMapIntensity = 0.8;
+            }
+          });
+          ST.loadedAssets[key] = gltf;
+          onLoaded(gltf);
+        },
+        undefined,
+        () => {
+          ST.missingAssets.push(url);
+        }
+      );
+    };
+
+    // Контактные запечённые тени под зонами мебели (никаких примитивных кубов/кругов!)
+    addBakedContactShadow(ROOM.bed.x, ROOM.bed.z, 2.0, 1.9);
+    addBakedContactShadow(ROOM.desk.x, ROOM.desk.z, 1.6, 1.0);
+    addBakedContactShadow(ROOM.kitchen.x, ROOM.kitchen.z, 1.7, 1.4);
+
+    // Загрузка glTF/GLB моделей мебели и мелочей
+    loadGlbAsset('bed', ASSET_PATHS.models.bed, g => {
+      g.scene.position.set(ROOM.bed.x, 0, ROOM.bed.z);
+      g.scene.rotation.y = ROOM.bed.ry;
+      scene.add(g.scene);
+    });
+    loadGlbAsset('desk_set', ASSET_PATHS.models.desk_set, g => {
+      g.scene.position.set(ROOM.desk.x, 0, ROOM.desk.z);
+      scene.add(g.scene);
+    });
+    loadGlbAsset('kitchen_corner', ASSET_PATHS.models.kitchen_corner, g => {
+      g.scene.position.set(ROOM.kitchen.x, 0, ROOM.kitchen.z);
+      g.scene.rotation.y = ROOM.kitchen.ry;
+      scene.add(g.scene);
+    });
+    loadGlbAsset('rug', ASSET_PATHS.models.rug, g => {
+      g.scene.position.set(ROOM.rug.x, 0.006, ROOM.rug.z);
+      scene.add(g.scene);
+    });
+    loadGlbAsset('desk_lamp', ASSET_PATHS.models.desk_lamp, g => {
+      g.scene.position.set(ROOM.lamp.x, ROOM.lamp.y, ROOM.lamp.z);
+      scene.add(g.scene);
+    });
+    loadGlbAsset('props_clutter', ASSET_PATHS.models.props_clutter, g => {
+      g.scene.position.set(ROOM.props.x, ROOM.props.y, ROOM.props.z);
+      scene.add(g.scene);
+    });
+    loadGlbAsset('door_assembly', ASSET_PATHS.models.door_assembly, g => {
+      g.scene.position.set(-ROOM.door.w / 2, 0, 0);
+      doorPivot.add(g.scene);
+    });
+
+    // Корневой узел персонажа + контактная тень под ногами + свет экрана телефона в руке
+    const playerRoot = new THREE.Group();
+    playerRoot.position.set(ST.player.x, 0, ST.player.z);
+    scene.add(playerRoot);
+    ST.player.root = playerRoot;
+
+    const pShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.85, 0.85),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    pShadow.rotation.x = -Math.PI / 2;
+    pShadow.position.y = 0.008;
+    playerRoot.add(pShadow);
+
+    // Мягкий свет от экрана телефона в руке персонажа
+    const phoneGlow = new THREE.PointLight('#6ec4ff', 1.45, 1.9, 2);
+    phoneGlow.position.set(0.22, 1.12, 0.24);
+    playerRoot.add(phoneGlow);
+    ST.player.phoneLight = phoneGlow;
+
+    // Загрузка скелетной модели персонажа (Mixamo glTF/GLB) и телефона в его руке
+    loadGlbAsset('character_player', ASSET_PATHS.models.character_player, gltf => {
+      const model = gltf.scene;
+      playerRoot.add(model);
+
+      // Скелетные клипы анимации: Idle, Walk, Phone, OpenDoor
+      if (Array.isArray(gltf.animations) && gltf.animations.length) {
+        const mixer = new THREE.AnimationMixer(model);
+        ST.player.mixer = mixer;
+        gltf.animations.forEach(clip => {
+          const nm = clip.name.toLowerCase();
+          if (nm.includes('idle')) ST.player.clips.idle = mixer.clipAction(clip);
+          else if (nm.includes('walk') || nm.includes('run')) ST.player.clips.walk = mixer.clipAction(clip);
+          else if (nm.includes('phone') || nm.includes('text')) ST.player.clips.phone = mixer.clipAction(clip);
+          else if (nm.includes('door') || nm.includes('open')) ST.player.clips.door = mixer.clipAction(clip);
+        });
+        if (!ST.player.clips.idle) ST.player.clips.idle = mixer.clipAction(gltf.animations[0]);
+        switchPlayerClip('idle', 0);
+      }
+
+      // Находим кость правой кисти для крепления телефона в руке
+      let handBone = null;
+      model.traverse(o => {
+        if (o.isBone && /righthand|hand_r|hand\.r/i.test(o.name)) handBone = o;
+      });
+      ST.player.handBone = handBone;
+
+      // Прикрепляем смартфон к кисти персонажа
+      if (ST.player.phoneNode && handBone) {
+        handBone.add(ST.player.phoneNode);
+        ST.player.phoneNode.position.set(0.03, 0.08, 0.02);
+      }
+    });
+
+    loadGlbAsset('smartphone', ASSET_PATHS.models.smartphone, gltf => {
+      const ph = gltf.scene;
+      ST.player.phoneNode = ph;
+      if (ST.player.handBone) {
+        ST.player.handBone.add(ph);
+        ph.position.set(0.03, 0.08, 0.02);
+      } else {
+        ph.position.set(0.22, 1.10, 0.22);
+        playerRoot.add(ph);
+      }
+    });
+
+    ST.ready = true;
+    ST.booting = false;
+    window.addEventListener('resize', onResize);
+    if (ST.visible) startLoop();
+  }
+
+  function switchPlayerClip(name, fade = 0.22) {
+    const p = ST.player;
+    if (!p.mixer || !p.clips[name] || p.curClip === name) return;
+    const prev = p.clips[p.curClip];
+    const next = p.clips[name];
+    next.reset().fadeIn(fade).play();
+    if (prev) prev.fadeOut(fade);
+    p.curClip = name;
+  }
+
+  // =========================================================================
+  // 5. УПРАВЛЕНИЕ ПАЛЬЦЕМ (ПРОТЯЖКА ПО ЭКРАНУ + КОЛЛИЗИИ + НАЖАТИЕ НА ТЕЛЕФОН)
+  // =========================================================================
+  function clampWalkPoint(x, z) {
+    let cx = Math.max(ROOM.walkMinX, Math.min(ROOM.walkMaxX, x));
+    let cz = Math.max(ROOM.walkMinZ, Math.min(ROOM.walkMaxZ, z));
+    const pad = 0.26;
+    for (const b of COLLIDERS) {
+      if (cx > b.x0 - pad && cx < b.x1 + pad && cz > b.z0 - pad && cz < b.z1 + pad) {
+        const dL = Math.abs(cx - (b.x0 - pad));
+        const dR = Math.abs((b.x1 + pad) - cx);
+        const dT = Math.abs(cz - (b.z0 - pad));
+        const dB = Math.abs((b.z1 + pad) - cz);
+        const mn = Math.min(dL, dR, dT, dB);
+        if (mn === dL) cx = b.x0 - pad;
+        else if (mn === dR) cx = b.x1 + pad;
+        else if (mn === dT) cz = b.z0 - pad;
+        else cz = b.z1 + pad;
+      }
+    }
+    return { x: cx, z: cz };
+  }
+
+  function screenToFloor(clientX, clientY) {
+    if (!ST.THREE || !ST.camera || !ST.raycaster) return null;
+    const ndc = new ST.THREE.Vector2(
+      (clientX / window.innerWidth) * 2 - 1,
+      -(clientY / window.innerHeight) * 2 + 1
+    );
+    ST.raycaster.setFromCamera(ndc, ST.camera);
+    const hit = new ST.THREE.Vector3();
+    if (!ST.raycaster.ray.intersectPlane(ST.floorPlane, hit)) return null;
+    return clampWalkPoint(hit.x, hit.z);
+  }
+
+  function getHandWorldPos(outVec) {
+    const p = ST.player;
+    if (p.handBone && ST.THREE) {
+      p.handBone.getWorldPosition(outVec);
+      return outVec;
+    }
+    const sinY = Math.sin(p.yaw), cosY = Math.cos(p.yaw);
+    outVec.set(p.x + cosY * 0.24 + sinY * 0.16, 1.14, p.z - sinY * 0.24 + cosY * 0.16);
+    return outVec;
+  }
+
+  function worldToScreen(vec3) {
+    if (!ST.camera || !vec3) return { x: -999, y: -999, visible: false };
+    const v = vec3.clone().project(ST.camera);
+    return {
+      x: (v.x * 0.5 + 0.5) * window.innerWidth,
+      y: (-v.y * 0.5 + 0.5) * window.innerHeight,
+      visible: v.z >= -1 && v.z <= 1
+    };
+  }
+
+  function isTapOnHandPhone(clientX, clientY) {
+    if (!ST.THREE || !ST.camera) return false;
+    const pos = getHandWorldPos(new ST.THREE.Vector3());
+    const scr = worldToScreen(pos);
+    return scr.visible && Math.hypot(clientX - scr.x, clientY - scr.y) <= 46;
+  }
+
+  function bindTouchWalkControls(stageEl) {
+    const hideWalkHint = () => document.getElementById('ndWalkHint')?.classList.add('fade');
+
+    stageEl.addEventListener('pointerdown', e => {
+      if (!ST.visible || window.NDPhone?.isOpen?.() || ST.door.busy) return;
+      if (e.target.closest('.nd-world-anchor')) return;
+      window.NDAudio?.init?.();
+
+      // Прямое касание телефона в руке персонажа раскрывает его на весь экран
+      if (isTapOnHandPhone(e.clientX, e.clientY)) {
+        openPhoneFromHand();
+        return;
+      }
+
+      ST.drag.active = true;
+      ST.drag.pid = e.pointerId;
+      ST.drag.startX = e.clientX;
+      ST.drag.startY = e.clientY;
+      ST.drag.moved = false;
+      try { stageEl.setPointerCapture(e.pointerId); } catch {}
+
+      const pt = screenToFloor(e.clientX, e.clientY);
+      if (pt) {
+        ST.player.targetX = pt.x;
+        ST.player.targetZ = pt.z;
+        ST.floorMarkerAlpha = 0.85;
+        hideWalkHint();
+      }
+    });
+
+    stageEl.addEventListener('pointermove', e => {
+      if (!ST.drag.active || e.pointerId !== ST.drag.pid) return;
+      if (Math.hypot(e.clientX - ST.drag.startX, e.clientY - ST.drag.startY) > 6) ST.drag.moved = true;
+      const pt = screenToFloor(e.clientX, e.clientY);
+      if (pt) {
+        ST.player.targetX = pt.x;
+        ST.player.targetZ = pt.z;
+        ST.floorMarkerAlpha = 0.9;
+      }
+    });
+
+    const endDrag = e => {
+      if (!ST.drag.active || e.pointerId !== ST.drag.pid) return;
+      ST.drag.active = false;
+      ST.drag.pid = -1;
+    };
+    stageEl.addEventListener('pointerup', endDrag);
+    stageEl.addEventListener('pointercancel', endDrag);
+  }
+
+  // =========================================================================
+  // 6. ОТКРЫТИЕ ТЕЛЕФОНА ИЗ РУКИ + МИРОВАЯ КАРТОЧКА У ДВЕРИ (ГАРАЖ / КАРТА)
+  // =========================================================================
+  function openPhoneFromHand() {
+    if (ST.door.busy) return;
+    ST.player.phoneFocus = 1;
+    switchPlayerClip('phone', 0.16);
+    // Плавное раскрытие телефона на весь экран без руки поверх интерфейса
+    setTimeout(() => {
+      window.NDPhone?.open?.();
+    }, 140);
+  }
+
+  function onPhoneClosed() {
+    ST.player.phoneFocus = 0;
+    switchPlayerClip(ST.player.walking ? 'walk' : 'idle', 0.22);
+  }
+
+  function handleDoorChoice(choice) {
+    if (ST.door.busy) return;
+    const ND = getND();
+    ST.door.busy = true;
+    ST.door.openTarget = 1;
+    switchPlayerClip('door', 0.15);
+    window.NDAudio?.beep?.(320, 0.08, 'triangle', 0.04);
+
+    // Хук для Части 3 (детализированный проход в гараж и 4–6 сек выезд на карту)
+    if (typeof window.NDDoorFlow?.trigger === 'function') {
+      window.NDDoorFlow.trigger(choice, () => {
+        ST.door.busy = false;
+        ST.door.openTarget = 0;
+      });
+      return;
+    }
+
+    setTimeout(() => {
+      ST.door.busy = false;
+      ST.door.openTarget = 0;
+      hide();
+      if (choice === 'garage') {
+        ND?.enterGarage?.();
+      } else {
+        window.NDPhone?.setAtHome?.(false);
+        if (ND?.RT?.mode === 'map') window.NDMap?.setActive?.(true);
+      }
+    }, 780);
+  }
+
+  // =========================================================================
+  // 7. DOM СЦЕНЫ И МИРОВЫХ ПОДСКАЗОК
+  // =========================================================================
+  function ensureDom() {
+    if (ST.container) return;
+    injectStyles();
+
+    const el = document.createElement('div');
+    el.id = 'ndHomeStage';
+    el.className = 'nd-home-stage hidden';
+    el.innerHTML = `
+      <canvas id="ndHomeCv"></canvas>
+      <div class="nd-home-toptag" id="ndHomeTopTag"><b>Однушка</b> · Центр, д. 1</div>
+      <div class="nd-walk-hint" id="ndWalkHint">Ведите пальцем по полу, чтобы идти · Коснитесь телефона в руке</div>
+
+      <div class="nd-world-anchor is-hidden" id="ndWorldPhone">
+        <button class="nd-world-chip" id="ndWorldPhoneBtn">
+          <svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18h3"/></svg>
+          <span>Телефон</span>
+        </button>
+      </div>
+
+      <div class="nd-world-anchor is-hidden" id="ndWorldDoor">
+        <div class="nd-door-card">
+          <div class="nd-door-title">ВЫХОД ИЗ ДОМА</div>
+          <button class="nd-door-btn" data-door="garage">
+            <span>Гараж</span>
+            <svg viewBox="0 0 24 24"><path d="M4 16v-4l2.2-5h11.6L20 12v4z"/><path d="M7 12h10"/></svg>
+          </button>
+          <button class="nd-door-btn primary" data-door="map">
+            <span>Глобальная карта</span>
+            <svg viewBox="0 0 24 24"><path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z"/></svg>
+          </button>
+        </div>
+      </div>`;
+    document.body.appendChild(el);
+
+    ST.container = el;
+    ST.canvas = el.querySelector('#ndHomeCv');
+    ST.promptPhone = el.querySelector('#ndWorldPhone');
+    ST.promptDoor = el.querySelector('#ndWorldDoor');
+
+    el.querySelector('#ndWorldPhoneBtn').onclick = e => {
+      e.stopPropagation();
+      window.NDAudio?.init?.();
+      openPhoneFromHand();
+    };
+    ST.promptDoor.addEventListener('click', e => {
+      const b = e.target.closest('[data-door]');
+      if (!b) return;
+      e.stopPropagation();
+      window.NDAudio?.init?.();
+      handleDoorChoice(b.dataset.door);
+    });
+
+    bindTouchWalkControls(el);
+    ST.mounted = true;
+  }
+
+  // =========================================================================
+  // 8. ОСНОВНОЙ ЦИКЛ 3D-РЕНДЕРА, ФИЗИКА ХОДЬБЫ, МИРОВЫЕ ПРОЕКЦИИ И АВТО-FPS
+  // =========================================================================
+  function stepQualityWatchdog(dt) {
+    ST.fpsFrames++;
+    ST.fpsAccum += dt;
+    if (ST.fpsAccum < 2.0) return;
+    const fps = ST.fpsFrames / ST.fpsAccum;
+    ST.fpsFrames = 0;
+    ST.fpsAccum = 0;
+
+    if (fps < 29 && ST.quality !== 'low') {
+      ST.lowFpsStreak++;
+      if (ST.lowFpsStreak >= 2) {
+        ST.lowFpsStreak = 0;
+        const nextQ = ST.quality === 'high' ? 'med' : 'low';
+        applyQuality(nextQ);
+      }
+    } else {
+      ST.lowFpsStreak = 0;
+    }
+  }
+
+  function applyQuality(tier) {
+    if (!QUALITY_CFG[tier] || !ST.renderer) return;
+    ST.quality = tier;
+    const cfg = QUALITY_CFG[tier];
+    ST.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.dpr));
+    ST.renderer.shadowMap.enabled = cfg.shadows;
+    if (!cfg.bloom) ST.composer = null;
+    onResize();
+  }
+
+  function onResize() {
+    if (!ST.renderer || !ST.camera) return;
+    const w = window.innerWidth, h = Math.max(1, window.innerHeight);
+    ST.camera.aspect = w / h;
+    ST.camera.fov = (w / h) < 0.7 ? 46 : 38;
+    ST.camera.updateProjectionMatrix();
+    ST.renderer.setSize(w, h, false);
+    if (ST.composer) ST.composer.setSize(w, h);
+  }
+
+  function updateSimulation(dt) {
+    const p = ST.player;
+    const dx = p.targetX - p.x;
+    const dz = p.targetZ - p.z;
+    const dist = Math.hypot(dx, dz);
+
+    if (dist > 0.06 && !window.NDPhone?.isOpen?.() && !ST.door.busy) {
+      const wantSpeed = Math.min(p.maxSpeed, dist * 3.4);
+      p.speed += (wantSpeed - p.speed) * Math.min(1, dt * 10);
+      const step = Math.min(dist, p.speed * dt);
+      const nx = p.x + (dx / dist) * step;
+      const nz = p.z + (dz / dist) * step;
+      const clamped = clampWalkPoint(nx, nz);
+      p.x = clamped.x;
+      p.z = clamped.z;
+
+      const wantYaw = Math.atan2(dx, dz);
+      let dYaw = wantYaw - p.yaw;
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      p.yaw += dYaw * Math.min(1, dt * 11);
+
+      p.walking = true;
+      p.stepPhase += dt * (p.speed * 4.4);
+      switchPlayerClip('walk', 0.18);
+    } else {
+      p.speed *= Math.exp(-12 * dt);
+      if (p.speed < 0.04) {
+        p.speed = 0;
+        p.walking = false;
+        if (!ST.door.busy && !window.NDPhone?.isOpen?.()) switchPlayerClip('idle', 0.22);
+      }
+    }
+
+    if (p.root) {
+      p.root.position.set(p.x, 0, p.z);
+      p.root.rotation.y = p.yaw;
+    }
+    if (p.mixer) p.mixer.update(dt);
+
+    // Плавное затухание кольца цели на полу
+    if (ST.floorMarker) {
+      ST.floorMarker.position.set(p.targetX, 0.012, p.targetZ);
+      if (!ST.drag.active) ST.floorMarkerAlpha = Math.max(0, ST.floorMarkerAlpha - dt * 2.2);
+      ST.floorMarker.material.opacity = ST.floorMarkerAlpha;
+      const s = 0.92 + Math.sin(performance.now() * 0.008) * 0.08;
+      ST.floorMarker.scale.set(s, s, 1);
+    }
+
+    // Дверь: близость, плавное открывание и свет коридора
+    const dDoor = Math.hypot(p.x - ROOM.door.x, p.z - (ROOM.door.z + 0.55));
+    ST.door.near = dDoor <= ROOM.door.triggerDist && !window.NDPhone?.isOpen?.();
+    ST.door.openVal += (ST.door.openTarget - ST.door.openVal) * Math.min(1, dt * 5.2);
+    if (ST.door.pivot) ST.door.pivot.rotation.y = -ST.door.openVal * 1.32;
+    if (ST.door.hallLight) ST.door.hallLight.intensity = ST.door.openVal * 8.5;
+
+    // Мягкий живой свет лампы + параллакс ночного города за окном
+    const t = performance.now() * 0.001;
+    if (ST.lampLight) ST.lampLight.intensity = 7.0 + Math.sin(t * 2.3) * 0.22;
+
+    // Плавное 2.5D-сопровождение камеры за персонажем + мягкий зум к телефону при открытии
+    if (ST.camera && ST.THREE) {
+      const f = p.phoneFocus;
+      const baseCamX = p.x * 0.26;
+      const baseCamY = 3.22 - f * 1.15;
+      const baseCamZ = 4.95 - f * 1.65;
+      ST.camera.position.x += (baseCamX - ST.camera.position.x) * Math.min(1, dt * 4.5);
+      ST.camera.position.y += (baseCamY - ST.camera.position.y) * Math.min(1, dt * 5.0);
+      ST.camera.position.z += (baseCamZ - ST.camera.position.z) * Math.min(1, dt * 5.0);
+
+      const lookX = p.x * (0.35 + f * 0.55);
+      const lookY = 0.88 + f * 0.28;
+      const lookZ = -0.55 + f * (p.z + 0.55);
+      ST.camera.lookAt(lookX, lookY, lookZ);
+
+      if (ST.cityParallaxMesh) {
+        ST.cityParallaxMesh.position.x = ROOM.window.x - ST.camera.position.x * 0.14;
+      }
+    }
+
+    // Обновляем мировые координаты подсказок (над телефоном в руке и над дверью)
+    if (ST.THREE && ST.promptPhone && ST.promptDoor) {
+      const phoneOpen = !!window.NDPhone?.isOpen?.();
+
+      // Подсказка над телефоном в руке
+      const showPhonePrompt = !phoneOpen && !p.walking && !ST.door.near && !ST.door.busy;
+      ST.promptPhone.classList.toggle('is-hidden', !showPhonePrompt);
+      if (showPhonePrompt) {
+        const hp = getHandWorldPos(new ST.THREE.Vector3());
+        hp.y += 0.36;
+        const sc = worldToScreen(hp);
+        const clampedX = Math.max(76, Math.min(window.innerWidth - 76, sc.x));
+        const clampedY = Math.max(88, Math.min(window.innerHeight - 92, sc.y));
+        ST.promptPhone.style.transform = `translate(${Math.round(clampedX)}px, ${Math.round(clampedY)}px) translate(-50%, -100%)`;
+      }
+
+      // Карточка выбора «Гараж / Глобальная карта» строго над дверью в мире
+      const showDoorCard = ST.door.near && !phoneOpen && !ST.door.busy;
+      ST.promptDoor.classList.toggle('is-hidden', !showDoorCard);
+      if (showDoorCard) {
+        const dp = new ST.THREE.Vector3(ROOM.door.x, ROOM.door.h + 0.08, ROOM.door.z + 0.1);
+        const sc = worldToScreen(dp);
+        const clampedX = Math.max(122, Math.min(window.innerWidth - 122, sc.x));
+        const clampedY = Math.max(176, Math.min(window.innerHeight - 108, sc.y));
+        ST.promptDoor.style.transform = `translate(${Math.round(clampedX)}px, ${Math.round(clampedY)}px) translate(-50%, -100%)`;
+      }
+    }
+  }
+
+  function frame() {
+    if (!ST.visible) { ST.raf = 0; return; }
+    ST.raf = requestAnimationFrame(frame);
+    if (document.hidden || !ST.ready) return;
+
+    const dt = Math.min(0.05, ST.clock.getDelta());
+    stepQualityWatchdog(dt);
+    updateSimulation(dt);
+
+    if (ST.composer) ST.composer.render();
+    else ST.renderer.render(ST.scene, ST.camera);
+  }
+
+  function startLoop() {
+    if (ST.raf || !ST.ready) return;
+    ST.clock.start();
+    ST.raf = requestAnimationFrame(frame);
+  }
+
+  // =========================================================================
+  // 9. ПОКАЗ / СКРЫТИЕ СЦЕНЫ ДОМА И АВТО-СИНХРОНИЗАЦИЯ С NDPhone
+  // =========================================================================
+  function show() {
+    ensureDom();
+    const hs = window.NDPhone?.getHomeState?.();
+    const topTag = document.getElementById('ndHomeTopTag');
+    if (topTag && hs?.def) {
+      topTag.innerHTML = `<b>${hs.def.clsLabel || 'Квартира'}</b> · ${hs.def.name}`;
+    }
+    ST.visible = true;
+    ST.container.classList.remove('hidden');
+    window.NDMap?.setActive?.(false);
+    // Край телефона внизу экрана остаётся единственным постоянным элементом (плюс прямое касание телефона в руке)
+    window.NDPhone?.setHandPhoneMounted?.(false);
+    bootThreeScene();
+    if (ST.ready) { onResize(); startLoop(); }
+    setTimeout(() => window.NDStory?.maybeStartPrologue?.(), 360);
+  }
+
+  function hide() {
+    ST.visible = false;
+    if (ST.raf) { cancelAnimationFrame(ST.raf); ST.raf = 0; }
+    ST.container?.classList.add('hidden');
+  }
+
+  function syncWithGameMode() {
+    const ND = getND();
+    if (!ND) return;
+    const cl = document.body.classList;
+    const busy = cl.contains('inrace') || cl.contains('city') || cl.contains('drift') || cl.contains('gar-open') || cl.contains('sheet-open');
+    const hs = window.NDPhone?.getHomeState?.();
+    const shouldShow = !busy && !!hs?.hm?.atHome && ND.RT?.mode === 'map';
+    if (shouldShow && !ST.visible) show();
+    else if (!shouldShow && ST.visible) hide();
+  }
+
+  function install() {
+    if (!window.ND || !window.NDPhone) { setTimeout(install, 140); return; }
+    if (window.NDHomeScene?._installed) return;
+
+    ensureDom();
+    new MutationObserver(syncWithGameMode).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    setTimeout(syncWithGameMode, 120);
+    if (!window.NDDoorFlow && !document.querySelector('script[src*="door_exit.js"]')) {
+      const sc = document.createElement('script');
+      sc.src = './door_exit.js?v=33';
+      document.body.appendChild(sc);
+    }
+    if (!window.NDWorldMap && !document.querySelector('script[src*="world_map.js"]')) {
+      const sc2 = document.createElement('script');
+      sc2.src = './world_map.js?v=34';
+      document.body.appendChild(sc2);
+    }
+    if (!window.NDStory && !document.querySelector('script[src*="story_system.js"]')) {
+      const sc3 = document.createElement('script');
+      sc3.src = './story_system.js?v=37';
+      document.body.appendChild(sc3);
+    }
+
+    window.NDHomeScene = {
+      _installed: true,
+      show,
+      hide,
+      isVisible: () => ST.visible,
+      openPhoneFromHand,
+      onPhoneClosed,
+      getQuality: () => ST.quality,
+      setQuality: applyQuality,
+      getMissingAssets: () => [...new Set(ST.missingAssets)],
+      getPlayerPos: () => ({ x: ST.player.x, z: ST.player.z, yaw: ST.player.yaw }),
+      setDoorOpen: v => { ST.door.openTarget = Math.max(0, Math.min(1, Number(v) || 0)); },
+      walkToDoorway: () => {
+        ST.player.targetX = ROOM.door.x;
+        ST.player.targetZ = ROOM.door.z + 0.15;
+        ST.door.openTarget = 1;
+        switchPlayerClip('walk', 0.14);
+      },
+      ASSETS: ASSET_PATHS
+    };
+  }
+
+  install();
+})();
