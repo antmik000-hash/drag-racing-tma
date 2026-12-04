@@ -290,14 +290,36 @@ function isJunkRacer(nick, netWorth, maxHp) {
   return /^racer(_\d+)?$/i.test(String(nick || '').trim()) && (Number(netWorth) || 0) <= 0 && (Number(maxHp) || 0) <= 130;
 }
 
+// Базовый список уличных легенд (чтобы Топ не оставался пустым после перезапуска Render!)
+const SEED_LEADERBOARD = [
+  { ukey: 'seed_voron',  nick: 'Ворон_Синдикат', clan: 'SYND', clanCol: '#d13b4c', lvl: 12, elo: 1840, netWorth: 4850000000, maxHp: 5200, bestCar: 38, bestCarHp: 5200, bestCarCol: 8, carsCount: 24 },
+  { ukey: 'seed_razor',  nick: 'Razor_99',       clan: 'APEX', clanCol: '#e5a443', lvl: 11, elo: 1710, netWorth: 1920000000, maxHp: 3850, bestCar: 36, bestCarHp: 3850, bestCarCol: 2, carsCount: 18 },
+  { ukey: 'seed_kira',   nick: 'Кира_GT',        clan: 'JDM',  clanCol: '#4da3ff', lvl: 10, elo: 1590, netWorth: 640000000,  maxHp: 2450, bestCar: 34, bestCarHp: 2450, bestCarCol: 5, carsCount: 14 },
+  { ukey: 'seed_maks',   nick: 'Макс_Стрип',     clan: 'DRAG', clanCol: '#3cc47c', lvl: 9,  elo: 1480, netWorth: 285000000,  maxHp: 1780, bestCar: 30, bestCarHp: 1780, bestCarCol: 0, carsCount: 11 },
+  { ukey: 'seed_valera', nick: 'Валера_Дизель',  clan: 'TURB', clanCol: '#d13b4c', lvl: 9,  elo: 1410, netWorth: 142000000,  maxHp: 1320, bestCar: 26, bestCarHp: 1320, bestCarCol: 7, carsCount: 9 },
+  { ukey: 'seed_moryak', nick: 'Моряк_Порт',     clan: 'DOCK', clanCol: '#4da3ff', lvl: 8,  elo: 1340, netWorth: 68000000,   maxHp: 960,  bestCar: 22, bestCarHp: 960,  bestCarCol: 4, carsCount: 7 },
+  { ukey: 'seed_sneg',   nick: 'Снежный_Барс',   clan: 'ICE',  clanCol: '#7db4e8', lvl: 8,  elo: 1290, netWorth: 34000000,   maxHp: 780,  bestCar: 18, bestCarHp: 780,  bestCarCol: 1, carsCount: 6 },
+  { ukey: 'seed_korsh',  nick: 'Коршун_Центр',   clan: 'CNTR', clanCol: '#e5a443', lvl: 7,  elo: 1220, netWorth: 14500000,   maxHp: 580,  bestCar: 14, bestCarHp: 580,  bestCarCol: 3, carsCount: 5 },
+  { ukey: 'seed_artem',  nick: 'Артём_Буст',     clan: 'JDM',  clanCol: '#4da3ff', lvl: 6,  elo: 1160, netWorth: 6200000,    maxHp: 440,  bestCar: 10, bestCarHp: 440,  bestCarCol: 6, carsCount: 4 },
+  { ukey: 'seed_lera',   nick: 'Лера_VTEC',      clan: 'VTEC', clanCol: '#8a6fe8', lvl: 5,  elo: 1110, netWorth: 2400000,    maxHp: 340,  bestCar: 6,  bestCarHp: 340,  bestCarCol: 2, carsCount: 3 }
+];
+
 function updateLeaderboardEntry(c) {
   if (!c || !c.ukey || c.ukey.startsWith('tmp_')) return;
   const nw = Math.max(0, Math.round(Number(c.netWorth) || 0));
-  const mh = Math.max(0, Math.round(Number(c.maxHp) || Number(c.hp) || 0));
-  if (isJunkRacer(c.nick, nw, mh)) return;
+  const incomingBestHp = Math.max(0, Math.round(Number(c.bestCarHp) || Number(c.maxHp) || Number(c.hp) || 0));
+  if (isJunkRacer(c.nick, nw, incomingBestHp)) return;
   const prev = leaderboardDB.get(c.ukey) || {};
-  const bestNw = nw > 0 ? nw : (prev.netWorth || 0);
-  const bestMh = mh > 0 ? Math.max(mh, prev.maxHp || 0) : (prev.maxHp || 0);
+
+  // Актуализируем состояние и РЕАЛЬНУЮ лучшую машину игрока (не замораживая старый индекс машины!)
+  const realNw = nw > 0 ? nw : (prev.netWorth || 0);
+  const hasRealCar = c.bestCar != null && incomingBestHp > 0;
+  const finalBestCar = hasRealCar ? Math.max(0, Number(c.bestCar) || 0) : (prev.bestCar ?? Math.max(0, Number(c.car) || 0));
+  const finalBestHp = hasRealCar ? incomingBestHp : Math.max(incomingBestHp, prev.maxHp || 0);
+  const finalBestCol = hasRealCar
+    ? (Number(c.bestCarCol ?? c.col ?? 0) || 0)
+    : (Number(prev.bestCarCol ?? c.col ?? 0) || 0);
+
   leaderboardDB.set(c.ukey, {
     ukey: c.ukey,
     id: c.id,
@@ -307,11 +329,11 @@ function updateLeaderboardEntry(c) {
     elo: Math.max(800, Number(c.elo) || prev.elo || 1000),
     clan: c.clan != null ? c.clan : (prev.clan || ''),
     clanCol: c.clanCol || prev.clanCol || '#465066',
-    netWorth: bestNw,
-    maxHp: bestMh,
-    bestCar: c.bestCar != null ? Math.max(0, Number(c.bestCar) || 0) : (prev.bestCar ?? Math.max(0, Number(c.car) || 0)),
-    bestCarHp: Math.max(bestMh, Math.round(Number(c.bestCarHp) || prev.bestCarHp || 0)),
-    bestCarCol: Number(c.bestCarCol ?? c.col ?? prev.bestCarCol ?? 0) || 0,
+    netWorth: realNw,
+    maxHp: finalBestHp,
+    bestCar: finalBestCar,
+    bestCarHp: finalBestHp,
+    bestCarCol: finalBestCol,
     carsCount: Math.max(1, Number(c.carsCount) || prev.carsCount || 1),
     updatedAt: Date.now()
   });
@@ -320,10 +342,19 @@ function updateLeaderboardEntry(c) {
 
 function buildLeaderboardPayload() {
   const all = [];
+  const seenKeys = new Set();
   for (const rec of leaderboardDB.values()) {
     const connId = byUserKey.get(rec.ukey);
     const online = !!(connId && clients.has(connId));
+    seenKeys.add(rec.ukey);
     all.push({ ...rec, id: online ? connId : '', online });
+  }
+  // Добавляем уличных легенд, если реальных записей меньше 15 (чтобы таблица Топа всегда была живой!)
+  if (all.length < 15) {
+    for (const sr of SEED_LEADERBOARD) {
+      if (seenKeys.has(sr.ukey)) continue;
+      all.push({ ...sr, id: '', avatar: 'av_helmet', online: false, isSeed: true });
+    }
   }
   const byWealth = [...all].sort((a, b) => (b.netWorth || 0) - (a.netWorth || 0)).slice(0, 50);
   const byHp = [...all].sort((a, b) => (b.maxHp || 0) - (a.maxHp || 0)).slice(0, 50);
