@@ -38,6 +38,12 @@
     lastCaseReward: null,
     selectedHeistIdx: 0,
     auctionLots: [],
+    wardrobeSlot: 'top',
+    homeTab: 'overview',    // 'overview' | 'interior' | 'trophies'
+    dealersTab: 'sell',     // 'sell' | 'buy'
+    sellCarIdx: -1,
+    bargain: null,          // null | { dealerId, carIdx, offer, maxOffer, patience, maxPatience, walked, msg, step }
+    usedLots: [],
     notifications: [],
     handPhoneMounted: false
   };
@@ -126,6 +132,8 @@
     <symbol id="ph-i-flag" viewBox="0 0 24 24"><path d="M5 20V4h11l-2.2 4.5L16 13H5"/></symbol>
     <symbol id="ph-i-bolt" viewBox="0 0 24 24"><polygon points="13,2 4.5,13.5 11.5,13.5 11,22 19.5,10.5 12.5,10.5"/></symbol>
     <symbol id="ph-i-room" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M9 12h6M12 9v6"/></symbol>
+    <symbol id="ph-i-wardrobe" viewBox="0 0 24 24"><path d="M8 5l4 2 4-2 4 3-2 4-2-1v9H8v-9l-2 1-2-4 4-3z"/></symbol>
+    <symbol id="ph-i-dealers" viewBox="0 0 24 24"><path d="M3 10l4-4h5l3 3-4 4-2-2"/><path d="M21 10l-4-4h-3l-5 5 4 4 4-4 4-1z"/><path d="M7 15l4 4 6-6"/></symbol>
   </defs></svg>`;
 
   function ico(name, cls = 'ph-svg') {
@@ -287,6 +295,10 @@
       .ic-home{background:linear-gradient(145deg,#7f66d8,#4b339e)}
       .ic-showroom{background:linear-gradient(145deg,#3b8da8,#1c546e)}
       .ic-auction{background:linear-gradient(145deg,#c97a36,#874514)}
+      .ic-wardrobe{background:linear-gradient(145deg,#526382,#263045)}
+      .ic-dealers{background:linear-gradient(145deg,#b84b3e,#6e221b)}
+      .ph-swatch-box{width:42px;height:42px;border-radius:11px;flex-shrink:0;border:1.5px solid rgba(255,255,255,.16);overflow:hidden;display:grid;place-items:center;position:relative}
+      .ph-swatch-box img{width:100%;height:100%;object-fit:contain;display:block}
 
       .ph-app-view{
         position:absolute;inset:0;z-index:8;background:var(--os-bg);
@@ -767,6 +779,42 @@
     return STATE.auctionLots;
   }
 
+  function ensureUsedMarketLots(forceRefresh = false) {
+    const now = Date.now();
+    if (!forceRefresh && STATE.usedLots.length && STATE.usedLots.some(l => l.expiresAt > now)) return STATE.usedLots;
+    const cars = getCars();
+    if (!cars.length) return [];
+    const sellers = ['Олег с Авито', 'Серый перекуп', 'Гараж на Юге', 'Дэн Промзона', 'Макс Перегон'];
+    const defectKeys = Object.keys(getExp().USED_DEFECTS || { turbo_wear: 1, clutch_slip: 1, bad_align: 1, engine_knock: 1 });
+    const pool = cars.map((c, idx) => ({ c, idx })).filter(x => x.c && !x.c.isSpeedKing && (x.c.pr || 0) >= 14000);
+    const lots = [];
+    for (let k = 0; k < Math.min(4, pool.length); k++) {
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      if (lots.some(x => x.carIdx === pick.idx)) continue;
+      const discount = 0.68 + Math.random() * 0.14; // 18–32% дешевле автосалона
+      const hasDefect = Math.random() < 0.58;
+      const defectId = hasDefect ? defectKeys[Math.floor(Math.random() * defectKeys.length)] : '';
+      const notes = [
+        '«Не бита, не крашена, сел и поехал»',
+        '«Стояла в тёплом боксе, срочная продажа»',
+        '«Едет бодро, торг у капота минимальный»',
+        '«Пригнана ночью, документы на руках»'
+      ];
+      lots.push({
+        id: 'used_' + now + '_' + k,
+        carIdx: pick.idx,
+        seller: sellers[k % sellers.length],
+        note: notes[k % notes.length],
+        price: Math.max(8000, Math.round((pick.c.pr || 25000) * discount)),
+        marketPrice: Number(pick.c.pr) || 25000,
+        defectId,
+        expiresAt: now + 300000
+      });
+    }
+    STATE.usedLots = lots;
+    return STATE.usedLots;
+  }
+
   // =========================================================================
   // 6. КЕЙСЕР — СТАРЫЕ АВТО-КЕЙСЫ (ТОЛЬКО МАШИНЫ, СНАЧАЛА ТЕНЬ -> РЕДКОСТЬ -> МАШИНА)
   // =========================================================================
@@ -1088,6 +1136,8 @@
             <button class="ph-app-tile" data-openapp="home"><span class="ph-app-icon ic-home">${ico('home')}</span><span>Дом</span></button>
             <button class="ph-app-tile" data-openapp="showroom"><span class="ph-app-icon ic-showroom">${ico('showroom')}</span><span>Автосалон</span></button>
             <button class="ph-app-tile" data-openapp="auction"><span class="ph-app-icon ic-auction">${ico('auction')}</span><span>Аукцион</span></button>
+            <button class="ph-app-tile" data-openapp="wardrobe"><span class="ph-app-icon ic-wardrobe">${ico('wardrobe')}</span><span>Стиль</span></button>
+            <button class="ph-app-tile" data-openapp="dealers"><span class="ph-app-icon ic-dealers">${ico('dealers')}</span><span>Перекупы</span></button>
           </div>
         </div>
 
@@ -1525,6 +1575,21 @@
             }).join('')}
           </div>
 
+          ${(() => {
+            const noto = window.NDData?.getCarNotoriety?.(S, S.cur) || 0;
+            const clrFee = Math.max(8000, noto * 450);
+            return `
+              <div class="ph-sec">Ориентировка по авто (Слух)</div>
+              <div class="ph-card ${noto >= 50 ? 'is-active' : ''}">
+                <div class="ph-row"><b class="ph-txt">${escHtml(curCar.n)}</b><span class="ph-pill ${noto >= 60 ? 'red' : (noto >= 30 ? 'amb' : 'ok')}">Слух ${noto}%</span></div>
+                <div class="ph-meter"><i style="width:${noto}%"></i></div>
+                <div class="ph-mut">${noto >= 50 ? 'Машину знают в районах (+репа в гонках), но копы в городе палят её быстрее и чаще ставят шипы.' : 'Пока машина не привлекает лишнего внимания полиции.'}</div>
+                ${noto > 0
+                  ? `<button class="ph-btn info" data-pa="car_clear_noto" data-fee="${clrFee}" ${S.cash < clrFee ? 'disabled' : ''}>Сбросить ориентировку (перекраска + номера) · ${fmtCash(clrFee)}</button>`
+                  : `<div class="ph-mut">Ориентировки на этой машине нет.</div>`}
+              </div>`;
+          })()}
+
           <div class="ph-sec">Ломбард (залог на 24 часа)</div>
           <div class="ph-card">
             <div class="ph-row"><b class="ph-txt">${escHtml(curCar.n)}</b><span class="ph-pill amb">${fmtCash(curLoan)}</span></div>
@@ -1957,6 +2022,26 @@
             <div class="ph-row" style="margin-bottom:4px"><span class="ph-mut">Сцепление</span><span class="ph-mono" style="font-size:13px">${gripPct}%</span></div>
             <div class="ph-meter cool"><i style="width:${gripPct}%"></i></div>
           </div>
+          ${(() => {
+            const noto = window.NDData?.getCarNotoriety?.(S, curIdx) || 0;
+            const clrFee = Math.max(8000, noto * 450);
+            const defObj = window.NDData?.getCarDefect?.(S, curIdx);
+            const repFee = defObj ? Math.max(6000, Math.round((curCar.pr || 40000) * (defObj.repairRatio || 0.12))) : 0;
+            return `
+              <div>
+                <div class="ph-row" style="margin-bottom:4px"><span class="ph-mut">Узнаваемость на улицах (Слух)</span><span class="ph-mono" style="font-size:13px;color:${noto >= 60 ? '#ff9ba6' : '#f5d593'}">${noto}%</span></div>
+                <div class="ph-meter"><i style="width:${noto}%"></i></div>
+              </div>
+              ${noto >= 20 ? `<button class="ph-btn info" data-pa="car_clear_noto" data-ci="${curIdx}" data-fee="${clrFee}" ${S.cash < clrFee ? 'disabled' : ''}>Сбросить ориентировку (цвет/номера) · ${fmtCash(clrFee)}</button>` : ''}
+              ${defObj ? `
+                <div class="ph-lock-note" style="border-color:rgba(209,59,76,.52);color:#ffc2c9">
+                  <span>${defObj.revealed ? `Дефект б/у авто: ${escHtml(defObj.name)} — ${escHtml(defObj.desc)}` : 'Диагностика не пройдена — возможен скрытый дефект б/у авто.'}</span>
+                </div>
+                <div class="ph-grid2">
+                  ${!defObj.revealed ? `<button class="ph-btn info" data-pa="car_diag_def" data-ci="${curIdx}">Диагностика ($1 500)</button>` : `<span class="ph-pill red" style="justify-content:center">Требует ремонта</span>`}
+                  <button class="ph-btn good" data-pa="car_fix_def" data-ci="${curIdx}" data-fee="${repFee}" ${S.cash < repFee ? 'disabled' : ''}>Устранить · ${fmtCash(repFee)}</button>
+                </div>` : ''}`;
+          })()}
           ${hasHomeWs
             ? `<button class="ph-btn primary" data-pa="open_workshop">${ico('wrench')}<span>Тюнинг в домашней мастерской</span></button>`
             : `<div class="ph-lock-note">${ico('lock')}<span>Мастерская сейчас в городе (Промзона). Купите её в приложении «Дом» для тюнинга на месте.</span></div>
@@ -1993,7 +2078,7 @@
       return;
     }
 
-    // ---------- 5. ДОМ ----------
+    // ---------- 5. ДОМ (Недвижимость + Интерьер 2.5D + Стена трофеев) ----------
     if (app === 'home') {
       const { hm, def, parked, capacity, hasHomeWs } = hs;
       const ownedHomes = getOwnedHomesList();
@@ -2008,37 +2093,101 @@
         </div>
         <span class="ph-pill amb">${escHtml(def?.clsLabel || 'Квартира')}</span>`;
 
-      body.innerHTML = `
-        <div class="ph-card is-active">
-          <div class="ph-row"><div><b class="ph-txt" style="font-size:16px">${escHtml(def?.name || 'Однушка')}</b><div class="ph-mut">Основной дом · Район: ${escHtml(getDist(def?.dk).n)}</div></div><span class="ph-pill ok">Основной</span></div>
-          <div class="ph-mut">${escHtml(def?.desc || 'Ваш текущий дом с привязанным гаражом.')}</div>
-        </div>
-        <div class="ph-card">
-          <div class="ph-row"><b class="ph-txt">Гараж дома</b><span class="ph-pill ${canExpand ? 'amb' : 'ok'}">${parked.length} / ${capacity} (макс. ${def?.maxSlots || capacity})</span></div>
-          <div class="ph-mut">Расширяет вместимость текущего гаража.</div>
-          ${!canExpand
-            ? `<div class="ph-lock-note">${ico('lock')}<span>Предел гаража достигнут. Купите дом классом выше в «Районе домов».</span></div>`
-            : (S.cash >= slotCost
-              ? `<button class="ph-btn primary" data-pa="hm_expand">Расширить (+1 место) · ${fmtCash(slotCost)}</button>`
-              : `<div class="ph-lock-note">${ico('lock')}<span>Недостаточно средств (нужно ${fmtCash(slotCost)})</span></div>`)}
-        </div>
-        <div class="ph-card ${hasHomeWs ? 'is-ok' : ''}">
-          <div class="ph-row"><b class="ph-txt">Мастерская</b><span class="ph-pill ${hasHomeWs ? 'ok' : 'lock'}">${hasHomeWs ? 'Комната дома' : 'В городе'}</span></div>
-          <div class="ph-mut">${hasHomeWs ? 'Оборудована прямо в доме — тюнинг доступен сразу.' : 'Сейчас в Промзоне. После покупки станет комнатой дома.'}</div>
-          ${hasHomeWs
-            ? `<button class="ph-btn good" data-pa="open_workshop">${ico('wrench')}<span>Открыть мастерскую</span></button>`
-            : (S.cash >= wsCost
-              ? `<button class="ph-btn primary" data-pa="hm_buy_ws">Купить для дома · ${fmtCash(wsCost)}</button>`
-              : `<div class="ph-lock-note">${ico('lock')}<span>Недостаточно средств (нужно ${fmtCash(wsCost)})</span></div>`)}
-        </div>
-        <div class="ph-sec">Купленная недвижимость (${ownedHomes.length})</div>
-        <div class="ph-mut">Новые дома покупаются в локации «Район домов» на карте.</div>
-        ${ownedHomes.map(h => {
-          const isCur = h.id === hm.currentId;
-          const hCap = Math.min(h.maxSlots, h.baseSlots + (Number(hm.extraSlots?.[h.id]) || 0));
-          const hWs = !!(h.hasBuiltInWorkshop || hm.workshops?.[h.id]);
-          return `<div class="ph-card ${isCur ? 'is-active' : ''}"><div class="ph-row"><div><b class="ph-txt">${escHtml(h.name)}</b><div class="ph-mut">${escHtml(h.clsLabel || 'Дом')} · Гараж ${hCap} · ${hWs ? 'Мастерская есть' : 'Без мастерской'}</div></div>${isCur ? '<span class="ph-pill ok">Активен</span>' : `<button class="ph-btn good" data-pa="hm_set_main" data-v="${escHtml(h.id)}">Сделать основным</button>`}</div></div>`;
-        }).join('')}`;
+      let html = `
+        <div class="ph-grid3">
+          <button class="ph-btn ${STATE.homeTab === 'overview' ? 'primary' : ''}" data-pa="hm_tab" data-v="overview">Дом</button>
+          <button class="ph-btn ${STATE.homeTab === 'interior' ? 'primary' : ''}" data-pa="hm_tab" data-v="interior">Интерьер</button>
+          <button class="ph-btn ${STATE.homeTab === 'trophies' ? 'primary' : ''}" data-pa="hm_tab" data-v="trophies">Трофеи</button>
+        </div>`;
+
+      if (STATE.homeTab === 'interior') {
+        const intrSave = window.NDData?.ensureInterior?.(S) || { owned: {}, eq: {} };
+        const cat = exp.INTERIOR_CATALOG || {};
+        const groups = [
+          { k: 'bed', lbl: 'Кровать / диван' },
+          { k: 'desk', lbl: 'Рабочий стол и мониторы' },
+          { k: 'rug', lbl: 'Ковёр' },
+          { k: 'light', lbl: 'Освещение и неон' },
+          { k: 'poster', lbl: 'Постер на стене' }
+        ];
+        html += `<div class="ph-mut">Изменения сразу применяются в твоей 2.5D/3D-квартире.</div>`;
+        for (const g of groups) {
+          const items = cat[g.k] || [];
+          html += `<div class="ph-sec">${g.lbl}</div>` + items.map(it => {
+            const owned = !!intrSave.owned[it.id];
+            const equipped = intrSave.eq[g.k] === it.id;
+            const swCol = it.col || it.wood || it.c1 || it.lampCol || '#273147';
+            return `<div class="ph-card ${equipped ? 'is-ok' : ''}">
+              <div class="ph-row">
+                <div style="display:flex;align-items:center;gap:11px;min-width:0">
+                  <div class="ph-swatch-box" style="background:${escHtml(swCol)}"></div>
+                  <div style="min-width:0">
+                    <b class="ph-txt">${escHtml(it.name)}</b>
+                    <div class="ph-mut">${owned ? (equipped ? 'Установлено в комнате' : 'Куплено') : fmtCash(it.pr)}</div>
+                  </div>
+                </div>
+                ${equipped
+                  ? '<span class="ph-pill ok">Стоит</span>'
+                  : (owned
+                    ? `<button class="ph-btn good" data-pa="int_eq" data-slot="${g.k}" data-v="${escHtml(it.id)}">Поставить</button>`
+                    : `<button class="ph-btn primary" data-pa="int_buy" data-slot="${g.k}" data-v="${escHtml(it.id)}" ${S.cash < it.pr ? 'disabled' : ''}>${fmtCash(it.pr)}</button>`)}
+              </div>
+            </div>`;
+          }).join('');
+        }
+      } else if (STATE.homeTab === 'trophies') {
+        const defeatedMap = S?.exp?.story?.defeatedBosses || {};
+        const bosses = exp.BOSSES_EXT || [];
+        const hist = hs.E?.caseHistory || [];
+        html += `
+          <div class="ph-sec">Кубки побеждённых боссов (видны на полке в комнате)</div>
+          ${bosses.map(b => {
+            const ok = !!defeatedMap[b.id];
+            return `<div class="ph-card ${ok ? 'is-ok' : 'is-locked'}">
+              <div class="ph-row">
+                <div><b class="ph-txt">${escHtml(b.rewardTag || b.name)}</b><div class="ph-mut">Босс: ${escHtml(b.name)} · Номер ${escHtml(b.rewardPlate?.txt || '—')}</div></div>
+                <span class="ph-pill ${ok ? 'ok' : 'lock'}">${ok ? 'На полке' : 'Закрыто'}</span>
+              </div>
+            </div>`;
+          }).join('')}
+          <div class="ph-sec">Карточки машин из авто-кейсов (${hist.length})</div>
+          ${hist.length ? hist.slice(0, 6).map(h => `
+            <div class="ph-card"><div class="ph-row"><div><b class="ph-txt">${escHtml(h.name)}</b><div class="ph-mut">${escHtml(h.caseName)}</div></div><span class="ph-pill amb" style="border-color:${h.col};color:${h.col}">${escHtml(h.tag)}</span></div></div>`).join('')
+            : '<div class="ph-card"><div class="ph-mut">Открывайте авто-кейсы в Браузере — лучшие машины появятся на витрине в комнате.</div></div>'}`;
+      } else {
+        html += `
+          <div class="ph-card is-active">
+            <div class="ph-row"><div><b class="ph-txt" style="font-size:16px">${escHtml(def?.name || 'Однушка')}</b><div class="ph-mut">Основной дом · Район: ${escHtml(getDist(def?.dk).n)}</div></div><span class="ph-pill ok">Основной</span></div>
+            <div class="ph-mut">${escHtml(def?.desc || 'Ваш текущий дом с привязанным гаражом.')}</div>
+          </div>
+          <div class="ph-card">
+            <div class="ph-row"><b class="ph-txt">Гараж дома</b><span class="ph-pill ${canExpand ? 'amb' : 'ok'}">${parked.length} / ${capacity} (макс. ${def?.maxSlots || capacity})</span></div>
+            <div class="ph-mut">Расширяет вместимость текущего гаража.</div>
+            ${!canExpand
+              ? `<div class="ph-lock-note">${ico('lock')}<span>Предел гаража достигнут. Купите дом классом выше в «Районе домов».</span></div>`
+              : (S.cash >= slotCost
+                ? `<button class="ph-btn primary" data-pa="hm_expand">Расширить (+1 место) · ${fmtCash(slotCost)}</button>`
+                : `<div class="ph-lock-note">${ico('lock')}<span>Недостаточно средств (нужно ${fmtCash(slotCost)})</span></div>`)}
+          </div>
+          <div class="ph-card ${hasHomeWs ? 'is-ok' : ''}">
+            <div class="ph-row"><b class="ph-txt">Мастерская</b><span class="ph-pill ${hasHomeWs ? 'ok' : 'lock'}">${hasHomeWs ? 'Комната дома' : 'В городе'}</span></div>
+            <div class="ph-mut">${hasHomeWs ? 'Оборудована прямо в доме — тюнинг доступен сразу.' : 'Сейчас в Промзоне. После покупки станет комнатой дома.'}</div>
+            ${hasHomeWs
+              ? `<button class="ph-btn good" data-pa="open_workshop">${ico('wrench')}<span>Открыть мастерскую</span></button>`
+              : (S.cash >= wsCost
+                ? `<button class="ph-btn primary" data-pa="hm_buy_ws">Купить для дома · ${fmtCash(wsCost)}</button>`
+                : `<div class="ph-lock-note">${ico('lock')}<span>Недостаточно средств (нужно ${fmtCash(wsCost)})</span></div>`)}
+          </div>
+          <div class="ph-sec">Купленная недвижимость (${ownedHomes.length})</div>
+          <div class="ph-mut">Новые дома покупаются в локации «Район домов» на карте.</div>
+          ${ownedHomes.map(h => {
+            const isCur = h.id === hm.currentId;
+            const hCap = Math.min(h.maxSlots, h.baseSlots + (Number(hm.extraSlots?.[h.id]) || 0));
+            const hWs = !!(h.hasBuiltInWorkshop || hm.workshops?.[h.id]);
+            return `<div class="ph-card ${isCur ? 'is-active' : ''}"><div class="ph-row"><div><b class="ph-txt">${escHtml(h.name)}</b><div class="ph-mut">${escHtml(h.clsLabel || 'Дом')} · Гараж ${hCap} · ${hWs ? 'Мастерская есть' : 'Без мастерской'}</div></div>${isCur ? '<span class="ph-pill ok">Активен</span>' : `<button class="ph-btn good" data-pa="hm_set_main" data-v="${escHtml(h.id)}">Сделать основным</button>`}</div></div>`;
+          }).join('')}`;
+      }
+      body.innerHTML = html;
       return;
     }
 
@@ -2120,6 +2269,204 @@
           </div>`;
         }).join('');
       scrubCarThumbsIn(body);
+      return;
+    }
+
+    // ---------- 8. СТИЛЬ И БРЕНДОВЫЙ ГАРДЕРОБ (2.5D ПЕРСОНАЖ + ДИАЛОГИ) ----------
+    if (app === 'wardrobe') {
+      const wSave = window.NDData?.ensureWardrobe?.(S) || { owned: {}, eq: {} };
+      const cat = exp.WARDROBE_CATALOG || {};
+      const defeatedMap = S?.exp?.story?.defeatedBosses || {};
+      const slotList = [
+        { k: 'top', lbl: 'Верх' },
+        { k: 'bottom', lbl: 'Низ' },
+        { k: 'shoes', lbl: 'Обувь' },
+        { k: 'head', lbl: 'Голова' },
+        { k: 'glasses', lbl: 'Очки' },
+        { k: 'hair', lbl: 'Причёска' },
+        { k: 'gloves', lbl: 'Перчатки' },
+        { k: 'pose', lbl: 'Стойка' }
+      ];
+      const curSlot = slotList.some(x => x.k === STATE.wardrobeSlot) ? STATE.wardrobeSlot : 'top';
+      const items = cat[curSlot] || [];
+      const eqOut = window.NDData?.getEquippedOutfit?.(S) || {};
+
+      hdr.innerHTML = `
+        <div class="ph-app-hdr-l">
+          <button class="ph-icon-btn" data-phback="1" aria-label="Назад">${ico('back')}</button>
+          <h2>Стиль и шмот</h2>
+        </div>
+        <span class="ph-pill amb">REP ${S.rep || 0}</span>`;
+
+      let html = `
+        <div class="ph-card is-active">
+          <div class="ph-row">
+            <div>
+              <b class="ph-txt">Текущий лук гонщика</b>
+              <div class="ph-mut" style="font-size:13px">${escHtml(eqOut.top?.name || '')} · ${escHtml(eqOut.shoes?.name || '')}</div>
+              <div class="ph-mut" style="font-size:12.5px">Стойка: ${escHtml(eqOut.pose?.name || 'На расслабоне')}</div>
+            </div>
+            <span class="ph-pill ok">2.5D</span>
+          </div>
+        </div>
+        <div class="ph-btabs">
+          ${slotList.map(sl => `<button class="ph-btab ${sl.k === curSlot ? 'on' : ''}" data-pa="wd_slot" data-v="${sl.k}">${sl.lbl}</button>`).join('')}
+        </div>`;
+
+      if (curSlot === 'pose') {
+        html += items.map(ps => {
+          const isEq = wSave.eq.pose === ps.id;
+          return `<div class="ph-card ${isEq ? 'is-ok' : ''}">
+            <div class="ph-row">
+              <div><b class="ph-txt">${escHtml(ps.name)}</b><div class="ph-mut">${escHtml(ps.desc || '')}</div></div>
+              ${isEq ? '<span class="ph-pill ok">Активна</span>' : `<button class="ph-btn primary" data-pa="wd_eq" data-slot="pose" data-v="${escHtml(ps.id)}">Выбрать</button>`}
+            </div>
+          </div>`;
+        }).join('');
+      } else {
+        html += items.map(it => {
+          const owned = !!wSave.owned[it.id] || (Number(it.pr) || 0) === 0;
+          const isEq = wSave.eq[curSlot] === it.id;
+          const repLocked = !owned && (S.rep || 0) < (Number(it.minRep) || 0);
+          const bossLocked = !owned && it.bossReq && !defeatedMap[it.bossReq];
+          const bossName = bossLocked ? ((exp.BOSSES_EXT || []).find(b => b.id === it.bossReq)?.name || 'босса') : '';
+          const lockTxt = bossLocked
+            ? `Откроется после победы над боссом: ${bossName}`
+            : (repLocked ? `Требуется репутация: ${it.minRep}` : (S.cash < (it.pr || 0) ? `Нужно ${fmtCash(it.pr)}` : ''));
+          const bgStyle = it.col ? `background:linear-gradient(145deg,${it.col},${it.sub || '#111622'})` : 'background:#161d2e';
+
+          return `<div class="ph-card ${isEq ? 'is-ok' : (lockTxt && !owned ? 'is-locked' : '')}">
+            <div class="ph-row">
+              <div style="display:flex;align-items:center;gap:11px;min-width:0">
+                <div class="ph-swatch-box" style="${bgStyle}">
+                  ${it.img ? `<img src="${escHtml(it.img)}" alt="" onerror="this.style.display='none'">` : ''}
+                </div>
+                <div style="min-width:0">
+                  <b class="ph-txt">${escHtml(it.name)}</b>
+                  <div class="ph-mut">${escHtml(it.brand || 'Street')} · ${owned ? (isEq ? 'Надето' : 'В гардеробе') : fmtCash(it.pr)}</div>
+                </div>
+              </div>
+              ${isEq
+                ? '<span class="ph-pill ok">Надето</span>'
+                : (owned
+                  ? `<button class="ph-btn good" data-pa="wd_eq" data-slot="${curSlot}" data-v="${escHtml(it.id)}">Надеть</button>`
+                  : (!lockTxt
+                    ? `<button class="ph-btn primary" data-pa="wd_buy" data-slot="${curSlot}" data-v="${escHtml(it.id)}">${fmtCash(it.pr)}</button>`
+                    : '<span class="ph-pill lock">Закрыто</span>'))}
+            </div>
+            ${lockTxt && !owned ? `<div class="ph-lock-note">${ico('lock')}<span>${escHtml(lockTxt)}</span></div>` : ''}
+          </div>`;
+        }).join('');
+      }
+      body.innerHTML = html;
+      return;
+    }
+
+    // ---------- 9. ПЕРЕКУПЫ И Б/У АВТОРЫНОК (ЖИВОЙ ТОРГ + ПРОБЛЕМНЫЕ АВТО) ----------
+    if (app === 'dealers') {
+      const ownedIds = Object.keys(S.o || {}).filter(k => S.o[k]).map(Number).filter(i => i >= 0 && i < cars.length);
+      if (STATE.sellCarIdx < 0 || !S.o[STATE.sellCarIdx]) STATE.sellCarIdx = ownedIds.find(i => i !== S.cur) ?? ownedIds[0] ?? 0;
+
+      hdr.innerHTML = `
+        <div class="ph-app-hdr-l">
+          <button class="ph-icon-btn" data-phback="1" aria-label="Назад">${ico('back')}</button>
+          <h2>Перекупы</h2>
+        </div>
+        <button class="ph-icon-btn" data-pa="dl_refresh" aria-label="Обновить">${ico('refresh')}</button>`;
+
+      let html = `
+        <div class="ph-grid2">
+          <button class="ph-btn ${STATE.dealersTab === 'sell' ? 'primary' : ''}" data-pa="dl_tab" data-v="sell">Продать с торгом</button>
+          <button class="ph-btn ${STATE.dealersTab === 'buy' ? 'primary' : ''}" data-pa="dl_tab" data-v="buy">Купить б/у авто</button>
+        </div>`;
+
+      if (STATE.dealersTab === 'sell') {
+        if (ownedIds.length <= 1) {
+          html += `<div class="ph-card"><div class="ph-lock-note">${ico('lock')}<span>Нельзя продать единственную машину в гараже. Купите второе авто, чтобы торговаться с перекупами.</span></div></div>`;
+        } else if (STATE.bargain) {
+          const bg = STATE.bargain;
+          const dl = (exp.DEALERS_CATALOG || []).find(d => d.id === bg.dealerId) || {};
+          const car = cars[bg.carIdx] || { n: 'Авто' };
+          const patPct = Math.max(0, Math.round((bg.patience / Math.max(1, bg.maxPatience)) * 100));
+
+          html += `
+            <div class="ph-card is-active" style="border-color:${escHtml(dl.accent || '#e5a443')}">
+              <div class="ph-row">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div class="ph-av" style="border-color:${escHtml(dl.accent || '#e5a443')}">${escHtml(dl.initials || 'ПР')}</div>
+                  <div><b class="ph-txt">${escHtml(dl.name || 'Перекуп')}</b><div class="ph-mut">${escHtml(dl.role || '')}</div></div>
+                </div>
+                <span class="ph-pill ${bg.walked ? 'red' : 'amb'}">${bg.walked ? 'Ушёл' : `Терпение ${bg.patience}/${bg.maxPatience}`}</span>
+              </div>
+              <div class="ph-meter"><i style="width:${patPct}%"></i></div>
+              <div class="ph-car-stage"><img src="${carImgSrc(bg.carIdx)}" data-car-thumb="${carImgSrc(bg.carIdx)}" alt="${escHtml(car.n)}"></div>
+              <div class="ph-row"><b class="ph-txt">${escHtml(car.n)}</b><span class="ph-pill ok" style="font-size:15px">${fmtCash(bg.offer)}</span></div>
+              <div class="ph-mut" style="padding:10px;border-radius:10px;background:#0c1019;border:1px solid #222c42">«${escHtml(bg.msg)}»</div>
+              ${bg.walked
+                ? `<button class="ph-btn" data-pa="dl_cancel">Выбрать другого перекупа</button>`
+                : `<div class="ph-grid2">
+                    <button class="ph-btn info" data-pa="dl_push" data-v="soft">Мягкий торг (+5%)</button>
+                    <button class="ph-btn danger" data-pa="dl_push" data-v="hard">Надавить (+12%)</button>
+                   </div>
+                   <div class="ph-grid2">
+                    <button class="ph-btn good" data-pa="dl_accept">Продать · ${fmtCash(bg.offer)}</button>
+                    <button class="ph-btn" data-pa="dl_cancel">Отмена</button>
+                   </div>`}
+            </div>`;
+        } else {
+          const selCar = cars[STATE.sellCarIdx] || { n: 'Авто', pr: 20000 };
+          const selStats = ND.stats ? ND.stats(STATE.sellCarIdx) : { hp: selCar.hp || 110 };
+          const selCls = getCarClass(STATE.sellCarIdx, selCar);
+          const dealers = exp.DEALERS_CATALOG || [];
+
+          html += `
+            <div class="ph-sec">Выберите машину на продажу</div>
+            <div class="ph-btabs">
+              ${ownedIds.map(ci => `<button class="ph-btab ${ci === STATE.sellCarIdx ? 'on' : ''}" data-pa="dl_pickcar" data-v="${ci}">${escHtml((cars[ci]?.n || 'Авто').slice(0, 16))}</button>`).join('')}
+            </div>
+            <div class="ph-card">
+              <div class="ph-car-stage"><img src="${carImgSrc(STATE.sellCarIdx)}" data-car-thumb="${carImgSrc(STATE.sellCarIdx)}" alt="${escHtml(selCar.n)}"></div>
+              <div class="ph-row"><div><b class="ph-txt">${escHtml(selCar.n)}</b><div class="ph-mut">Класс ${selCls} · ${selStats.hp} л.с.</div></div><span class="ph-pill amb">Рынок ${fmtCash(selCar.pr || 15000)}</span></div>
+            </div>
+            <div class="ph-sec">Кому предложить машину?</div>` +
+            dealers.map(dl => `
+              <div class="ph-card">
+                <div class="ph-row">
+                  <div style="display:flex;align-items:center;gap:10px">
+                    <div class="ph-av" style="border-color:${escHtml(dl.accent || '#e5a443')}">${escHtml(dl.initials || 'ПР')}</div>
+                    <div><b class="ph-txt">${escHtml(dl.name)}</b><div class="ph-mut">${escHtml(dl.role)}</div></div>
+                  </div>
+                  <span class="ph-pill blu">Терпение ${dl.maxPatience}</span>
+                </div>
+                <div class="ph-mut">${escHtml(dl.desc)}</div>
+                <button class="ph-btn primary" data-pa="dl_start" data-v="${escHtml(dl.id)}">Начать торг</button>
+              </div>`).join('');
+        }
+      } else {
+        const lots = ensureUsedMarketLots(false);
+        const { parked, capacity } = hs;
+        const fullGarage = parked.length >= capacity;
+        html += `
+          <div class="ph-mut">Машины с рук на 18–32% дешевле автосалона. Осторожно: у части авто есть скрытые дефекты, которые всплывают в первом заезде или на диагностике в Гараже.</div>
+          ${fullGarage ? `<div class="ph-lock-note">${ico('lock')}<span>Гараж заполнен (${parked.length}/${capacity}).</span></div>` : ''}` +
+          lots.map(lot => {
+            const c = cars[lot.carIdx] || { n: 'Авто' };
+            const cls = getCarClass(lot.carIdx, c);
+            const owned = !!S.o[lot.carIdx];
+            const lockR = owned ? 'Уже есть в коллекции' : (fullGarage ? `Нет места (${parked.length}/${capacity})` : (S.cash < lot.price ? `Нужно ${fmtCash(lot.price)}` : ''));
+            return `<div class="ph-card ${lockR ? 'is-locked' : ''}">
+              <div class="ph-car-stage"><img src="${carImgSrc(lot.carIdx)}" data-car-thumb="${carImgSrc(lot.carIdx)}" alt="${escHtml(c.n)}" loading="lazy"></div>
+              <div class="ph-row"><div><b class="ph-txt">${escHtml(c.n)}</b><div class="ph-mut">${escHtml(lot.seller)} · Класс ${cls}</div></div><span class="ph-pill ok">${fmtCash(lot.price)}</span></div>
+              <div class="ph-mut" style="font-size:13px">${escHtml(lot.note)} (Салон: ${fmtCash(lot.marketPrice)})</div>
+              ${lockR
+                ? `<div class="ph-lock-note">${ico('lock')}<span>${escHtml(lockR)}</span></div>`
+                : `<button class="ph-btn primary" data-pa="dl_buy_used" data-v="${escHtml(lot.id)}">Купить с рук · ${fmtCash(lot.price)}</button>`}
+            </div>`;
+          }).join('');
+      }
+      body.innerHTML = html;
+      scrubCarThumbsIn(body);
+      return;
     }
   }
 
@@ -2435,6 +2782,201 @@
       hs.hm.atHome = false; ND.save();
       closePhone();
       window.NDHomeScene?.hide?.();
+      return;
+    }
+
+    // --- Вкладки «Дом» и 2.5D Интерьер ---
+    if (code === 'hm_tab') { STATE.homeTab = btn.dataset.v || 'overview'; renderActiveApp(); return; }
+    if (code === 'int_buy' || code === 'int_eq') {
+      const slot = btn.dataset.slot, id = btn.dataset.v;
+      const intrSave = window.NDData?.ensureInterior?.(S);
+      const item = (exp.INTERIOR_CATALOG?.[slot] || []).find(x => x.id === id);
+      if (!intrSave || !item) return;
+      if (code === 'int_buy') {
+        if (S.cash < (item.pr || 0)) return;
+        S.cash -= (item.pr || 0);
+        intrSave.owned[id] = 1;
+        window.NDAudio?.cash?.();
+      }
+      if (intrSave.owned[id] || !item.pr) {
+        intrSave.eq[slot] = id;
+        ND.save();
+        window.NDHomeScene?.refreshCustomization?.();
+        window.NDAudio?.click?.();
+        ND.say(`Установлено: ${item.name}`, 1.6);
+        renderActiveApp();
+      }
+      return;
+    }
+
+    // --- Брендовый гардероб «Стиль» ---
+    if (code === 'wd_slot') { STATE.wardrobeSlot = btn.dataset.v || 'top'; renderActiveApp(); return; }
+    if (code === 'wd_buy' || code === 'wd_eq') {
+      const slot = btn.dataset.slot, id = btn.dataset.v;
+      const wSave = window.NDData?.ensureWardrobe?.(S);
+      const item = (exp.WARDROBE_CATALOG?.[slot] || []).find(x => x.id === id);
+      if (!wSave || !item) return;
+      if (code === 'wd_buy') {
+        const defeatedMap = S?.exp?.story?.defeatedBosses || {};
+        if ((S.rep || 0) < (item.minRep || 0)) return;
+        if (item.bossReq && !defeatedMap[item.bossReq]) return;
+        if (S.cash < (item.pr || 0)) return;
+        S.cash -= (item.pr || 0);
+        wSave.owned[id] = 1;
+        window.NDAudio?.cash?.();
+      }
+      if (slot === 'pose' || wSave.owned[id] || !item.pr) {
+        wSave.eq[slot] = id;
+        ND.save();
+        window.NDHomeScene?.refreshCustomization?.();
+        window.NDAudio?.click?.();
+        ND.say(slot === 'pose' ? `Стойка: ${item.name}` : `Надето: ${item.name}`, 1.6);
+        renderActiveApp();
+      }
+      return;
+    }
+
+    // --- Сброс ориентировки (слуха) и ремонт дефектов б/у авто ---
+    if (code === 'car_clear_noto') {
+      const ci = btn.dataset.ci != null ? Number(btn.dataset.ci) : S.cur;
+      const fee = Math.max(0, Number(btn.dataset.fee) || 8000);
+      if (S.cash < fee) return;
+      S.cash -= fee;
+      const cq = ND.st(ci);
+      if (cq) {
+        cq.c = ((cq.c || 0) + 1) % Math.max(1, (window.NDData?.COL?.length || 10));
+      }
+      window.NDData?.resetCarNotoriety?.(S, ci);
+      ND.save();
+      window.NDAudio?.beep?.(880, 0.14, 'triangle', 0.07);
+      ND.say('Цвет и номера обновлены — ориентировка сброшена (0%)', 2.0);
+      renderActiveApp();
+      return;
+    }
+    if (code === 'car_diag_def') {
+      const ci = Number(btn.dataset.ci);
+      if (S.cash < 1500) return;
+      S.cash -= 1500;
+      const def = window.NDData?.revealCarDefect?.(S, ci);
+      ND.save();
+      window.NDAudio?.beep?.(640, 0.1, 'triangle', 0.06);
+      if (def) ND.say(`Диагностика: ${def.name}`, 2.0);
+      renderActiveApp();
+      return;
+    }
+    if (code === 'car_fix_def') {
+      const ci = Number(btn.dataset.ci);
+      const fee = Math.max(0, Number(btn.dataset.fee) || 8000);
+      if (S.cash < fee) return;
+      S.cash -= fee;
+      window.NDData?.clearCarDefect?.(S, ci);
+      const cq = ND.st(ci);
+      if (cq) { cq.turboHp = 100; cq.tire = 100; }
+      ND.save();
+      window.NDAudio?.beep?.(920, 0.14, 'triangle', 0.07);
+      ND.say('Дефект устранён — машина полностью исправна', 2.0);
+      renderActiveApp();
+      return;
+    }
+
+    // --- Живые перекупы с торгом и б/у авторынок ---
+    if (code === 'dl_tab') { STATE.dealersTab = btn.dataset.v || 'sell'; STATE.bargain = null; renderActiveApp(); return; }
+    if (code === 'dl_refresh') { STATE.bargain = null; ensureUsedMarketLots(true); renderActiveApp(); return; }
+    if (code === 'dl_pickcar') { STATE.sellCarIdx = Number(btn.dataset.v) || 0; renderActiveApp(); return; }
+    if (code === 'dl_cancel') { STATE.bargain = null; renderActiveApp(); return; }
+    if (code === 'dl_start') {
+      const dl = (exp.DEALERS_CATALOG || []).find(d => d.id === btn.dataset.v);
+      const ci = STATE.sellCarIdx;
+      const car = cars[ci];
+      if (!dl || !car || !S.o[ci]) return;
+      const cq = ND.st(ci) || {};
+      const tuneLvls = (cq.u || []).reduce((a, b) => a + (Number(b) || 0), 0);
+      const cls = getCarClass(ci, car);
+      const basePr = Math.max(10000, Number(car.pr) || 15000);
+      let bonusMul = 1.0;
+      if (dl.id === 'dealer_tuner') bonusMul += Math.min(0.28, tuneLvls * 0.012);
+      if (dl.id === 'dealer_collector' && ['A', 'S', 'X'].includes(cls)) bonusMul += 0.16;
+      const hasDef = window.NDData?.getCarDefect?.(S, ci);
+      if (hasDef && hasDef.revealed) bonusMul *= 0.88;
+
+      const startOffer = Math.round(basePr * dl.baseOfferMul * bonusMul);
+      const maxOffer = Math.round(basePr * dl.maxOfferMul * bonusMul);
+      STATE.bargain = {
+        dealerId: dl.id, carIdx: ci, offer: startOffer, maxOffer,
+        patience: dl.maxPatience, maxPatience: dl.maxPatience,
+        walked: false, step: 0,
+        msg: `Смотрю твою ${car.n}. Готов забрать прямо сейчас за ${fmtCash(startOffer)}. По рукам?`
+      };
+      renderActiveApp();
+      return;
+    }
+    if (code === 'dl_push' && STATE.bargain && !STATE.bargain.walked) {
+      const bg = STATE.bargain;
+      const isHard = btn.dataset.v === 'hard';
+      const want = Math.round(bg.offer * (isHard ? 1.12 : 1.05));
+      bg.step++;
+      const successChance = isHard ? 0.44 : 0.74;
+      if (want <= bg.maxOffer && Math.random() < successChance) {
+        bg.offer = Math.min(bg.maxOffer, want);
+        bg.patience = Math.max(1, bg.patience - (isHard ? 1 : 0));
+        bg.msg = isHard
+          ? `Жёстко торгуешься... Ладно, поднимаю до ${fmtCash(bg.offer)}, больше тянуть не буду.`
+          : `Согласен, тачка живая — добавлю до ${fmtCash(bg.offer)}.`;
+        window.NDAudio?.beep?.(780, 0.08, 'triangle', 0.05);
+      } else {
+        bg.patience -= (isHard ? 2 : 1);
+        if (bg.patience <= 0) {
+          bg.patience = 0;
+          bg.walked = true;
+          bg.msg = 'За такие деньги бери другого покупателя. Я поехал, сделка отменена.';
+          window.NDAudio?.beep?.(220, 0.18, 'sawtooth', 0.06);
+        } else {
+          const tinyBump = Math.min(bg.maxOffer, Math.round(bg.offer * 1.02));
+          bg.offer = tinyBump;
+          bg.msg = `Не наглей. Край — ${fmtCash(bg.offer)}, решай быстрее.`;
+        }
+      }
+      renderActiveApp();
+      return;
+    }
+    if (code === 'dl_accept' && STATE.bargain && !STATE.bargain.walked) {
+      const bg = STATE.bargain;
+      const ownedIds = Object.keys(S.o || {}).filter(k => S.o[k]).map(Number);
+      if (ownedIds.length <= 1 || !S.o[bg.carIdx]) return;
+      S.cash += bg.offer;
+      delete S.o[bg.carIdx];
+      window.NDData?.clearCarDefect?.(S, bg.carIdx);
+      window.NDData?.resetCarNotoriety?.(S, bg.carIdx);
+      if (Array.isArray(hs.hm.parkedCars)) {
+        hs.hm.parkedCars = hs.hm.parkedCars.filter(x => x !== bg.carIdx);
+      }
+      const nextOwned = Object.keys(S.o || {}).filter(k => S.o[k]).map(Number);
+      if (S.cur === bg.carIdx && nextOwned.length) S.cur = nextOwned[0];
+      ensureState();
+      ND.save();
+      STATE.bargain = null;
+      window.NDAudio?.cash?.();
+      ND.say(`Продано перекупу за ${fmtCash(bg.offer)}`, 2.2);
+      renderActiveApp();
+      return;
+    }
+    if (code === 'dl_buy_used') {
+      const lot = STATE.usedLots.find(l => l.id === btn.dataset.v);
+      if (!lot || S.o[lot.carIdx] || hs.parked.length >= hs.capacity || S.cash < lot.price) return;
+      S.cash -= lot.price;
+      S.o[lot.carIdx] = 1;
+      S.cur = lot.carIdx;
+      if (Array.isArray(hs.hm.parkedCars) && !hs.hm.parkedCars.includes(lot.carIdx)) hs.hm.parkedCars.push(lot.carIdx);
+      if (lot.defectId) {
+        window.NDData?.setCarDefect?.(S, lot.carIdx, lot.defectId, false);
+      }
+      STATE.usedLots = STATE.usedLots.filter(l => l.id !== lot.id);
+      ensureState();
+      ND.save();
+      window.NDAudio?.cash?.();
+      ND.say(`Куплено с рук: ${cars[lot.carIdx]?.n || 'Авто'} (проверь на диагностике в Гараже)`, 2.4);
+      renderActiveApp();
+      return;
     }
   }
 
@@ -2509,7 +3051,7 @@
 
     if (!window.NDHomeScene && !document.querySelector('script[src*="home_scene.js"]')) {
       const sc = document.createElement('script');
-      sc.src = './home_scene.js?v=42';
+      sc.src = './home_scene.js?v=43';
       document.body.appendChild(sc);
     }
 
