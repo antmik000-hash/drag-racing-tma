@@ -147,6 +147,7 @@
     if (document.getElementById('ndPhoneOsCss')) return;
     const st = document.createElement('style');
     st.id = 'ndPhoneOsCss';
+    try{ if (window.Telegram?.WebApp?.initData) document.body.classList.add('tg-app'); }catch(e){}
     st.textContent = `
       :root{
         --os-bg:#090c12;
@@ -322,6 +323,17 @@
       .ph-icon-btn:active{transform:scale(.95);background:var(--os-card2)}
       .ph-icon-btn:disabled{opacity:.38;cursor:not-allowed;transform:none}
 
+
+      .ph-app-scroll>*{flex-shrink:0}
+
+      .ph-outfit-prev{height:300px;margin-top:10px;overflow:hidden;background:radial-gradient(70% 60% at 50% 40%,#1b2540,#0a0e18);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+      .ph-swatch-box svg{width:100%;height:100%;display:block}
+      .ph-swatch-box{overflow:hidden}
+      .ph-av-img{overflow:hidden;padding:0;width:48px;height:48px}
+      .ph-av-svg{width:100%;height:100%;display:block}
+      body.tg-app .ph-status{display:none}
+      body.tg-app .ph-app-view{padding-top:0}
+      .ph-grid2>.ph-btn{white-space:normal;line-height:1.2;min-height:44px}
       .ph-app-scroll{
         flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
         padding:14px 16px calc(58px + env(safe-area-inset-bottom, 0px));
@@ -510,6 +522,11 @@
         transition:opacity .55s ease;
       }
       .ph-rev-ov.is-revealed .ph-rev-rays{opacity:1}
+
+      .ph-rev-skip{position:absolute;top:calc(14px + env(safe-area-inset-top, 0px));right:16px;z-index:5;padding:9px 16px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#e9eef9;font:600 13px/1 var(--os-font);cursor:pointer}
+      .ph-rev-ov:not(.is-doors-open) .ph-rev-stage{animation:phRevShake .11s linear infinite}
+      .ph-rev-ov:not(.is-revealed) .ph-rev-rays{opacity:.38;animation-duration:3.2s}
+      @keyframes phRevShake{0%{transform:translate(0,0)}25%{transform:translate(1.5px,-1px)}50%{transform:translate(-1px,1.5px)}75%{transform:translate(1px,1px)}100%{transform:translate(0,0)}}
       @keyframes phRaySpin{to{transform:rotate(360deg)}}
       .ph-rev-floor{
         position:absolute;left:10%;right:10%;bottom:26px;height:26px;border-radius:50%;
@@ -578,6 +595,32 @@
         cursor:pointer;
       }
       .ph-homebar i{width:132px;height:5px;border-radius:3px;background:rgba(240,243,250,.78);display:block}
+
+      /* ===== Оболочка телефона: техно-нуар (угловые срезы, неоновая кромка, сканлайны) ===== */
+      :root{--os-cut:12px;--os-neon:#f2c04a;--os-neon2:#35d0ff}
+      .nd-phone-ov{background:radial-gradient(120% 70% at 80% -10%,rgba(53,208,255,.10),transparent 55%),radial-gradient(90% 60% at 0% 100%,rgba(242,192,74,.10),transparent 60%),#07090f}
+      .nd-phone-ov::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:30;opacity:.07;background:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
+      .ph-card{border:none;border-left:3px solid var(--os-neon);border-radius:0;
+        background:linear-gradient(135deg,rgba(27,35,53,.96),rgba(15,20,32,.96));
+        clip-path:polygon(0 0,calc(100% - var(--os-cut)) 0,100% var(--os-cut),100% 100%,var(--os-cut) 100%,0 calc(100% - var(--os-cut)));
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+      .ph-card.is-active{border-left-color:var(--os-neon2)}
+      .ph-btn{border-radius:0;text-transform:uppercase;letter-spacing:.6px;font-weight:700;font-size:12.5px;
+        clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,9px 100%,0 calc(100% - 9px))}
+      .ph-btn.primary{background:linear-gradient(135deg,#f2c04a,#c98a1c);color:#14100a;border-color:transparent}
+      .ph-pill{border-radius:0;letter-spacing:.5px;text-transform:uppercase;font-size:11px;
+        clip-path:polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,6px 100%,0 calc(100% - 6px))}
+      .ph-app-hdr{background:linear-gradient(180deg,#121a2a,#0c121e);border-bottom:none;position:relative}
+      .ph-app-hdr::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,var(--os-neon),var(--os-neon2) 60%,transparent)}
+      .ph-app-hdr h2{text-transform:uppercase;letter-spacing:1.4px;font-size:16px}
+      .ph-icon-btn{border-radius:0;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
+      .ph-app-icon{border-radius:0!important;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),inset 0 -14px 22px rgba(0,0,0,.35)}
+      .ph-app-tile span:last-child{text-transform:uppercase;letter-spacing:.8px;font-size:11px}
+      .ph-sec{text-transform:uppercase;letter-spacing:1.6px;font-size:12px;color:var(--os-neon2)}
+      .ph-meter{border-radius:0;height:6px}
+      .ph-meter>i{background:linear-gradient(90deg,var(--os-neon2),var(--os-neon))}
+      .ph-lock-time{font-weight:200;text-shadow:0 0 24px rgba(53,208,255,.35)}
+      .ph-notif{border-radius:0;border-left:3px solid var(--os-neon2);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%)}
     `;
     document.head.appendChild(st);
   }
@@ -689,6 +732,15 @@
     });
 
     return { E, hm: E.home, def, parked, reserve, capacity, hasHomeWs: !!(def?.hasBuiltInWorkshop || E.home.workshops[def?.id]) };
+  }
+
+    function dealerAvatar(dl) {
+    const s = String((dl && (dl.id || dl.name)) || 'x'); let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    const skins = ['#e3b894', '#c98f68', '#a8694a', '#f0cdb0'], hairs = ['#17130f', '#3a2a1c', '#6b4a2a', '#8a8a90'];
+    const skin = skins[h % 4], hair = hairs[(h >> 3) % 4], acc = (dl && dl.accent) || '#e5a443';
+    const hairPath = [ 'M12 20c0-8 5-12 10-12s10 4 10 12c-3-4-7-5-10-5s-7 1-10 5z', 'M11 22c-1-9 4-14 11-14s12 5 11 14c-1-4-3-6-4-7-4 2-10 2-14 0-1 1-3 3-4 7z', 'M13 18c1-6 5-9 9-9s8 3 9 9c-4-2-6-3-9-3s-5 1-9 3z' ][(h >> 5) % 3];
+    return `<svg viewBox="0 0 44 44" class="ph-av-svg" aria-hidden="true"><defs><linearGradient id="avg${h}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#27324a"/><stop offset="1" stop-color="#0f1522"/></linearGradient></defs><rect width="44" height="44" fill="url(#avg${h})"/><path d="M3 44c0-9 8-14 19-14s19 5 19 14z" fill="${acc}" opacity=".92"/><path d="M17 30l5 6 5-6z" fill="#0f1522" opacity=".5"/><path d="M18 26h8v6l-4 3-4-3z" fill="${skin}"/><path d="M13 19c0-6 4-10 9-10s9 4 9 10c0 6-4 11-9 11s-9-5-9-11z" fill="${skin}"/><path d="${hairPath}" fill="${hair}"/><path d="M18 21h3M23 21h3" stroke="#2a1d14" stroke-width="1.4" stroke-linecap="round"/><path d="M20 26.5q2 1.2 4 0" stroke="#7a4a35" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg>`;
   }
 
   function getHomeState() {
@@ -950,6 +1002,8 @@
     updateStatusBar();
 
     STATE.caseSpinning = true;
+    const tids = []; let revealed = false;
+    const T = (fn, ms) => tids.push(setTimeout(fn, ms));
     const drop = rollCarOnlyFromCase(cm);
     const rar = drop.rarity;
     const alreadyOwned = !!ND.S.o[drop.carIdx];
@@ -972,6 +1026,7 @@
         <div class="ph-rev-door-r"></div>
         <div class="ph-rev-flash" id="phRevFlash"></div>
       </div>
+      <button class="ph-rev-skip" id="phRevSkip" type="button">Пропустить</button>
       <div class="ph-rev-status" id="phRevStatus">ВСКРЫТИЕ КОНТЕЙНЕРА...</div>
       <div class="ph-rev-info" id="phRevInfo">
         <div class="ph-row" style="justify-content:center;gap:8px">
@@ -1003,22 +1058,24 @@
     const sparksEl = ov.querySelector('#phRevSparks');
 
     // ЭТАП 1 (150 мс): Разъезжаются створки контейнера
-    setTimeout(() => {
+    T(() => {
       window.NDAudio?.bumpThump?.(0.5);
       ov.classList.add('is-doors-open');
       if (stTxt) stTxt.textContent = 'КТО ВНУТРИ?...';
     }, 180);
 
     // ЭТАП 2 (750 мс): Выезжает ЧЁРНАЯ ТЕНЬ (силуэт) машины в лучах редкости
-    setTimeout(() => {
+    T(() => {
       window.NDAudio?.beep?.(340, 0.14, 'triangle', 0.06);
       ov.classList.add('is-shadow');
     }, 760);
 
-    setTimeout(() => { window.NDAudio?.beep?.(460, 0.12, 'triangle', 0.06); }, 1450);
+    T(() => { window.NDAudio?.beep?.(460, 0.12, 'triangle', 0.06); }, 1450);
 
     // ЭТАП 3 (2200 мс): Вспышка редкости, взрыв искр и проявление самой машины!
-    setTimeout(() => {
+    const reveal = () => {
+      if (revealed) return; revealed = true;
+      const sk = ov.querySelector('#phRevSkip'); if (sk) sk.style.display = 'none';
       if (flashEl) flashEl.classList.add('boom');
       if (sparksEl) {
         let spHtml = '';
@@ -1032,7 +1089,15 @@
       ov.classList.add('is-revealed');
       if (stTxt) stTxt.textContent = `${rar.label} МАШИНА!`;
       window.NDAudio?.win?.();
-    }, 2200);
+    };
+    T(reveal, 2200);
+    const skipEl = ov.querySelector('#phRevSkip');
+    if (skipEl) skipEl.onclick = () => {
+      if (revealed) return;
+      tids.forEach(clearTimeout);
+      ov.classList.add('is-doors-open', 'is-shadow');
+      setTimeout(reveal, 140);
+    };
 
     const finishDrop = mode => {
       const hs = getHomeState();
@@ -2308,6 +2373,7 @@
             </div>
             <span class="ph-pill ok">2.5D</span>
           </div>
+          ${window.NDOutfit ? `<div class="ph-outfit-prev">${window.NDOutfit.render(eqOut, { crop: 'full', bg: true })}</div>` : ''}
         </div>
         <div class="ph-btabs">
           ${slotList.map(sl => `<button class="ph-btab ${sl.k === curSlot ? 'on' : ''}" data-pa="wd_slot" data-v="${sl.k}">${sl.lbl}</button>`).join('')}
@@ -2339,7 +2405,7 @@
             <div class="ph-row">
               <div style="display:flex;align-items:center;gap:11px;min-width:0">
                 <div class="ph-swatch-box" style="${bgStyle}">
-                  ${it.img ? `<img src="${escHtml(it.img)}" alt="" onerror="this.style.display='none'">` : ''}
+                  ${window.NDOutfit ? window.NDOutfit.renderItem(curSlot, it, eqOut) : (it.img ? `<img src="${escHtml(it.img)}" alt="" onerror="this.style.display='none'">` : '')}
                 </div>
                 <div style="min-width:0">
                   <b class="ph-txt">${escHtml(it.name)}</b>
@@ -2393,7 +2459,7 @@
             <div class="ph-card is-active" style="border-color:${escHtml(dl.accent || '#e5a443')}">
               <div class="ph-row">
                 <div style="display:flex;align-items:center;gap:10px">
-                  <div class="ph-av" style="border-color:${escHtml(dl.accent || '#e5a443')}">${escHtml(dl.initials || 'ПР')}</div>
+                  <div class="ph-av ph-av-img" style="border-color:${escHtml(dl.accent || '#e5a443')}">${dealerAvatar(dl)}</div>
                   <div><b class="ph-txt">${escHtml(dl.name || 'Перекуп')}</b><div class="ph-mut">${escHtml(dl.role || '')}</div></div>
                 </div>
                 <span class="ph-pill ${bg.walked ? 'red' : 'amb'}">${bg.walked ? 'Ушёл' : `Терпение ${bg.patience}/${bg.maxPatience}`}</span>
@@ -2433,7 +2499,7 @@
               <div class="ph-card">
                 <div class="ph-row">
                   <div style="display:flex;align-items:center;gap:10px">
-                    <div class="ph-av" style="border-color:${escHtml(dl.accent || '#e5a443')}">${escHtml(dl.initials || 'ПР')}</div>
+                    <div class="ph-av ph-av-img" style="border-color:${escHtml(dl.accent || '#e5a443')}">${dealerAvatar(dl)}</div>
                     <div><b class="ph-txt">${escHtml(dl.name)}</b><div class="ph-mut">${escHtml(dl.role)}</div></div>
                   </div>
                   <span class="ph-pill blu">Терпение ${dl.maxPatience}</span>

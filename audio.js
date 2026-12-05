@@ -283,7 +283,7 @@
     const engFilter = ctx.createBiquadFilter();
     engFilter.type = 'lowpass';
     engFilter.frequency.setValueAtTime(260, t);
-    engFilter.Q.setValueAtTime(1.6, t);
+    engFilter.Q.setValueAtTime(0.9, t);
 
     const engGain = ctx.createGain();
     engGain.gain.setValueAtTime(0.0001, t);
@@ -357,6 +357,9 @@
 
     const t = ST.ctx.currentTime;
     const maxRpm = Math.max(4500, Number(p.maxRpm) || 7500);
+    const nowMs = performance.now();
+    if (ST._lastEng && nowMs - ST._lastEng < 45) return; // защита от накопления automation-событий (треск)
+    ST._lastEng = nowMs;
     const rpm = Math.max(700, Math.min(maxRpm * 1.06, Number(p.rpm) || 950));
     const rpmN = Math.max(0, Math.min(1.05, rpm / maxRpm));
     const throttle = !!p.throttle;

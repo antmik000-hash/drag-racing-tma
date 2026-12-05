@@ -725,8 +725,9 @@
     const ND = window.ND; if (!ND) return;
     if (SPEC_OP?.type === 'purge') return;
     const prev = wantedStars;
-    wantedStars = Math.min(5, wantedStars + starsDelta);
-    wantedDecay = 20 + wantedStars * 4;
+    const fm = window.NDFaction?.mods?.() || { wantedCap: 5, decay: 1 };
+    wantedStars = Math.min(fm.wantedCap, wantedStars + starsDelta);
+    wantedDecay = (20 + wantedStars * 4) * fm.decay;
     const RT = ND.RT;
     RT.COPS.forEach(cp => { cp.patrol = false; });
     const targetCops = wantedStars >= 4 ? 4 : (wantedStars >= 2 ? 3 : 2);
@@ -734,7 +735,7 @@
       RT.COPS.push(spawnCopUnit(RT.C, RT.COPS.length, false, true));
     }
     RT.COP = RT.COPS[0] || null;
-    if (reason) ND.say(`${reason} (${'★'.repeat(wantedStars)})`, 1.9);
+    if (reason) ND.say(`${reason} (розыск ${wantedStars}/5)`, 1.9);
     if (wantedStars > prev) window.NDAudio?.beep(620, 0.14, 'sawtooth', 0.06);
   }
 
@@ -933,8 +934,8 @@
 
     if (type === 'heist') {
       const targets = window.NDData?.EXP?.HEIST_TARGETS || [
-        { name: 'Заказной Nissan GT-R', pay: 115000, time: 80, jammerPulse: 14 },
-        { name: 'Контрабандная Ferrari 812', pay: 195000, time: 78, jammerPulse: 13 },
+        { name: 'Заказной Nissei GT-R', pay: 115000, time: 80, jammerPulse: 14 },
+        { name: 'Контрабандная Ferrano 812', pay: 195000, time: 78, jammerPulse: 13 },
         { name: 'Бронированный Phantom VIP', pay: 380000, time: 85, jammerPulse: 12 }
       ];
       const t = targets[Math.floor(Math.random() * targets.length)];
@@ -1996,6 +1997,56 @@
   }
 
   // ===== 7. ОТРИСОВКА ЖИВОГО ГОРОДА, ДЕКОРА И МИНИКАРТЫ =====
+    // Кроны деревьев сверху: неровный силуэт, три слоя света, листва, тень от ствола
+  function drawTreeTop(m, tx, ty, rad, tr, snow, lowQ) {
+    const seed = Math.abs(Math.sin(tr.x * 12.9898 + tr.y * 78.233) * 43758.5453) % 1;
+    const rnd = k => Math.abs(Math.sin(seed * 1000 + k * 91.7) * 10000) % 1;
+    // тень на земле
+    m.fillStyle = 'rgba(0,0,0,.36)';
+    m.beginPath();
+    for (let k = 0; k <= 12; k++) {
+      const a = k / 12 * Math.PI * 2, rr = rad * (0.92 + rnd(k) * 0.16);
+      const px = tx + 5 * (rad / 20) + Math.cos(a) * rr, py = ty + 6 * (rad / 20) + Math.sin(a) * rr * 0.92;
+      k ? m.lineTo(px, py) : m.moveTo(px, py);
+    }
+    m.closePath(); m.fill();
+    if (tr.kind === 'palm') {
+      m.lineCap = 'round';
+      const n = 8;
+      for (let k = 0; k < n; k++) {
+        const a = k * Math.PI * 2 / n + seed * 2, len = rad * (1.05 + rnd(k) * 0.2);
+        const cx = tx + Math.cos(a + 0.35) * len * 0.62, cy = ty + Math.sin(a + 0.35) * len * 0.62;
+        const ex = tx + Math.cos(a) * len, ey = ty + Math.sin(a) * len;
+        m.strokeStyle = k % 2 ? '#2d6e44' : '#357f50'; m.lineWidth = Math.max(2.2, rad * 0.30);
+        m.beginPath(); m.moveTo(tx, ty); m.quadraticCurveTo(cx, cy, ex, ey); m.stroke();
+        m.strokeStyle = 'rgba(180,230,190,.35)'; m.lineWidth = Math.max(0.8, rad * 0.06);
+        m.beginPath(); m.moveTo(tx, ty); m.quadraticCurveTo(cx, cy, ex, ey); m.stroke();
+      }
+      m.fillStyle = '#5a3f26'; m.beginPath(); m.moveTo(tx - rad * 0.16, ty); m.lineTo(tx, ty - rad * 0.2); m.lineTo(tx + rad * 0.16, ty); m.lineTo(tx, ty + rad * 0.2); m.closePath(); m.fill();
+      return;
+    }
+    const dark = snow ? '#2e4a52' : (tr.dark ? '#112c1e' : '#1a4229');
+    const mid = snow ? '#47686f' : (tr.dark ? '#163826' : '#235a39');
+    const lit = snow ? 'rgba(232,244,255,.82)' : (tr.dark ? '#25573a' : '#3a8156');
+    const lobe = (cx, cy, r, col, lobes) => {
+      m.fillStyle = col; m.beginPath();
+      const n = lobes || 9;
+      for (let k = 0; k <= n * 2; k++) {
+        const a = k / (n * 2) * Math.PI * 2, rr = r * (k % 2 ? 0.82 : 1.0) * (0.92 + rnd(k + 3) * 0.14);
+        const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+        k ? m.lineTo(px, py) : m.moveTo(px, py);
+      }
+      m.closePath(); m.fill();
+    };
+    lobe(tx, ty, rad, dark, 10);
+    lobe(tx - rad * 0.10, ty - rad * 0.10, rad * 0.78, mid, 9);
+    lobe(tx - rad * 0.24, ty - rad * 0.26, rad * 0.46, lit, 7);
+    if (!lowQ) {
+      m.fillStyle = 'rgba(0,0,0,.18)';
+      for (let k = 0; k < 6; k++) { const a = rnd(k + 20) * 6.28, d = rad * (0.3 + rnd(k + 30) * 0.5); m.beginPath(); m.arc(tx + Math.cos(a) * d, ty + Math.sin(a) * d, rad * 0.07, 0, 7); m.fill(); }
+    }
+  }
+
   function draw25DBuilding(m, b, P2, z, w, h, snow, lowQ) {
     const [x, y] = P2(b.x, b.y);
     const bw = b.w * z, bh = b.h * z;
@@ -2059,13 +2110,37 @@
       }
     }
     m.strokeStyle = pal.trim; m.lineWidth = 1.6; m.strokeRect(rx + 1, ry + 1, bw - 2, bh - 2);
-    if (!lowQ && bw > 44 && bh > 40) {
-      // Детализация крыши 2.5D: вентиляционные блоки и мягкий парапет
-      m.fillStyle = 'rgba(0,0,0,0.22)';
-      m.fillRect(rx + 6, ry + 6, bw - 12, bh - 12);
-      m.fillStyle = 'rgba(130,145,170,0.22)';
-      m.fillRect(rx + 10, ry + 10, Math.min(18, bw * 0.22), Math.min(12, bh * 0.18));
-      if (bw > 68) m.fillRect(rx + bw - 26, ry + bh - 22, 14, 10);
+    if (!lowQ && bw > 30 && bh > 28) {
+      // Крыша: градиент освещения, парапет с бликом, оборудование с тенями
+      const rgd = m.createLinearGradient(rx, ry, rx + bw, ry + bh);
+      rgd.addColorStop(0, 'rgba(255,255,255,0.07)'); rgd.addColorStop(1, 'rgba(0,0,0,0.26)');
+      m.fillStyle = rgd; m.fillRect(rx, ry, bw, bh);
+      m.fillStyle = 'rgba(0,0,0,0.30)'; m.fillRect(rx + 3, ry + 3, bw - 6, bh - 6);
+      m.fillStyle = snow ? 'rgba(76,92,112,1)' : pal.roof; m.fillRect(rx + 5, ry + 5, bw - 10, bh - 10);
+      m.fillStyle = 'rgba(255,255,255,0.14)'; m.fillRect(rx + 1, ry + 1, bw - 2, 2); m.fillRect(rx + 1, ry + 1, 2, bh - 2);
+      m.fillStyle = 'rgba(0,0,0,0.35)'; m.fillRect(rx + 1, ry + bh - 3, bw - 2, 2); m.fillRect(rx + bw - 3, ry + 1, 2, bh - 2);
+      const hs = b.seed || 1, rr = k => hHash(hs * 31 + k * 7);
+      const unit = (ux, uy, uw, uh, kind) => {
+        m.fillStyle = 'rgba(0,0,0,0.38)'; m.fillRect(ux + 2, uy + 2.5, uw, uh);
+        m.fillStyle = kind === 'tank' ? '#6d7787' : '#8b95a8'; m.fillRect(ux, uy, uw, uh);
+        m.fillStyle = 'rgba(255,255,255,0.22)'; m.fillRect(ux, uy, uw, 1.4);
+        m.fillStyle = 'rgba(0,0,0,0.25)'; m.fillRect(ux, uy + uh - 1.4, uw, 1.4);
+        if (kind === 'fan') {
+          m.strokeStyle = 'rgba(20,24,34,0.7)'; m.lineWidth = 0.8;
+          m.beginPath(); m.moveTo(ux + 2, uy + uh * 0.5); m.lineTo(ux + uw - 2, uy + uh * 0.5); m.moveTo(ux + uw * 0.5, uy + 2); m.lineTo(ux + uw * 0.5, uy + uh - 2);
+          m.moveTo(ux + 3, uy + 3); m.lineTo(ux + uw - 3, uy + uh - 3); m.moveTo(ux + uw - 3, uy + 3); m.lineTo(ux + 3, uy + uh - 3); m.stroke();
+        }
+      };
+      const iw = bw - 20, ih = bh - 20;
+      if (iw > 14 && ih > 12) {
+        unit(rx + 10, ry + 10, Math.min(18, iw * 0.34), Math.min(12, ih * 0.28), 'fan');
+        if (bw > 64) unit(rx + bw - 28, ry + bh - 24, 16, 12, 'box');
+        if (bw > 90 && bh > 70) unit(rx + bw * (0.35 + rr(2) * 0.2), ry + bh * 0.45, 14, 14, 'fan');
+        if (b.hk > 0.2 && bw > 50) { m.fillStyle = 'rgba(160,200,235,0.22)'; m.fillRect(rx + bw * 0.4, ry + 10, Math.min(22, bw * 0.3), Math.min(14, bh * 0.2)); }
+        // трубы
+        m.strokeStyle = 'rgba(150,160,178,0.5)'; m.lineWidth = 1.2;
+        m.beginPath(); m.moveTo(rx + 12 + Math.min(18, iw * 0.34), ry + 16); m.lineTo(rx + bw * 0.55, ry + 16); m.lineTo(rx + bw * 0.55, ry + bh * 0.4); m.stroke();
+      }
     }
 
     if (b.sign) {
@@ -2648,21 +2723,7 @@
     for (const tr of TREES) {
       const [tx, ty] = P2(tr.x, tr.y);
       if (tx < -60 || tx > w + 60 || ty < -60 || ty > h + 60) continue;
-      const rad = tr.r * z;
-      m.fillStyle = 'rgba(0,0,0,.40)'; m.beginPath(); m.arc(tx + 5 * z, ty + 6 * z, rad, 0, Math.PI * 2); m.fill();
-      if (tr.kind === 'palm') {
-        m.strokeStyle = '#2d6e44'; m.lineWidth = Math.max(2, rad * 0.25); m.lineCap = 'round';
-        for (let k = 0; k < 5; k++) {
-          const a = k * Math.PI * 2 / 5 + 0.3;
-          m.beginPath(); m.moveTo(tx, ty); m.lineTo(tx + Math.cos(a) * rad * 1.15, ty + Math.sin(a) * rad * 1.15); m.stroke();
-        }
-        m.fillStyle = '#489962'; m.beginPath(); m.arc(tx, ty, rad * 0.3, 0, Math.PI * 2); m.fill();
-      } else {
-        m.fillStyle = snow ? '#2e4a52' : (tr.dark ? '#163826' : '#215035');
-        m.beginPath(); m.arc(tx, ty, rad, 0, Math.PI * 2); m.fill();
-        m.fillStyle = snow ? 'rgba(232,244,255,.78)' : '#32704b';
-        m.beginPath(); m.arc(tx - rad * 0.2, ty - rad * 0.2, rad * 0.58, 0, Math.PI * 2); m.fill();
-      }
+      drawTreeTop(m, tx, ty, tr.r * z, tr, snow, lowQ);
     }
 
     // Никнеймы друзей
@@ -2735,7 +2796,12 @@
       const flash = (Math.floor(RT.T * 6) & 1);
       m.fillStyle = flash ? '#ff4a5a' : '#e8ba4a';
       m.font = '700 13px "JetBrains Mono",monospace';
-      m.fillText('★'.repeat(wantedStars) + '☆'.repeat(5 - wantedStars), 72, 72);
+      for (let si = 0; si < 5; si++) {
+        const sx = 72 + si * 15 + 6, sy = 66; m.beginPath();
+        for (let k = 0; k < 10; k++) { const r = k % 2 ? 3 : 7, a = -Math.PI / 2 + k * Math.PI / 5; m[k ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * r, sy + Math.sin(a) * r); }
+        m.closePath(); m.globalAlpha = si < wantedStars ? 1 : 0.28; m.fill();
+      }
+      m.globalAlpha = 1;
     }
 
     if (S.set.ctl === 'joy' && jy.on) {

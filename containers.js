@@ -402,7 +402,7 @@
       </div>
 
       <div class="cnt-3d-stage ${step >= 1 ? 'opened' : ''} ${step === 4 ? 'revealed' : ''}" style="--rc:${rCol};--cc:${tier.col}">
-        <div class="cnt-crane-bar"><span>${step === 0 ? 'ВСКРЫТИЕ ПЛОМБЫ · ИСКРЫ' : (step < 4 ? 'ПОРТОВЫЙ ПОДИУМ · ОСМОТР' : `★ ${rName} · ${car.cls} КЛАСС ★`)}</span></div>
+        <div class="cnt-crane-bar"><span>${step === 0 ? 'ВСКРЫТИЕ ПЛОМБЫ · ИСКРЫ' : (step < 4 ? 'ПОРТОВЫЙ ПОДИУМ · ОСМОТР' : `<i class="si star"></i> ${rName} · ${car.cls} КЛАСС <i class="si star"></i>`)}</span></div>
         <div class="cnt-3d-inner">
           <div class="cnt-3d-door left"><div class="cnt-rod"></div><div class="cnt-rod r2"></div></div>
           <div class="cnt-3d-door right"><div class="cnt-rod"></div><div class="cnt-rod r2"></div></div>

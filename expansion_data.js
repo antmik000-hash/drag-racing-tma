@@ -107,7 +107,7 @@
   const NEW_CARS = [
     {
       id: 'nissan_350z',
-      n: 'Nissan 350Z',
+      n: 'Nissei 350Z',
       hp: 306, w: 1465, pr: 245000, len: 4.31, t: 'a', g: 6,
       eng: 'v6', rpmMax: 7500, tb: false, drive: 'rwd', cls: 'B',
       cat: 'JDM',
@@ -117,7 +117,7 @@
     },
     {
       id: 'nissan_gtr_r35',
-      n: 'Nissan GT-R R35',
+      n: 'Nissei GT-R R35',
       hp: 600, w: 1740, pr: 1850000, len: 4.71, t: 's', g: 6,
       eng: 'v6', rpmMax: 7400, tb: true, drive: 'awd', cls: 'S',
       cat: 'JDM',
@@ -128,7 +128,7 @@
     },
     {
       id: 'ferrari_812_sf',
-      n: 'Ferrari 812 Superfast',
+      n: 'Ferrano 812 Superfast',
       hp: 800, w: 1525, pr: 6800000, len: 4.66, t: 'x', g: 7,
       eng: 'v12', rpmMax: 8900, tb: false, drive: 'rwd', cls: 'X',
       cat: 'SUP',
@@ -440,7 +440,7 @@
       {
         id: 'boss_korshun', chapterId: 0, name: 'Коршун', title: 'Король Центра', dk: 0, dist: 402, wet: 0,
         carMatchRe: /350|silvia|skyline|mark|e36|bmw/i, carCol: 2, carExt: { sp: 2, tint: 2, hl: 2, kit: 2, exh: 1, hood: 1, low: 2, neo: 5, rim: 2 },
-        hpMul: 0.78, recPi: 105, mechanic: 'launch_pressure',
+        hpMul: 0.74, recPi: 105, mechanic: 'launch_pressure',
         mechanicName: 'Агрессивный лаунч',
         mechanicDesc: 'Сильно уходит со старта, но теряет тягу после 260 м.',
         tip: 'Три способа победить: идеальные зелёные шифты, экономия нитро до 200 м или мягкий старт без букса.',
@@ -487,7 +487,7 @@
       },
       {
         id: 'boss_voron', chapterId: 4, name: 'Ворон', title: 'Глава Синдиката', dk: 6, dist: 804, wet: 0,
-        carMatchRe: /812|ferrari|bugatti|mclaren|koenig|gt-?r/i, carCol: 8, carExt: { sp: 4, tint: 2, hl: 3, kit: 3, exh: 3, hood: 1, low: 3, neo: 2, rim: 12 },
+        carMatchRe: /812|ferrano|ferrari|bugatti|mclaren|koenig|gt-?r/i, carCol: 8, carExt: { sp: 4, tint: 2, hl: 3, kit: 3, exh: 3, hood: 1, low: 3, neo: 2, rim: 12 },
         hpMul: 0.87, recPi: 500, mechanic: 'long_804_king',
         mechanicName: 'Король прямой 804 м',
         mechanicDesc: 'Длинная трасса 804 м: мощный дожим после 400 м и поздний буст.',
@@ -497,6 +497,54 @@
         onWin: 'Город твой. Ты поднялся с самого низа и сломал систему.',
         onLose: 'Красивая попытка, но на вершине нет места вторым.'
       }
+      ,{
+        id: 'boss_rogov', chapterId: 5, name: 'Капитан Рогов', title: 'Отдел «Перехват»', dk: 6, dist: 402, wet: 0,
+        carMatchRe: /m5|rs|audi|m4|m3|evo/i, carCol: 1, carExt: { sp: 2, tint: 3, hl: 3, kit: 2, exh: 2, hood: 0, low: 1, neo: 0, rim: 3 },
+        hpMul: 0.88, recPi: 560, mechanic: 'police_pursuit',
+        mechanicName: 'Тактика преследования',
+        mechanicDesc: 'Рогов держит дистанцию и дожимает на финише, если ты ошибся в середине.',
+        tip: 'Не допускай ошибок на 40-70% трассы: именно там Рогов отрывается.',
+        accent: '#4da3ff', rewardCash: 2200000, rewardRep: 380, rewardCase: 2, rewardPlate: { txt: 'ПРХ112', reg: '77', style: 2 }, rewardTag: 'Жетон Перехвата',
+        intro: 'Корона пустует, а город не любит пустоты. Я здесь, чтобы навести порядок.',
+        onWin: 'Чистый заезд. Придётся признать: ты быстрее закона.',
+        onLose: 'Ошибка в середине дистанции. Закон такого не прощает.'
+      },
+      {
+        id: 'boss_taras', chapterId: 6, name: 'Тарас Ржавый', title: 'Вожак клана «Ржавые»', dk: 1, dist: 402, wet: 0,
+        carMatchRe: /supra|chaser|evo|rx|gt-?r|sti/i, carCol: 3, carExt: { sp: 3, tint: 1, hl: 2, kit: 3, exh: 3, hood: 2, low: 2, neo: 3, rim: 7 },
+        hpMul: 0.89, recPi: 640, mechanic: 'clan_rush',
+        mechanicName: 'Натиск клана',
+        mechanicDesc: 'Тарас рвёт со старта и держит темп до 300 м, затем теряет сцепление.',
+        tip: 'Пережди первые 300 м без нитро и обойди на верхних передачах.',
+        accent: '#c4622d', rewardCash: 2800000, rewardRep: 420, rewardCase: 2, rewardPlate: { txt: 'РЖВ666', reg: '99', style: 4 }, rewardTag: 'Район Ржавых',
+        intro: 'Промзона держится на нашем железе. Хочешь район — отними его на прямой.',
+        onWin: 'Район твой. Клан признаёт силу, а не слова.',
+        onLose: 'Не удержал темп. Район остаётся за Ржавыми.'
+      },
+      {
+        id: 'boss_mika', chapterId: 7, name: 'Мика Дрифт', title: 'Королева Перевала', dk: 2, dist: 402, wet: 1,
+        carMatchRe: /350|silvia|86|rx|mark|e36/i, carCol: 6, carExt: { sp: 2, tint: 2, hl: 2, kit: 3, exh: 2, hood: 1, low: 3, neo: 6, rim: 9 },
+        hpMul: 0.90, recPi: 720, mechanic: 'drift_slide',
+        mechanicName: 'Боковой занос',
+        mechanicDesc: 'Мика теряет скорость в заносе на выходе, но выигрывает на скользком покрытии.',
+        tip: 'Мягкая подвеска и плавный старт: на мокром асфальте ровный газ быстрее.',
+        accent: '#d65db1', rewardCash: 3400000, rewardRep: 460, rewardCase: 2, rewardPlate: { txt: 'МКА777', reg: '78', style: 5 }, rewardTag: 'Лента Перевала',
+        intro: 'Здесь не гонят в лоб. Здесь танцуют на грани сцепления.',
+        onWin: 'Ты нашёл свою линию. Перевал твой.',
+        onLose: 'Слишком много газа на выходе. Смягчи подвеску.'
+      },
+      {
+        id: 'boss_arhitektor', chapterId: 8, name: 'Архитектор', title: 'Хозяин Закрытого круга', dk: 4, dist: 804, wet: 0,
+        carMatchRe: /812|ferrano|ferrari|bugatti|mclaren|koenig|gt-?r/i, carCol: 9, carExt: { sp: 4, tint: 3, hl: 3, kit: 3, exh: 3, hood: 1, low: 3, neo: 4, rim: 12 },
+        hpMul: 0.91, recPi: 850, mechanic: 'long_804_king',
+        mechanicName: 'Идеальный расчёт',
+        mechanicDesc: 'Архитектор считает трассу заранее: ровный темп и точный финишный дожим.',
+        tip: 'Ты не обгонишь расчёт, но можно сломать ритм серией зелёных шифтов.',
+        accent: '#e5e8f0', rewardCash: 6000000, rewardRep: 700, rewardCase: 2, rewardPlate: { txt: 'АРХ001', reg: '777', style: 1 }, rewardTag: 'Ключ Закрытого круга',
+        intro: 'Я строил этот город по чертежам. Покажи, что ты — не ошибка в расчёте.',
+        onWin: 'Чертёж изменён. Закрытый круг теперь твой.',
+        onLose: 'В расчёте всё сходится. Пересчитай свой тюнинг.'
+      }
     ],
 
     STORY_CHAPTERS: [
@@ -504,7 +552,11 @@
       { id: 1, title: 'Глава 2 · Железо Промзоны', dk: 1, bossId: 'boss_valera', summary: 'Кира помогает разобрать тактику против двойного буста Валеры Дизеля.' },
       { id: 2, title: 'Глава 3 · Доки и Контрабанда', dk: 4, bossId: 'boss_moryak', summary: 'Санька влип в долг в Порту. Забери кассу на мокром бетоне против Моряка.' },
       { id: 3, title: 'Глава 4 · Ночной Перевал', dk: 2, bossId: 'boss_sneg', summary: 'Холодный горный асфальт и испытание идеальных шифтов против Снежного Барса.' },
-      { id: 4, title: 'Глава 5 · Вершина Синдиката', dk: 6, bossId: 'boss_voron', summary: 'Финал на 804 метрах против Ворона за Корону Города.' }
+      { id: 4, title: 'Глава 5 · Вершина Синдиката', dk: 6, bossId: 'boss_voron', summary: 'Финал на 804 метрах против Ворона за Корону Города.' },
+      { id: 5, title: 'Глава 6 · Тень Короны', dk: 6, bossId: 'boss_rogov', summary: 'После падения Ворона город делят. Перехват, кланы и одиночки. Выбери сторону.' },
+      { id: 6, title: 'Глава 7 · Война кланов', dk: 1, bossId: 'boss_taras', summary: 'Ржавые держат Промзону. Отними район заездами или заключи сделку.' },
+      { id: 7, title: 'Глава 8 · Танец на Перевале', dk: 2, bossId: 'boss_mika', summary: 'Дрифт-сцена Перевала. Мокрый асфальт и боковой занос.' },
+      { id: 8, title: 'Глава 9 · Закрытый круг', dk: 4, bossId: 'boss_arhitektor', summary: 'Человек, который строил систему. Финал сезона на 804 метрах.' }
     ],
 
     // Нелегальные задания (в Браузере -> вкладка «Нелегальное»)
@@ -519,10 +571,10 @@
     // Оригинальные кейсы берутся напрямую из window.NDData.CASES / window.NDContainers
 
     CLIENT_ORDERS: [
-      { id: 'co_drift_dark',  client: 'Артём Боком',        car: 'Nissan 350Z',     task: 'Жёсткая подвеска (8+), шины ур. 3+.',          req: { stiffMin: 8, tireLv: 3 }, pay: 28000, rep: 18 },
+      { id: 'co_drift_dark',  client: 'Артём Боком',        car: 'Nissei 350Z',     task: 'Жёсткая подвеска (8+), шины ур. 3+.',          req: { stiffMin: 8, tireLv: 3 }, pay: 28000, rep: 18 },
       { id: 'co_sleeper',     client: 'Виктор из Промзоны', car: 'Слипер',          task: 'Мотор ур. 5+, без спойлера, сток диски.',      req: { engLv: 5, noWing: true, stockRim: true }, pay: 36000, rep: 24 },
-      { id: 'co_drag_launch', client: 'Макс Стрип',         car: 'Nissan GT-R R35', task: 'Главная пара 4.10+, сцепление ур. 4+, N2O.',   req: { fdMin: 4.1, cltLv: 4, n2oLv: 1 }, pay: 62000, rep: 32 },
-      { id: 'co_vip_clean',   client: 'Инвестор Сити',      car: 'Ferrari 812',     task: 'Установлен винил, шины и турбина 95%+.',       req: { vinyl: true, fullMaint: true }, pay: 95000, rep: 45 }
+      { id: 'co_drag_launch', client: 'Макс Стрип',         car: 'Nissei GT-R R35', task: 'Главная пара 4.10+, сцепление ур. 4+, N2O.',   req: { fdMin: 4.1, cltLv: 4, n2oLv: 1 }, pay: 62000, rep: 32 },
+      { id: 'co_vip_clean',   client: 'Инвестор Сити',      car: 'Ferrano 812',     task: 'Установлен винил, шины и турбина 95%+.',       req: { vinyl: true, fullMaint: true }, pay: 95000, rep: 45 }
     ],
     MEETUPS: [
       { id: 'mt_embank', name: 'Сходка у Порта',       dk: 3, minPi: 180, pot: 45000,  reward: 'Банк $45K',  desc: 'Ночная дуэль на банк.' },
@@ -545,8 +597,8 @@
     ],
     TELEMETRY_CFG: { idealShiftLow: 0.84, idealShiftHigh: 0.97 },
     HEIST_TARGETS: [
-      { id: 'h_gtr',     name: 'Заказной Nissan GT-R',      dk: 3, time: 75, jammerPulse: 16, pay: 95000 },
-      { id: 'h_ferrari', name: 'Контрабандная Ferrari 812', dk: 1, time: 70, jammerPulse: 15, pay: 185000 },
+      { id: 'h_gtr',     name: 'Заказной Nissei GT-R',      dk: 3, time: 75, jammerPulse: 16, pay: 95000 },
+      { id: 'h_ferrari', name: 'Контрабандная Ferrano 812', dk: 1, time: 70, jammerPulse: 15, pay: 185000 },
       { id: 'h_phantom', name: 'Бронированный Phantom VIP', dk: 6, time: 85, jammerPulse: 14, pay: 420000 }
     ],
     PROJECT_CARS: [
@@ -596,25 +648,25 @@
         { id: 'top_hoodie_blk',    name: 'Базовый худи Street',        brand: 'Street',       pr: 0,      minRep: 0,   bossReq: '',             col: '#2d3b59', sub: '#1b2232', kind: 'hoodie', img: 'assets/wardrobe/hoodie_balenci.webp' },
         { id: 'top_long_ovz',      name: 'Оверсайз-лонг Raw',          brand: 'Oversize',     pr: 18000,  minRep: 0,   bossReq: '',             col: '#3b4254', sub: '#232836', kind: 'long',   img: 'assets/wardrobe/long_rick.webp' },
         { id: 'top_jacket_race',   name: 'Гоночная куртка Street Pro', brand: 'Street',       pr: 52000,  minRep: 10,  bossReq: '',             col: '#232c3d', sub: '#e5a443', kind: 'jacket', img: 'assets/wardrobe/jacket_street.webp' },
-        { id: 'top_balenci_zip',   name: 'Оверсайз-зипка Balenciaga',  brand: 'Balenciaga',   pr: 95000,  minRep: 18,  bossReq: '',             col: '#1d2029', sub: '#363c4d', kind: 'hoodie', img: 'assets/wardrobe/hoodie_balenci.webp' },
-        { id: 'top_balenci_heavy', name: 'Худи Balenciaga Heavy',      brand: 'Balenciaga',   pr: 135000, minRep: 30,  bossReq: 'boss_korshun', col: '#141720', sub: '#cfd6e4', kind: 'hoodie', img: 'assets/wardrobe/hoodie_balenci.webp' },
-        { id: 'top_rick_long',     name: 'Лонгслив Rick Owens Draped', brand: 'Rick Owens',   pr: 180000, minRep: 45,  bossReq: '',             col: '#24222b', sub: '#464152', kind: 'long',   img: 'assets/wardrobe/long_rick.webp' },
-        { id: 'top_goose_puffer',  name: 'Пуховик Canada Goose',       brand: 'Canada Goose', pr: 320000, minRep: 70,  bossReq: 'boss_valera',  col: '#b83242', sub: '#181c26', kind: 'puffer', img: 'assets/wardrobe/puffer_goose.webp' }
+        { id: 'top_balenci_zip',   name: 'Оверсайз-зипка Balenzo',  brand: 'Balenzo',   pr: 95000,  minRep: 18,  bossReq: '',             col: '#1d2029', sub: '#363c4d', kind: 'hoodie', img: 'assets/wardrobe/hoodie_balenci.webp' },
+        { id: 'top_balenci_heavy', name: 'Худи Balenzo Heavy',      brand: 'Balenzo',   pr: 135000, minRep: 30,  bossReq: 'boss_korshun', col: '#141720', sub: '#cfd6e4', kind: 'hoodie', img: 'assets/wardrobe/hoodie_balenci.webp' },
+        { id: 'top_rick_long',     name: 'Лонгслив Rik Ovenz Draped', brand: 'Rik Ovenz',   pr: 180000, minRep: 45,  bossReq: '',             col: '#24222b', sub: '#464152', kind: 'long',   img: 'assets/wardrobe/long_rick.webp' },
+        { id: 'top_goose_puffer',  name: 'Пуховик Kanada Gus',       brand: 'Kanada Gus', pr: 320000, minRep: 70,  bossReq: 'boss_valera',  col: '#b83242', sub: '#181c26', kind: 'puffer', img: 'assets/wardrobe/puffer_goose.webp' }
       ],
       bottom: [
         { id: 'bot_cargo_blk',     name: 'Широкие карго Street',       brand: 'Street',       pr: 0,      minRep: 0,   bossReq: '',             col: '#1d2538', sub: '#141a29', kind: 'cargo',  img: 'assets/wardrobe/pants_cargo.webp' },
         { id: 'bot_street_jog',    name: 'Уличные штаны Parachute',    brand: 'Street',       pr: 34000,  minRep: 5,   bossReq: '',             col: '#2a3140', sub: '#1c222e', kind: 'cargo',  img: 'assets/wardrobe/pants_cargo.webp' },
-        { id: 'bot_balenci_denim', name: 'Baggy Denim Balenciaga',     brand: 'Balenciaga',   pr: 88000,  minRep: 20,  bossReq: '',             col: '#2c3d59', sub: '#1c273b', kind: 'denim',  img: 'assets/wardrobe/pants_cargo.webp' },
-        { id: 'bot_rick_cargo',    name: 'Широкие карго Rick Owens',   brand: 'Rick Owens',   pr: 165000, minRep: 42,  bossReq: 'boss_korshun', col: '#17171d', sub: '#2e2d38', kind: 'cargo',  img: 'assets/wardrobe/pants_rick.webp' }
+        { id: 'bot_balenci_denim', name: 'Baggy Denim Balenzo',     brand: 'Balenzo',   pr: 88000,  minRep: 20,  bossReq: '',             col: '#2c3d59', sub: '#1c273b', kind: 'denim',  img: 'assets/wardrobe/pants_cargo.webp' },
+        { id: 'bot_rick_cargo',    name: 'Широкие карго Rik Ovenz',   brand: 'Rik Ovenz',   pr: 165000, minRep: 42,  bossReq: 'boss_korshun', col: '#17171d', sub: '#2e2d38', kind: 'cargo',  img: 'assets/wardrobe/pants_rick.webp' }
       ],
       shoes: [
-        { id: 'sh_af1_white',      name: 'Форсы Nike Air Force 1',     brand: 'Nike',         pr: 0,      minRep: 0,   bossReq: '',             col: '#e8edf7', sub: '#c4ccd9', kind: 'af1',    img: 'assets/wardrobe/shoes_af1.webp' },
-        { id: 'sh_lanvin_curb',    name: 'Ланвины Lanvin Curb',        brand: 'Lanvin',       pr: 110000, minRep: 20,  bossReq: '',             col: '#3a465e', sub: '#e5a443', kind: 'curb',   img: 'assets/wardrobe/shoes_lanvin.webp' },
-        { id: 'sh_dior_b22',       name: 'Диоры Dior B22',             brand: 'Dior',         pr: 195000, minRep: 40,  bossReq: '',             col: '#d9dfe8', sub: '#4da3ff', kind: 'b22',    img: 'assets/wardrobe/shoes_dior.webp' },
-        { id: 'sh_dior_b30',       name: 'Диоры Dior B30 Carbon',      brand: 'Dior',         pr: 235000, minRep: 55,  bossReq: 'boss_valera',  col: '#232733', sub: '#7db4e8', kind: 'b30',    img: 'assets/wardrobe/shoes_dior.webp' },
-        { id: 'sh_rick_ramones',   name: 'Рик Овенсы Ramones',         brand: 'Rick Owens',   pr: 265000, minRep: 65,  bossReq: '',             col: '#16181f', sub: '#f2f5fc', kind: 'rick',   img: 'assets/wardrobe/shoes_rick.webp' },
-        { id: 'sh_rick_geo',       name: 'Рик Овенсы Geobasket',       brand: 'Rick Owens',   pr: 310000, minRep: 80,  bossReq: 'boss_moryak',  col: '#1e1c24', sub: '#e6dfd3', kind: 'geo',    img: 'assets/wardrobe/shoes_rick.webp' },
-        { id: 'sh_balenci_track',  name: 'Траки Balenciaga Track',     brand: 'Balenciaga',   pr: 355000, minRep: 95,  bossReq: '',             col: '#2b303d', sub: '#e5a443', kind: 'track',  img: 'assets/wardrobe/shoes_track.webp' }
+        { id: 'sh_af1_white',      name: 'Форсы Naik Air Force 1',     brand: 'Naik',         pr: 0,      minRep: 0,   bossReq: '',             col: '#e8edf7', sub: '#c4ccd9', kind: 'af1',    img: 'assets/wardrobe/shoes_af1.webp' },
+        { id: 'sh_lanvin_curb',    name: 'Ланвины Lanvier Curb',        brand: 'Lanvier',       pr: 110000, minRep: 20,  bossReq: '',             col: '#3a465e', sub: '#e5a443', kind: 'curb',   img: 'assets/wardrobe/shoes_lanvin.webp' },
+        { id: 'sh_dior_b22',       name: 'Диоры Diora B22',             brand: 'Diora',         pr: 195000, minRep: 40,  bossReq: '',             col: '#d9dfe8', sub: '#4da3ff', kind: 'b22',    img: 'assets/wardrobe/shoes_dior.webp' },
+        { id: 'sh_dior_b30',       name: 'Диоры Diora B30 Carbon',      brand: 'Diora',         pr: 235000, minRep: 55,  bossReq: 'boss_valera',  col: '#232733', sub: '#7db4e8', kind: 'b30',    img: 'assets/wardrobe/shoes_dior.webp' },
+        { id: 'sh_rick_ramones',   name: 'Рик Овенсы Ramones',         brand: 'Rik Ovenz',   pr: 265000, minRep: 65,  bossReq: '',             col: '#16181f', sub: '#f2f5fc', kind: 'rick',   img: 'assets/wardrobe/shoes_rick.webp' },
+        { id: 'sh_rick_geo',       name: 'Рик Овенсы Geobasket',       brand: 'Rik Ovenz',   pr: 310000, minRep: 80,  bossReq: 'boss_moryak',  col: '#1e1c24', sub: '#e6dfd3', kind: 'geo',    img: 'assets/wardrobe/shoes_rick.webp' },
+        { id: 'sh_balenci_track',  name: 'Траки Balenzo Track',     brand: 'Balenzo',   pr: 355000, minRep: 95,  bossReq: '',             col: '#2b303d', sub: '#e5a443', kind: 'track',  img: 'assets/wardrobe/shoes_track.webp' }
       ],
       head: [
         { id: 'hd_none',           name: 'Без головного убора',        brand: 'База',         pr: 0,      minRep: 0,   bossReq: '',             col: '',        sub: '',        kind: 'none',   img: '' },
@@ -625,7 +677,7 @@
       ],
       glasses: [
         { id: 'gl_none',           name: 'Без очков',                  brand: 'База',         pr: 0,      minRep: 0,   bossReq: '',             col: '',        kind: 'none' },
-        { id: 'gl_balenci',        name: 'Очки Balenciaga Shield',     brand: 'Balenciaga',   pr: 68000,  minRep: 15,  bossReq: '',             col: '#111520', kind: 'shield' },
+        { id: 'gl_balenci',        name: 'Очки Balenzo Shield',     brand: 'Balenzo',   pr: 68000,  minRep: 15,  bossReq: '',             col: '#111520', kind: 'shield' },
         { id: 'gl_amber',          name: 'Ночные очки Amber',          brand: 'Street',       pr: 42000,  minRep: 0,   bossReq: '',             col: '#e5a443', kind: 'aviator' },
         { id: 'gl_cyber',          name: 'Визор Night Spec',           brand: 'Syndicate',    pr: 120000, minRep: 40,  bossReq: '',             col: '#4da3ff', kind: 'visor' }
       ],
@@ -735,7 +787,7 @@
     },
 
     LEGEND_BOARD_SEED: [
-      { ts: Date.now() - 3600000, dk: 0, type: 'record', text: 'Рекорд 402 м в Центре: 8.642 с (Nissan GT-R R35)' },
+      { ts: Date.now() - 3600000, dk: 0, type: 'record', text: 'Рекорд 402 м в Центре: 8.642 с (Nissei GT-R R35)' },
       { ts: Date.now() - 2400000, dk: 3, type: 'pink',   text: 'В Порту открыт сезон ставок и аукционов' }
     ]
   };

@@ -1641,22 +1641,67 @@
       m.fillStyle = '#cbd5e1'; rrect(m, -L * 0.5, -Wd * 0.55, L * 0.72, Wd * 1.1, 2); m.fill();
       m.fillStyle = '#475569'; rrect(m, L * 0.24, -Wd * 0.48, L * 0.26, Wd * 0.96, 2); m.fill();
     } else {
-      m.fillStyle = f?.cop ? '#141922' : hsl(col, 0); rrect(m, -L / 2, -Wd / 2, L, Wd, 3); m.fill();
+      const hl = L / 2, hw = Wd / 2;
+      const base = f?.cop ? '#141922' : hsl(col, 0);
+      // Силуэт кузова: сужение носа и кормы, арки колёс
+      m.beginPath();
+      m.moveTo(hl - L * 0.05, -hw * 0.6);
+      m.bezierCurveTo(hl + L * 0.01, -hw * 0.5, hl + L * 0.01, hw * 0.5, hl - L * 0.05, hw * 0.6);
+      m.bezierCurveTo(hl - L * 0.15, hw * 0.96, hl - L * 0.26, hw, hl - L * 0.36, hw);
+      m.lineTo(-hl + L * 0.20, hw);
+      m.bezierCurveTo(-hl + L * 0.07, hw, -hl, hw * 0.88, -hl, hw * 0.68);
+      m.lineTo(-hl, -hw * 0.68);
+      m.bezierCurveTo(-hl, -hw * 0.88, -hl + L * 0.07, -hw, -hl + L * 0.20, -hw);
+      m.lineTo(hl - L * 0.36, -hw);
+      m.bezierCurveTo(hl - L * 0.26, -hw, hl - L * 0.15, -hw * 0.96, hl - L * 0.05, -hw * 0.6);
+      m.closePath();
+      const bg = m.createLinearGradient(0, -hw, 0, hw);
+      bg.addColorStop(0, f?.cop ? '#222a38' : hsl(col, 16)); bg.addColorStop(0.5, base); bg.addColorStop(1, f?.cop ? '#0b0e14' : hsl(col, -16));
+      m.fillStyle = bg; m.fill();
+      m.lineWidth = 0.7; m.strokeStyle = 'rgba(0,0,0,.45)'; m.stroke();
+      const gl = m.createLinearGradient(0, -hw, 0, hw);
+      gl.addColorStop(0, '#2b3b55'); gl.addColorStop(1, '#0d141f');
+      const quad = (x1, w1, x2, w2) => { m.beginPath(); m.moveTo(x1, -w1); m.lineTo(x2, -w2); m.lineTo(x2, w2); m.lineTo(x1, w1); m.closePath(); };
+      // Капот
+      m.fillStyle = f?.cop ? '#1a212d' : hsl(col, 10);
+      quad(u(5), hw * 0.5, u(A), hw * 0.72); m.fill();
+      m.strokeStyle = 'rgba(0,0,0,.28)'; m.lineWidth = 0.6; m.beginPath(); m.moveTo(u(8), 0); m.lineTo(u(A), 0); m.stroke();
+      // Лобовое стекло
+      m.fillStyle = gl; quad(u(A), hw * 0.74, u(B), hw * 0.66); m.fill();
+      m.fillStyle = 'rgba(255,255,255,.16)'; m.beginPath(); m.moveTo(u(A) - 0.5, -hw * 0.66); m.lineTo(u(B) + 0.5, -hw * 0.6); m.lineTo(u(B) + 0.5, -hw * 0.3); m.lineTo(u(A) - 0.5, -hw * 0.38); m.closePath(); m.fill();
+      // Крыша (хорошо видна сверху)
+      const rg = m.createLinearGradient(0, -hw * 0.7, 0, hw * 0.7);
+      rg.addColorStop(0, f?.cop ? '#2a3344' : hsl(col, 22)); rg.addColorStop(0.55, f?.cop ? '#161c27' : hsl(col, 4)); rg.addColorStop(1, f?.cop ? '#0e121a' : hsl(col, -12));
+      m.fillStyle = rg; quad(u(B), hw * 0.66, u(D), hw * 0.62); m.fill();
+      m.fillStyle = 'rgba(255,255,255,.18)'; quad(u(B) - 0.3, hw * 0.6, u(D) + 0.3, hw * 0.56); m.save(); m.clip(); m.fillRect(Math.min(u(B), u(D)) - 1, -hw, Math.abs(u(B) - u(D)) + 2, hw * 0.78); m.restore();
+      m.strokeStyle = 'rgba(0,0,0,.35)'; m.lineWidth = 0.5; quad(u(B), hw * 0.66, u(D), hw * 0.62); m.stroke();
+      // Заднее стекло и багажник
+      m.fillStyle = gl; quad(u(D), hw * 0.62, u(E), hw * 0.7); m.fill();
+      m.fillStyle = f?.cop ? '#10151d' : hsl(col, -6); quad(u(E), hw * 0.7, -hl + 0.6, hw * 0.66); m.fill();
+      // Стойки и зеркала
+      m.strokeStyle = 'rgba(0,0,0,.4)'; m.lineWidth = 0.5;
+      const mx = (u(B) + u(D)) * 0.5;
+      m.beginPath(); m.moveTo(mx, -hw * 0.66); m.lineTo(mx, -hw * 0.98); m.moveTo(mx, hw * 0.66); m.lineTo(mx, hw * 0.98); m.stroke();
+      m.fillStyle = f?.cop ? '#10151d' : hsl(col, -8);
+      m.beginPath(); m.moveTo(u(A) + 0.5, -hw * 0.98); m.lineTo(u(A) - 1.8, -hw * 1.16); m.lineTo(u(A) - 2.4, -hw * 0.98); m.closePath(); m.fill();
+      m.beginPath(); m.moveTo(u(A) + 0.5, hw * 0.98); m.lineTo(u(A) - 1.8, hw * 1.16); m.lineTo(u(A) - 2.4, hw * 0.98); m.closePath(); m.fill();
       if (f?.cop) {
-        m.fillStyle = '#eef2f7'; m.fillRect(-L * 0.18, -Wd * 0.48, L * 0.36, Wd * 0.96);
+        m.fillStyle = 'rgba(238,242,247,.92)'; m.beginPath(); m.moveTo(mx + 2, -hw * 0.98); m.lineTo(mx + 6, -hw * 0.98); m.lineTo(mx + 6, hw * 0.98); m.lineTo(mx + 2, hw * 0.98); m.closePath(); m.fill();
         const fl = Math.floor(RT.T * 10) & 1;
-        m.fillStyle = fl ? '#ff2a3a' : '#2a7dff'; m.fillRect(-2, -Wd * 0.42, 4, Wd * 0.42);
-        m.fillStyle = fl ? '#2a7dff' : '#ff2a3a'; m.fillRect(-2, 0, 4, Wd * 0.42);
-      } else {
-        m.fillStyle = hsl(col, 14); m.fillRect(u(A), -Wd * 0.38, u(5) - u(A), Wd * 0.76);
-        m.fillStyle = '#141d29'; m.fillRect(u(B), -Wd * 0.4, u(A) - u(B), Wd * 0.8); m.fillRect(u(E), -Wd * 0.4, u(D) - u(E), Wd * 0.8);
-        m.fillStyle = hsl(col, -4); m.fillRect(u(D), -Wd * 0.4, u(B) - u(D), Wd * 0.8);
-        m.fillStyle = 'rgba(255,255,255,.14)'; m.fillRect(u(D) + 1, -Wd * 0.34, Math.max(2, (u(B) - u(D)) * 0.5), Wd * 0.22);
+        m.fillStyle = fl ? '#ff2a3a' : '#2a7dff'; m.fillRect(mx - 3.4, -hw * 0.5, 3, hw * 0.5);
+        m.fillStyle = fl ? '#2a7dff' : '#ff2a3a'; m.fillRect(mx - 3.4, 0, 3, hw * 0.5);
       }
     }
     if (sp) { m.fillStyle = '#0d0f14'; m.fillRect(-L / 2 - 2, -Wd / 2, sp >= 2 ? 4 : 2, Wd); }
-    m.fillStyle = f?.hlc || '#ffe9a8'; m.fillRect(L / 2 - 3, -Wd * 0.4, 3, Wd * 0.22); m.fillRect(L / 2 - 3, Wd * 0.18, 3, Wd * 0.22);
-    m.fillStyle = f && f.br ? '#ff4545' : '#8c1f1f'; m.fillRect(-L / 2, -Wd * 0.42, 2.5, Wd * 0.84);
+    m.fillStyle = f?.hlc || '#ffe9a8';
+    for (const sgn of [-1, 1]) {
+      m.beginPath(); m.moveTo(L / 2 - 4.2, sgn * Wd * 0.40); m.lineTo(L / 2 - 0.6, sgn * Wd * 0.28); m.lineTo(L / 2 - 0.6, sgn * Wd * 0.14); m.lineTo(L / 2 - 3.6, sgn * Wd * 0.22); m.closePath(); m.fill();
+    }
+    m.fillStyle = f && f.br ? '#ff4545' : '#8c1f1f';
+    for (const sgn of [-1, 1]) {
+      m.beginPath(); m.moveTo(-L / 2, sgn * Wd * 0.44); m.lineTo(-L / 2 + 2.6, sgn * Wd * 0.40); m.lineTo(-L / 2 + 2.6, sgn * Wd * 0.18); m.lineTo(-L / 2, sgn * Wd * 0.22); m.closePath(); m.fill();
+    }
+    if (f && f.br) { m.globalAlpha = 0.35; m.fillStyle = '#ff2a2a'; m.fillRect(-L / 2 - 5, -Wd * 0.4, 5, Wd * 0.8); m.globalAlpha = 1; }
     m.restore();
   }
 

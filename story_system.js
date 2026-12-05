@@ -10,7 +10,12 @@
     boss_valera:  { name: 'Валера Дизель',  role: 'Хозяин Промзоны',    tag: 'ГЛАВА 2', col: '#d13b4c', img: 'assets/portraits/boss_valera.webp' },
     boss_moryak:  { name: 'Моряк',          role: 'Смотрящий Порта',    tag: 'ГЛАВА 3', col: '#4da3ff', img: 'assets/portraits/boss_moryak.webp' },
     boss_sneg:    { name: 'Снежный Барс',   role: 'Призрак Перевала',   tag: 'ГЛАВА 4', col: '#7db4e8', img: 'assets/portraits/boss_sneg.webp' },
-    boss_voron:   { name: 'Ворон',          role: 'Глава Синдиката',    tag: 'ФИНАЛ',   col: '#d13b4c', img: 'assets/portraits/boss_voron.webp' }
+    boss_voron:   { name: 'Ворон',          role: 'Глава Синдиката',    tag: 'ГЛАВА 5', col: '#d13b4c', img: 'assets/portraits/boss_voron.webp' },
+    rogov:        { name: 'Капитан Рогов',  role: 'Отдел «Перехват»',   tag: 'ПЕРЕХВАТ', col: '#4da3ff', img: 'assets/portraits/rogov.webp' },
+    boss_rogov:   { name: 'Капитан Рогов',  role: 'Отдел «Перехват»',   tag: 'ГЛАВА 6', col: '#4da3ff', img: 'assets/portraits/boss_rogov.webp' },
+    boss_taras:   { name: 'Тарас Ржавый',   role: 'Вожак «Ржавых»',     tag: 'ГЛАВА 7', col: '#c4622d', img: 'assets/portraits/boss_taras.webp' },
+    boss_mika:    { name: 'Мика Дрифт',     role: 'Королева Перевала',  tag: 'ГЛАВА 8', col: '#d65db1', img: 'assets/portraits/boss_mika.webp' },
+    boss_arhitektor: { name: 'Архитектор',  role: 'Хозяин Закрытого круга', tag: 'ФИНАЛ', col: '#e5e8f0', img: 'assets/portraits/boss_arhitektor.webp' }
   };
 
   // Расширенная сюжетная кампания: 5 глав, 3 этапа в каждой главе, ролики между заездами
@@ -130,6 +135,135 @@
         },
         { id: 'c4_boss', kind: 'boss', title: 'Финал: Ворон', bossId: 'boss_voron' }
       ]
+    },
+    {
+      id: 5, title: 'Глава 6 · Тень Короны', dk: 6, bossId: 'boss_rogov',
+      summary: 'После падения Ворона город делят. Перехват, кланы и одиночки. Выбери сторону.',
+      steps: [
+        {
+          id: 'c5_s0', kind: 'race', title: 'Ночь без короля',
+          rivalName: 'Лёха Бетон', tier: 'pro', hpMul: 0.97, dist: 402, wet: 0, prize: 210000,
+          preCutscene: [
+            { who: 'sanka', text: 'Ворон пал, и в Центре начался передел. Каждый хочет его место.' },
+            { who: 'player', text: 'Тогда начнём с тех, кто громче всех.' }
+          ],
+          postCutscene: [
+            { who: 'sanka', text: 'Весь город говорит про тебя. К тебе уже едут с предложениями.' }
+          ]
+        },
+        {
+          id: 'c5_choice', kind: 'choice', title: 'Сделка в тени',
+          slides: [
+            { who: 'rogov', text: 'Меня зовут капитан Рогов, отдел «Перехват». Мне нужен человек, который знает улицы изнутри.' },
+            { who: 'sanka', text: 'Ржавые тоже звонили. Тарас предлагает долю в Промзоне.' },
+            { who: 'player', text: 'Выбор за мной. Решу сам.' }
+          ],
+          options: [
+            { id: 'police', label: 'Помогать «Перехвату»', desc: 'Деньги и защита от розыска. Клан «Ржавые» станет врагом.', faction: 'police', reward: { cash: 150000, rep: 0, cases: 0 }, after: [{ who: 'rogov', text: 'Разумный выбор. Первое задание ты получишь от меня лично.' }] },
+            { id: 'clan', label: 'Войти в клан «Ржавые»', desc: 'Кейс и район. Перехват начнёт охоту за тобой.', faction: 'clan', reward: { cash: 0, rep: 0, cases: 1 }, after: [{ who: 'sanka', text: 'Тарас ждёт на Промзоне. Но закон теперь смотрит и на тебя.' }] },
+            { id: 'solo', label: 'Остаться одиночкой', desc: 'Репутация и никаких обязательств. Но без союзников.', faction: 'solo', reward: { cash: 0, rep: 60, cases: 0 }, after: [{ who: 'sanka', text: 'Сам по себе. Опасно, зато свободно.' }] }
+          ]
+        },
+        {
+          id: 'c5_s1', kind: 'race', title: 'Проверка на дороге',
+          rivalName: 'Сержант Громов', tier: 'pro', hpMul: 0.97, dist: 402, wet: 0, prize: 260000,
+          preCutscene: [
+            { who: 'rogov', text: 'Сержант Громов проверит твой темп. Ты ему не нравишься.', ifFaction: 'police' },
+            { who: 'sanka', text: 'Ржавые проверяют новичка. Не подведи.', ifFaction: 'clan' },
+            { who: 'sanka', text: 'Одиночки всегда проходят проверку первыми. Удачи.', ifFaction: 'solo' }
+          ],
+          postCutscene: [
+            { who: 'sanka', text: 'Темп у тебя есть. Рогов теперь не сводит глаз.' }
+          ]
+        },
+        { id: 'c5_boss', kind: 'boss', title: 'Вызов капитана Рогова', bossId: 'boss_rogov' }
+      ]
+    },
+    {
+      id: 6, title: 'Глава 7 · Война кланов', dk: 1, bossId: 'boss_taras',
+      summary: 'Ржавые держат Промзону. Отними район заездами.',
+      steps: [
+        {
+          id: 'c6_s0', kind: 'race', title: 'Разведка Промзоны',
+          rivalName: 'Гоша Болт', tier: 'pro', hpMul: 0.97, dist: 402, wet: 0, prize: 320000,
+          preCutscene: [
+            { who: 'sanka', text: 'Клан держит три точки. Начнём с самой слабой.' },
+            { who: 'player', text: 'Беру её на скорости.' }
+          ],
+          postCutscene: [
+            { who: 'sanka', text: 'Одна точка наша. Ржавые уже в курсе.' }
+          ]
+        },
+        {
+          id: 'c6_s1', kind: 'race', title: 'Удар по гаражам',
+          rivalName: 'Витя Гайка', tier: 'elite', hpMul: 0.97, dist: 402, wet: 0, prize: 410000,
+          preCutscene: [
+            { who: 'sanka', text: 'Вторая точка у них сильнее. Не гони в лоб.' },
+            { who: 'rogov', text: 'Перехват прикроет тебя от патрулей на Промзоне.', ifFaction: 'police' },
+            { who: 'sanka', text: 'Свои из клана подсказали слабое место Тараса.', ifFaction: 'clan' }
+          ],
+          postCutscene: [
+            { who: 'sanka', text: 'Две точки. Тарас вышел сам.' }
+          ]
+        },
+        { id: 'c6_boss', kind: 'boss', title: 'Вызов Тараса Ржавого', bossId: 'boss_taras' }
+      ]
+    },
+    {
+      id: 7, title: 'Глава 8 · Танец на Перевале', dk: 2, bossId: 'boss_mika',
+      summary: 'Дрифт-сцена Перевала. Мокрый асфальт и боковой занос.',
+      steps: [
+        {
+          id: 'c7_s0', kind: 'race', title: 'Серпантин',
+          rivalName: 'Яна Штопор', tier: 'elite', hpMul: 0.97, dist: 402, wet: 1, prize: 480000,
+          preCutscene: [
+            { who: 'sanka', text: 'Перевал не прощает резких движений. Держи ровный газ.' }
+          ],
+          postCutscene: [
+            { who: 'sanka', text: 'Мика следит за тобой. Она не пускает случайных.' }
+          ]
+        },
+        {
+          id: 'c7_s1', kind: 'race', title: 'Ночной спуск',
+          rivalName: 'Мира Заноса', tier: 'elite', hpMul: 0.97, dist: 402, wet: 1, prize: 560000,
+          preCutscene: [
+            { who: 'player', text: 'Мягкая подвеска, плавный старт.' }
+          ],
+          postCutscene: [
+            { who: 'sanka', text: 'Тебя пустят к Мике. Береги резину.' }
+          ]
+        },
+        { id: 'c7_boss', kind: 'boss', title: 'Вызов Мики Дрифт', bossId: 'boss_mika' }
+      ]
+    },
+    {
+      id: 8, title: 'Глава 9 · Закрытый круг', dk: 4, bossId: 'boss_arhitektor',
+      summary: 'Человек, который строил систему. Финал сезона на 804 метрах.',
+      steps: [
+        {
+          id: 'c8_s0', kind: 'race', title: 'Отбор Закрытого круга',
+          rivalName: 'Эльдар Чертёж', tier: 'elite', hpMul: 0.97, dist: 804, wet: 0, prize: 720000,
+          preCutscene: [
+            { who: 'sanka', text: 'В закрытый круг пускают только по приглашению. Ты его получил.' }
+          ],
+          postCutscene: [
+            { who: 'sanka', text: 'Один заезд до Архитектора.' }
+          ]
+        },
+        {
+          id: 'c8_choice', kind: 'choice', title: 'Последний выбор',
+          slides: [
+            { who: 'rogov', text: 'Архитектор опасен. Скажи слово, и «Перехват» вмешается.', ifFaction: 'police' },
+            { who: 'sanka', text: 'Ржавые прикроют тебя на финише, если попросишь.', ifFaction: 'clan' },
+            { who: 'player', text: 'Это моя гонка. Дальше сам.', ifFaction: 'solo' }
+          ],
+          options: [
+            { id: 'fair', label: 'Честный заезд', desc: 'Ты против него один на один. Больше репутации.', faction: 'fair', reward: { cash: 0, rep: 100, cases: 0 }, after: [{ who: 'sanka', text: 'Тогда по-честному, на прямой.' }] },
+            { id: 'deal', label: 'Принять помощь', desc: 'Союзники расчистят трассу. Больше денег, но осадок остаётся.', faction: 'deal', reward: { cash: 500000, rep: 0, cases: 0 }, after: [{ who: 'sanka', text: 'Трасса чистая. Но запомни, чем это оплачено.' }] }
+          ]
+        },
+        { id: 'c8_boss', kind: 'boss', title: 'Финал: Архитектор', bossId: 'boss_arhitektor' }
+      ]
     }
   ];
 
@@ -154,6 +288,26 @@
       { title: '1. Ритм шифтов',     desc: 'На Перевале идеальные шифты дают усиленный рывок (+2.1 м/с) — не торопи коробку.' },
       { title: '2. Зимняя настройка', desc: 'Подвеска 1–4 и длинная главная пара 2.9–3.4 дают +10% к зацепу.' },
       { title: '3. Овербуст на верхах',desc: 'Дожимай финальные 150 метров коротким Овербустом без перегрева.' }
+    ],
+    boss_rogov: [
+      { title: '1. Без ошибок в середине', desc: 'Рогов отрывается на 40-70% трассы, если ты ошибся с шифтом.' },
+      { title: '2. Чистая серия',          desc: 'Три зелёных шифта подряд дают нужный запас скорости.' },
+      { title: '3. Нитро на финиш',        desc: 'Придержи N2O на последние 120 метров.' }
+    ],
+    boss_taras: [
+      { title: '1. Переждать натиск', desc: 'Не трать нитро до 300 м: после этого клан теряет сцепление.' },
+      { title: '2. Длинная пара',     desc: 'Растяни главную пару, чтобы выиграть на верхних передачах.' },
+      { title: '3. Старт без буксa',   desc: 'Держи обороты ниже 90% на светофоре.' }
+    ],
+    boss_mika: [
+      { title: '1. Ровный газ',        desc: 'На мокром асфальте плавное ускорение быстрее резкого.' },
+      { title: '2. Мягкая подвеска',   desc: 'Подвеска 2-5 даёт бонус к сцеплению на Перевале.' },
+      { title: '3. Поздний N2O',       desc: 'Включай нитро только после 4 передачи.' }
+    ],
+    boss_arhitektor: [
+      { title: '1. Сбить ритм',        desc: 'Серия из 5 зелёных шифтов ломает расчёт Архитектора.' },
+      { title: '2. Длинная пара 804',  desc: 'Настрой пару под максималку, иначе упрёшься в отсечку.' },
+      { title: '3. Двойной финиш',     desc: 'Овербуст и N2O на последние 300 метров.' }
     ],
     boss_voron: [
       { title: '1. Длинная пара 804 м',desc: 'Растяни главную пару, чтобы не упереться в отсечку после 500 м.' },
@@ -202,6 +356,8 @@
     if (!E.story.defeatedBosses) E.story.defeatedBosses = {};
     if (!E.story.bossAttempts) E.story.bossAttempts = {};
     if (!E.story.completedSteps) E.story.completedSteps = {};
+    if (!E.story.choices) E.story.choices = {};
+    if (typeof E.story.faction !== 'string') E.story.faction = '';
 
     // Миграция от старого бага: если босс главы уже побеждён — вся его глава считается пройденной (никакого возврата на Коршуна!)
     for (const ch of CHAPTERS) {
@@ -427,6 +583,7 @@
 
   function renderPlayerOutfitSvg() {
     const out = window.NDData?.getEquippedOutfit?.(getND()?.S) || {};
+    if (window.NDOutfit) return window.NDOutfit.render(out, { crop: 'bust', bg: true });
     const topCol = out.top?.col || '#2d3b59';
     const topSub = out.top?.sub || '#1b2232';
     const hairCol = out.hair?.col || '#1a1514';
@@ -501,6 +658,10 @@
   // 3. ДИАЛОГОВЫЙ ПРОИГРЫВАТЕЛЬ С ПОРТРЕТАМИ (РОЛИКИ МЕЖДУ ЗАЕЗДАМИ)
   // =========================================================================
   function playCutscene(slides, onDone, opts = {}) {
+    if (Array.isArray(slides)) {
+      const fac = ensureStorySave()?.faction || '';
+      slides = slides.filter(sl => !sl.ifFaction || sl.ifFaction === fac);
+    }
     if (!Array.isArray(slides) || !slides.length) { onDone?.(); return; }
     let idx = 0;
 
@@ -790,7 +951,7 @@
     window.NDExpCore?.setActiveBoss?.(boss);
 
     const s = ND.stats(ND.S.cur);
-    const bossHp = Math.max(105, Math.round((s?.hp || 130) * (boss.hpMul || 0.93)));
+    const bossHp = Math.max(90, Math.round((s?.hp || 130) * (boss.hpMul || 0.93)));
     ND.startRace(null, {
       boss: 1,
       name: boss.name,
@@ -1059,10 +1220,52 @@
   // =========================================================================
   // 7. ДОСЬЕ СЮЖЕТА (ДОСТУПНО ИЗ БРАУЗЕРА ТЕЛЕФОНА, 0 КНОПОК НА КАРТЕ/ДОМЕ)
   // =========================================================================
+  // Выбор с ветвлением: фракция (глава 6) и финальный путь (глава 9)
+  function openStoryChoice(chIdx, step) {
+    const ND = getND(); if (!ND || !step) return;
+    const stSave = ensureStorySave(); if (!stSave) return;
+    if (isStepDone(stSave, step)) { ND.say?.('Этот выбор уже сделан', 1.6); return; }
+    const showChoice = () => {
+      const box = showOverlay(`
+        <div class="st-dlg-card">
+          <div class="st-row"><span class="st-pill amb">ВЫБОР</span></div>
+          <div style="font:700 17px/1.25 'Inter',sans-serif;color:#fff;margin:8px 0 12px">${escHtml(step.title)}</div>
+          ${step.options.map(o => `
+            <button class="st-btn" data-opt="${escHtml(o.id)}" style="display:block;width:100%;text-align:left;margin-bottom:10px;padding:12px 14px">
+              <b style="display:block;font-size:15px;color:#fff">${escHtml(o.label)}</b>
+              <span style="display:block;font-size:12.5px;color:#9aa6be;margin-top:4px">${escHtml(o.desc)}</span>
+            </button>`).join('')}
+        </div>`);
+      box.addEventListener('click', e => {
+        const b = e.target.closest('[data-opt]'); if (!b) return;
+        const opt = step.options.find(o => o.id === b.dataset.opt); if (!opt) return;
+        window.NDAudio?.click?.();
+        stSave.choices[step.id] = opt.id;
+        if (step.id === 'c5_choice') stSave.faction = opt.faction;
+        else stSave.ending = opt.faction;
+        const r = opt.reward || {};
+        if (r.cash) ND.S.cash = (ND.S.cash || 0) + r.cash;
+        if (r.rep) ND.S.rep = (ND.S.rep || 0) + r.rep;
+        if (r.cases) { if (!Array.isArray(ND.S.cases)) ND.S.cases = [0, 0, 0]; ND.S.cases[0] = (ND.S.cases[0] || 0) + r.cases; }
+        stSave.completedSteps[step.id] = 1;
+        syncLinearIndices(stSave);
+        ND.save();
+        updateGlobalMapStoryBar();
+        hideOverlay();
+        playCutscene(opt.after || [], () => startNextStoryStep(), { badge: 'СЮЖЕТ · ТВОЙ ВЫБОР', lastBtn: 'Дальше' });
+      });
+    };
+    playCutscene(step.slides || [], showChoice, { badge: CHAPTERS[chIdx]?.title || 'СЮЖЕТ', lastBtn: 'Сделать выбор' });
+  }
+
   function launchStoryStep(chIdx, step) {
     const ND = getND(); if (!ND || !step) return;
     if (step.kind === 'boss') {
       openBossIntro(step.bossId);
+      return;
+    }
+    if (step.kind === 'choice') {
+      openStoryChoice(chIdx, step);
       return;
     }
     const startRaceNow = () => {
@@ -1121,7 +1324,8 @@
         <div class="st-row">
           <div>
             <b style="font-size:17px;color:#fff">Сюжетная кампания</b>
-            <div style="font-size:13px;color:#9aa6be">${nxt.allDone ? 'Все 5 глав пройдены!' : `Текущая цель: ${escHtml(nxt.step.title)}`} · PI: ${myPi}</div>
+            <div style="font-size:13px;color:#9aa6be">${nxt.allDone ? `Все ${CHAPTERS.length} глав пройдены!` : `Текущая цель: ${escHtml(nxt.step.title)}`} · PI: ${myPi}</div>
+            ${stSave?.faction ? `<div style="font-size:12.5px;color:#e5a443;margin-top:2px">Фракция: ${({ police: 'Перехват (розыск до 3 звёзд, быстрее спадает, выплаты −5%)', clan: 'Клан «Ржавые» (выплаты +10%, розыск дольше)', solo: 'Одиночка (выплаты +5%)' })[stSave.faction] || ''}</div>` : ''}
           </div>
           <button class="st-btn" style="min-height:40px;padding:0 12px" id="stDosClose">Закрыть</button>
         </div>

@@ -225,7 +225,16 @@
     window.NDOnline?.saveCloud?.(S);
   };
 
-  const clanCashMult = () => S.clan ? 1 + (S.clan.lvl || 1) * 0.05 : 1;
+  // Фракция из сюжета (глава 6): влияет на выплаты, потолок розыска и скорость его спада
+  const factionMods = () => {
+    const f = S.exp?.story?.faction || '';
+    if (f === 'clan') return { cash: 1.10, wantedCap: 5, decay: 1.35 };
+    if (f === 'police') return { cash: 0.95, wantedCap: 3, decay: 0.65 };
+    if (f === 'solo') return { cash: 1.05, wantedCap: 5, decay: 1 };
+    return { cash: 1, wantedCap: 5, decay: 1 };
+  };
+  window.NDFaction = { mods: factionMods, id: () => S.exp?.story?.faction || '' };
+  const clanCashMult = () => (S.clan ? 1 + (S.clan.lvl || 1) * 0.05 : 1) * factionMods().cash;
   const clanTireSave = () => S.clan ? Math.max(0.7, 1 - (S.clan.lvl || 1) * 0.04) : 1;
   const streakMult = () => 1 + Math.min(8, S.streak || 0) * 0.12;
 
@@ -723,7 +732,7 @@
       </div>
       <div class="grid2">
         <button class="b" data-bdlg="loc" data-dk="${b.distIdx}">НА КАРТЕ</button>
-        <button class="b crim" data-bdlg="fight" data-bid="${b.id}" ${locked || !S.o[S.cur] ? 'disabled' : ''}>${locked ? 'НУЖНО ★' + b.repReq : (done ? 'РЕВАНШ' : 'ВЫЗОВ НА ДУЭЛЬ ▸')}</button>
+        <button class="b crim" data-bdlg="fight" data-bid="${b.id}" ${locked || !S.o[S.cur] ? 'disabled' : ''}>${locked ? 'НУЖНО <i class="si star"></i>' + b.repReq : (done ? 'РЕВАНШ' : 'ВЫЗОВ НА ДУЭЛЬ ▸')}</button>
       </div>
       <button class="b" data-dl="close">ЗАКРЫТЬ</button>
     </div>`;
@@ -781,7 +790,7 @@
       const txt = endObj ? endObj.text : (win ? ep.winMsg : (ep.id === 0 ? 'Машина и стартовые деньги твои! Зайди в Автомастерскую, подбери тюнинг и возьми реванш.' : 'Задание не пройдено! Заезжай в Автомастерскую, проверь турбину/КПП и возвращайся.'));
       el.innerHTML = `<div class="card" style="border-color:${win ? '#3fb977' : '#c94552'}">
         ${endObj ? `<h2 style="text-align:center;color:var(--acc)">${endObj.title}</h2>` : ''}
-        ${rpgDialogHTML(sp, tag, txt, win ? `+${fmt$(stg.paid || ep.pay)} · +★${ep.rep} реп` : 'Автомастерская открыта для доработки', false)}
+        ${rpgDialogHTML(sp, tag, txt, win ? `+${fmt$(stg.paid || ep.pay)} · +<i class="si star"></i>${ep.rep} реп` : 'Автомастерская открыта для доработки', false)}
         <button class="b ${win ? 'go' : 'on'}" data-sdlg="done">${ep.id === 0 ? 'ОТКРЫТЬ КАРТУ' : 'ПРОДОЛЖИТЬ ▸'}</button>
       </div>`;
     }
@@ -800,14 +809,14 @@
     if (p.kind === 'garage') btnHtml = '<div class="grid2"><button class="b on" data-poi="garage">МОЙ ГАРАЖ</button><button class="b crim" data-poi="workshop">МАСТЕРСКАЯ</button></div>';
     else if (p.kind === 'shop') btnHtml = '<div class="grid2"><button class="b blu" data-poi="shop">АВТОСАЛОН</button><button class="b on" data-poi="port">КОНТЕЙНЕРЫ</button></div>';
     else if (p.kind === 'online') btnHtml = '<button class="b go" data-poi="online">ОНЛАЙН И ТОП</button>';
-    else if (p.kind === 'story' && p.storyEp) btnHtml = `<button class="b on" data-poi="story" data-ep="${p.storyEp.id}" ${p.locked ? 'disabled' : ''}>${p.locked ? 'НУЖНО ★' + p.reqRep : 'НАЧАТЬ СЮЖЕТ ▸'}</button>`;
+    else if (p.kind === 'story' && p.storyEp) btnHtml = `<button class="b on" data-poi="story" data-ep="${p.storyEp.id}" ${p.locked ? 'disabled' : ''}>${p.locked ? 'НУЖНО <i class="si star"></i>' + p.reqRep : 'НАЧАТЬ СЮЖЕТ ▸'}</button>`;
     else if (p.kind === 'boss' && p.boss) btnHtml = `<button class="b crim" data-poi="boss" data-bid="${p.boss.id}">ПОГОВОРИТЬ И ВЫЗВАТЬ ▸</button>`;
     else if (p.kind === 'order' && p.order) btnHtml = `<button class="b go" data-poi="order" data-oid="${p.order.id}" ${p.locked || !S.o[S.cur] ? 'disabled' : ''}>ПРИНЯТЬ ЗАКАЗ</button>`;
     else btnHtml = `<div class="grid2"><button class="b crim" data-poi="race" data-dk="${p.dk}" ${p.locked || !S.o[S.cur] ? 'disabled' : ''}>ДРАГ (${fmt$(streetBasePrize(p.dk), true)})</button><button class="b on" data-poi="city" data-dk="${p.dk}" ${p.locked || !S.o[S.cur] ? 'disabled' : ''}>В ГОРОД</button></div>`;
 
     el.innerHTML = `<div class="card" style="border-color:${p.col};background:#121622">
-      <div class="row"><div><h2>${p.title}</h2><div class="m">${p.sub}</div></div><button class="b" style="padding:4px 8px" data-poi="close">✕</button></div>
-      ${p.locked ? `<div class="m mono" style="color:var(--acc)">Требуется репутация: ★${p.reqRep} (у тебя ★${S.rep})</div>` : ''}
+      <div class="row"><div><h2>${p.title}</h2><div class="m">${p.sub}</div></div><button class="b" style="padding:4px 8px" data-poi="close"><i class="si x"></i></button></div>
+      ${p.locked ? `<div class="m mono" style="color:var(--acc)">Требуется репутация: <i class="si star"></i>${p.reqRep} (у тебя <i class="si star"></i>${S.rep})</div>` : ''}
       ${btnHtml}
     </div>`;
   }
@@ -819,10 +828,10 @@
     const open = !fogLocked && S.rep >= d.rep, inLoc = getOnlineState().byLoc?.[dk] || 0;
     const hzCnt = (window.NDR?.getTrackHazards?.(dk, d.dist) || []).length;
     el.innerHTML = `<div class="card" style="border-color:${fogLocked ? '#475573' : d.col};background:#121622">
-      <div class="row"><div><h2>${fogLocked ? 'РАЙОН В ТУМАНЕ' : d.full}</h2><div class="m">${fogLocked ? `Пройди сюжет до миссии ${(d.unlockEp || 0) + 1}, чтобы рассеять туман` : `×${d.payMul} доход · ${d.surface}${d.snow ? ' · СНЕГ' : ''}${hzCnt ? ` · ! ${hzCnt} опасн.` : ''} · ● ${inLoc}`}</div></div><button class="b" style="padding:4px 8px" data-poi="close">✕</button></div>
+      <div class="row"><div><h2>${fogLocked ? 'РАЙОН В ТУМАНЕ' : d.full}</h2><div class="m">${fogLocked ? `Пройди сюжет до миссии ${(d.unlockEp || 0) + 1}, чтобы рассеять туман` : `×${d.payMul} доход · ${d.surface}${d.snow ? ' · СНЕГ' : ''}${hzCnt ? ` · ! ${hzCnt} опасн.` : ''} · ● ${inLoc}`}</div></div><button class="b" style="padding:4px 8px" data-poi="close"><i class="si x"></i></button></div>
       <div class="m">${fogLocked ? 'Эта территория откроется по ходу сюжетной кампании.' : d.d}</div>
       <div class="grid2">
-        <button class="b crim" data-poi="race" data-dk="${dk}" ${open && S.o[S.cur] ? '' : 'disabled'}>${fogLocked ? 'В ТУМАНЕ' : (open ? 'ДРАГ · ' + fmt$(streetBasePrize(dk), true) : 'РЕП ★' + d.rep)}</button>
+        <button class="b crim" data-poi="race" data-dk="${dk}" ${open && S.o[S.cur] ? '' : 'disabled'}>${fogLocked ? 'В ТУМАНЕ' : (open ? 'ДРАГ · ' + fmt$(streetBasePrize(dk), true) : 'РЕП <i class="si star"></i>' + d.rep)}</button>
         <button class="b on" data-poi="city" data-dk="${dk}" ${open && S.o[S.cur] ? '' : 'disabled'}>ЕЗДА ПО ГОРОДУ</button>
       </div>
       ${d.id === 'port' ? '<button class="b go" data-poi="port">ОТКРЫТЬ АУКЦИОН КОНТЕЙНЕРОВ ▸</button>' : ''}
@@ -837,7 +846,7 @@
     el.innerHTML = `<div class="card" style="border-color:var(--blu);background:#121622">
       <div class="row">
         <div class="row" style="gap:8px"><div class="ava-badge sm">${avatarSvg(pl.avatar)}</div><div><h2>${pl.clan ? `<span class="ctag" style="background:${pl.clanCol || '#2d6ea3'}">[${pl.clan}]</span> ` : ''}${pl.nick}</h2><div class="m mono">LV${pl.lvl || 1} · ELO ${pl.elo || 1000} · ${locN}</div></div></div>
-        <button class="b" style="padding:4px 8px" data-poi="close">✕</button>
+        <button class="b" style="padding:4px 8px" data-poi="close"><i class="si x"></i></button>
       </div>
       <div class="m mono">Сейчас: <b style="color:#fff">${carN}</b> (${pl.hp || 100} л.с.)</div>
       <div class="m mono">Лучшая: <b style="color:var(--acc)">${bestN}</b> (${pl.bestCarHp || pl.hp || 100} л.с.) · Имущ.: ${fmt$(pl.netWorth || 0, true)}</div>
@@ -857,7 +866,7 @@
       <div class="row"><h2>АДМИН-ПАНЕЛЬ</h2><span class="badge r3">24TOXA24</span></div>
       <div class="pills"><button class="b ${admTab === 0 ? 'on' : ''}" data-adm="t0">СЕБЕ</button><button class="b ${admTab === 1 ? 'on' : ''}" data-adm="t1">ВЫДАТЬ ИГРОКУ</button></div>
       ${admTab === 0
-        ? `<div class="m mono">Баланс: <b style="color:#6ee0a0">${fmt$(S.cash)}</b> · LV${lvl()} · ★${S.rep}</div>
+        ? `<div class="m mono">Баланс: <b style="color:#6ee0a0">${fmt$(S.cash)}</b> · LV${lvl()} · <i class="si star"></i>${S.rep}</div>
           <div class="row"><input class="text-input" id="adm-val" type="number" value="1000000"><button class="b go" data-adm="addc">+ ВЫДАТЬ $</button></div>
           <div class="grid2">
             <button class="b on" data-adm="c100k">+$100K</button><button class="b on" data-adm="c1m">+$1M</button>
@@ -1331,14 +1340,14 @@
       h += `<div class="pills"><button class="b ${RT.bossTab === 1 ? 'on' : ''}" data-a="btab" data-v="1">30 БОССОВ (${defCnt}/${BOSSES.length})</button><button class="b ${RT.bossTab === 0 ? 'on' : ''}" data-a="btab" data-v="0">СЮЖЕТ (${epDone}/${STORY_EPISODES.length})</button></div>`;
       if (RT.bossTab === 1) {
         const nextB = BOSSES.find(b => !S.bossDef[b.id]);
-        h += `<div class="card"><div class="row"><div><h2>ЧЁРНЫЙ СПИСОК</h2><div class="m">Побеждено: <b>${defCnt}/${BOSSES.length}</b> · Репутация: <b style="color:var(--acc)">★${S.rep}</b></div></div><span class="badge r3">${Math.round(defCnt / Math.max(1, BOSSES.length) * 100)}%</span></div>
+        h += `<div class="card"><div class="row"><div><h2>ЧЁРНЫЙ СПИСОК</h2><div class="m">Побеждено: <b>${defCnt}/${BOSSES.length}</b> · Репутация: <b style="color:var(--acc)"><i class="si star"></i>${S.rep}</b></div></div><span class="badge r3">${Math.round(defCnt / Math.max(1, BOSSES.length) * 100)}%</span></div>
         <div class="pills">${[['all', 'ВСЕ 30'], ['avail', 'ДОСТУПНЫЕ'], ['done', 'ПОБЕЖДЁННЫЕ']].map(([k, lb]) => `<button class="b ${RT.bossFilter === k ? 'on' : ''}" data-a="bfilt" data-v="${k}">${lb}</button>`).join('')}</div></div>`;
         const list = BOSSES.filter(b => RT.bossFilter === 'avail' ? (!S.bossDef[b.id] && S.rep >= b.repReq) : (RT.bossFilter === 'done' ? !!S.bossDef[b.id] : true));
         h += list.map(b => {
           const ci = clampCar(b.car), done = !!S.bossDef[b.id], locked = S.rep < b.repReq, isNext = nextB && nextB.id === b.id;
           return `<div class="boss-card ${isNext ? 'next' : ''} ${done ? 'done' : ''} ${locked ? 'locked' : ''}" data-a="openboss" data-v="${b.id}">
             <div class="boss-ava">${safeBossPortrait(b)}<span class="boss-rank">#${b.rank}</span></div>
-            <div style="flex:1;min-width:0"><div class="row"><b>${b.name} «${b.nick}»</b><span class="badge">${done ? 'ПОБЕЖДЁН ✓' : (locked ? '★' + b.repReq : fmt$(b.prize, true))}</span></div><div class="m mono">${carAt(ci).n} · ${b.hp} л.с. · ${(DIST[b.distIdx] || DIST[0] || { n: '' }).n}</div><div class="m" style="font-size:10px">${b.challenge} · ${b.style}</div></div>
+            <div style="flex:1;min-width:0"><div class="row"><b>${b.name} «${b.nick}»</b><span class="badge">${done ? 'ПОБЕЖДЁН <i class="si ok"></i>' : (locked ? '<i class="si star"></i>' + b.repReq : fmt$(b.prize, true))}</span></div><div class="m mono">${carAt(ci).n} · ${b.hp} л.с. · ${(DIST[b.distIdx] || DIST[0] || { n: '' }).n}</div><div class="m" style="font-size:10px">${b.challenge} · ${b.style}</div></div>
           </div>`;
         }).join('') || '<div class="card"><div class="m">Нет боссов по фильтру.</div></div>';
       } else {
@@ -1347,8 +1356,8 @@
         h += `<div class="card" style="border-color:var(--acc)"><div class="row"><h2>${doneAll ? 'КАМПАНИЯ ПРОЙДЕНА!' : curEp.title}</h2><span class="badge r3">${pathTxt}</span></div>
           <div class="tbar"><div style="width:${Math.max(3, epDone / Math.max(1, STORY_EPISODES.length) * 100)}%;background:var(--acc)"></div></div>
           ${doneAll ? `<div class="m">Все ${STORY_ACTS.length} глав и ${STORY_EPISODES.length} миссий пройдены.</div>`
-            : `<div class="m">Награда: <b style="color:#6ee0a0">${fmt$(curEp.pay)}</b> + кейс · ${S.rep >= curEp.reqRep ? 'Готов к выезду' : 'Нужно ★' + curEp.reqRep}</div>
-            <button class="b ${openCur ? 'crim' : 'on'}" data-a="openep" data-v="${curEp.id}" ${openCur ? '' : 'disabled'}>${openCur ? 'ПРОДОЛЖИТЬ СЮЖЕТ ▸' : 'НУЖНО ★' + curEp.reqRep + ' РЕП'}</button>`}</div>`;
+            : `<div class="m">Награда: <b style="color:#6ee0a0">${fmt$(curEp.pay)}</b> + кейс · ${S.rep >= curEp.reqRep ? 'Готов к выезду' : 'Нужно <i class="si star"></i>' + curEp.reqRep}</div>
+            <button class="b ${openCur ? 'crim' : 'on'}" data-a="openep" data-v="${curEp.id}" ${openCur ? '' : 'disabled'}>${openCur ? 'ПРОДОЛЖИТЬ СЮЖЕТ ▸' : 'НУЖНО <i class="si star"></i>' + curEp.reqRep + ' РЕП'}</button>`}</div>`;
         STORY_ACTS.forEach(ac => {
           const eps = STORY_EPISODES.filter(e => e.act === ac.id);
           h += `<div class="card"><h2>${ac.title}</h2>` + eps.map(ep => {
@@ -1356,7 +1365,7 @@
             const sp = getSpeaker(ep.speaker);
             return `<div class="boss-card ${isCur ? 'next' : ''} ${isDone ? 'done' : ''} ${locked ? 'locked' : ''}" data-a="openep" data-v="${ep.id}" ${locked && !isDone ? 'style="pointer-events:none"' : ''}>
               <div class="boss-ava">${safeBossPortrait(sp)}</div>
-              <div style="flex:1;min-width:0"><div class="row"><b>${ep.title}</b><span class="badge">${isDone ? '✓' : fmt$(ep.pay, true)}</span></div><div class="m mono">${(DIST[ep.race.dk] || DIST[0] || { n: '' }).n} · ★${ep.reqRep}</div></div>
+              <div style="flex:1;min-width:0"><div class="row"><b>${ep.title}</b><span class="badge">${isDone ? '<i class="si ok"></i>' : fmt$(ep.pay, true)}</span></div><div class="m mono">${(DIST[ep.race.dk] || DIST[0] || { n: '' }).n} · <i class="si star"></i>${ep.reqRep}</div></div>
             </div>`;
           }).join('') + '</div>';
         });
@@ -1422,7 +1431,7 @@
 
         <div class="card">
           <div class="row">
-            <h2>СЛОТЫ ГАРАЖА (${mine.length}/${S.garSlots})</h2>
+            <h2>СЛОТЫ ГАРАЖА (${Math.min(mine.length, S.garSlots)}/${S.garSlots}${mine.length > S.garSlots ? ' · резерв +' + (mine.length - S.garSlots) : ''})</h2>
             ${S.garSlots < GARAGE_SLOT_MAX
               ? `<button class="b on" style="padding:4px 8px;font-size:9.5px" data-a="buyslot" ${S.cash < slotCost ? 'disabled' : ''}>+1 СЛОТ · ${fmt$(slotCost, slotCost >= 1e5)}</button>`
               : '<span class="badge r3">МАКС СЛОТОВ</span>'}
@@ -1595,7 +1604,7 @@
 
     if (RT.sheet === 'orders') {
       h += `<div class="event-banner" style="--evc:${ev.col}">
-        <div class="row"><b style="color:${ev.col};font-size:11.5px">★ МИНИ-ИВЕНТ: ${ev.name}</b><span class="badge mono">${ev.timeLeftStr || '2ч'}</span></div>
+        <div class="row"><b style="color:${ev.col};font-size:11.5px"><i class="si star"></i> МИНИ-ИВЕНТ: ${ev.name}</b><span class="badge mono">${ev.timeLeftStr || '2ч'}</span></div>
         <div class="m" style="color:#d6dce8">${ev.desc}</div>
       </div>`;
 
@@ -1626,7 +1635,7 @@
           const pay = Math.round(bc.pay * (ev.id === 'ev_cargo' ? ev.cashMul : 1));
           const ok = own && s.pi >= bc.reqPi;
           return `<div class="card risk-card">
-            <div class="row"><div><h2>${bc.title}</h2><div class="m mono">${(DIST[bc.dk] || DIST[0] || { n: '' }).n} · ${'★'.repeat(bc.stars)} · ${bc.time}с · PI ${bc.reqPi}+</div></div><b class="mono" style="color:#6ee0a0">${fmt$(pay, pay >= 1e6)}</b></div>
+            <div class="row"><div><h2>${bc.title}</h2><div class="m mono">${(DIST[bc.dk] || DIST[0] || { n: '' }).n} · ${'<i class="si star"></i>'.repeat(bc.stars)} · ${bc.time}с · PI ${bc.reqPi}+</div></div><b class="mono" style="color:#6ee0a0">${fmt$(pay, pay >= 1e6)}</b></div>
             <div class="m">${bc.desc}</div>
             <button class="b on" data-a="startbc" data-v="${bc.id}" ${ok ? '' : 'disabled'}>${ok ? 'ВЗЯТЬ ЧЁРНЫЙ ГРУЗ ▸' : 'НУЖЕН PI ' + bc.reqPi}</button>
           </div>`;
@@ -1649,7 +1658,7 @@
       h += `<div class="pills">${[['САЛОН', 0], ['ПОРТ (АУКЦИОН)', 3], ['КЕЙСЫ', 1], ['СКЛАД (' + S.inv.length + ')', 2]].map(([lb, v]) => `<button class="b ${RT.shopSub === v ? 'on' : ''}" data-a="shsub" data-v="${v}">${lb}</button>`).join('')}</div>`;
       if (RT.shopSub === 0) {
         const f = S.cf || 'ALL', freeSlots = Math.max(0, (S.garSlots || GARAGE_SLOT_BASE) - mine.length);
-        h += `<div class="card" style="padding:8px"><div class="row"><span class="m mono">СВОБОДНО СЛОТОВ В ГАРАЖЕ: <b style="color:${freeSlots ? '#6ee0a0' : '#e05252'}">${freeSlots}</b> (${mine.length}/${S.garSlots})</span><button class="b on" style="padding:4px 8px;font-size:9px" data-a="buyslot" ${S.garSlots >= GARAGE_SLOT_MAX || S.cash < calcSlotCost(S.garSlots) ? 'disabled' : ''}>+1 СЛОТ · ${fmt$(calcSlotCost(S.garSlots), true)}</button></div></div>
+        h += `<div class="card" style="padding:8px"><div class="row"><span class="m mono">СВОБОДНО СЛОТОВ В ГАРАЖЕ: <b style="color:${freeSlots ? '#6ee0a0' : '#e05252'}">${freeSlots}</b> (${Math.min(mine.length, S.garSlots)}/${S.garSlots})</span><button class="b on" style="padding:4px 8px;font-size:9px" data-a="buyslot" ${S.garSlots >= GARAGE_SLOT_MAX || S.cash < calcSlotCost(S.garSlots) ? 'disabled' : ''}>+1 СЛОТ · ${fmt$(calcSlotCost(S.garSlots), true)}</button></div></div>
         <div class="pills" style="flex-wrap:wrap">${['ALL', 'JDM', 'MUS', 'EU', 'CLS', 'MOD', 'SUP'].map(cc => `<button class="b ${f === cc ? 'on' : ''}" data-a="cf" data-v="${cc}">${cc === 'ALL' ? 'ВСЕ' : CLN[cc]}</button>`).join('')}</div>` +
         ORD.filter(ii => f === 'ALL' || CC[ii] === f).map(ii => {
           const cc = carAt(ii), n = reqLvl(cc), ok = !!S.o[ii], hasSlot = freeSlots > 0, can = S.cash >= cc.pr && S.lvl >= n && hasSlot;
@@ -1674,7 +1683,7 @@
       if (S.clan) {
         const cl = S.clan, upFee = (cl.lvl || 1) * 25000, chat = ost.clanChat || [];
         h += `<div class="card" style="border-color:${cl.col}"><div class="row"><div class="row"><span class="ctag" style="background:${cl.col}">[${cl.tag}]</span><h2>${cl.name}</h2></div><span class="badge mono">LVL ${cl.lvl}</span></div>
-        <div class="stat-grid"><div class="stat-box"><span class="m">ПРИЗЫ</span><b style="color:#6ee0a0">+${cl.lvl * 5}%</b></div><div class="stat-box"><span class="m">ШИНЫ</span><b style="color:#5cb8ff">-${cl.lvl * 4}% износ</b></div><div class="stat-box"><span class="m">РЕПУТАЦИЯ</span><b style="color:var(--acc)">★${cl.rep || 0}</b></div><div class="stat-box"><span class="m">КАЗНА</span><b>${fmt$(cl.bank)}</b></div></div>
+        <div class="stat-grid"><div class="stat-box"><span class="m">ПРИЗЫ</span><b style="color:#6ee0a0">+${cl.lvl * 5}%</b></div><div class="stat-box"><span class="m">ШИНЫ</span><b style="color:#5cb8ff">-${cl.lvl * 4}% износ</b></div><div class="stat-box"><span class="m">РЕПУТАЦИЯ</span><b style="color:var(--acc)"><i class="si star"></i>${cl.rep || 0}</b></div><div class="stat-box"><span class="m">КАЗНА</span><b>${fmt$(cl.bank)}</b></div></div>
         <div class="pills">${[['СОСТАВ', 0], ['ЧАТ', 1], ['ДОСТИЖЕНИЯ', 2], ['ТОП', 3]].map(([lb, v]) => `<button class="b ${RT.clanSub === v ? 'on' : ''}" data-a="clsub" data-v="${v}">${lb}</button>`).join('')}</div></div>`;
         if (RT.clanSub === 0) {
           h += `<div class="card"><div class="grid2"><button class="b go" data-a="cldon" ${S.cash < 2500 ? 'disabled' : ''}>В КАЗНУ $2,500</button><button class="b on" data-a="clup" ${cl.lvl >= 5 || cl.bank < upFee ? 'disabled' : ''}>${cl.lvl >= 5 ? 'МАКС УР.' : 'АП ' + fmt$(upFee, true)}</button></div>
@@ -1684,10 +1693,10 @@
         } else if (RT.clanSub === 1) {
           h += `<div class="card"><h2>КЛАНОВЫЙ ЧАТ [${cl.tag}]</h2><div class="chat-box">${chat.length ? chat.map(c2 => `<div class="chat-msg"><b>${c2.nick}:</b> ${c2.txt}</div>`).join('') : '<div class="m">Напиши сообщение...</div>'}</div><div class="row"><input class="text-input" id="cl-msg" maxlength="120" placeholder="Сообщение..."><button class="b on" data-a="clsend">▸</button></div></div>`;
         } else if (RT.clanSub === 2) {
-          h += `<div class="card"><h2>КЛАНОВЫЕ ДОСТИЖЕНИЯ</h2>${CLAN_ACH.map((a2, k) => { const curV = a2[2] === 'clvl' ? cl.lvl : (S[a2[2]] || 0), ok = curV >= a2[3] && !S.clanAch[k]; return `<div class="row"><span class="m"><b style="color:#fff">${a2[0]}</b><br>${a2[1]} (${Math.min(curV, a2[3])}/${a2[3]})</span><button class="b ${ok ? 'go' : ''}" style="padding:5px 8px;font-size:10px" data-a="clach" data-v="${k}" ${ok ? '' : 'disabled'}>${S.clanAch[k] ? '✓' : fmt$(a2[4])}</button></div>`; }).join('')}</div>`;
+          h += `<div class="card"><h2>КЛАНОВЫЕ ДОСТИЖЕНИЯ</h2>${CLAN_ACH.map((a2, k) => { const curV = a2[2] === 'clvl' ? cl.lvl : (S[a2[2]] || 0), ok = curV >= a2[3] && !S.clanAch[k]; return `<div class="row"><span class="m"><b style="color:#fff">${a2[0]}</b><br>${a2[1]} (${Math.min(curV, a2[3])}/${a2[3]})</span><button class="b ${ok ? 'go' : ''}" style="padding:5px 8px;font-size:10px" data-a="clach" data-v="${k}" ${ok ? '' : 'disabled'}>${S.clanAch[k] ? '<i class="si ok"></i>' : fmt$(a2[4])}</button></div>`; }).join('')}</div>`;
         } else {
           const ranked = [...srvClans].sort((a, b) => (b.rep || 0) - (a.rep || 0));
-          h += `<div class="card"><h2>РЕЙТИНГ КЛАНОВ</h2>${ranked.length ? ranked.map((rc, idx) => `<div class="row m mono" style="${rc.tag === cl.tag ? 'color:var(--acc)' : ''}"><span>#${idx + 1} [${rc.tag}] ${rc.name}</span><span>LVL ${rc.lvl} · ★${rc.rep || 0}</span></div>`).join('') : '<div class="m">Твой клан — первый в списке!</div>'}</div>`;
+          h += `<div class="card"><h2>РЕЙТИНГ КЛАНОВ</h2>${ranked.length ? ranked.map((rc, idx) => `<div class="row m mono" style="${rc.tag === cl.tag ? 'color:var(--acc)' : ''}"><span>#${idx + 1} [${rc.tag}] ${rc.name}</span><span>LVL ${rc.lvl} · <i class="si star"></i>${rc.rep || 0}</span></div>`).join('') : '<div class="m">Твой клан — первый в списке!</div>'}</div>`;
         }
       } else {
         const qS = (RT.clanSearch || '').toUpperCase(), filt = srvClans.filter(pc => !qS || pc.tag.includes(qS) || pc.name.toUpperCase().includes(qS));
@@ -1751,7 +1760,7 @@
       } else if (RT.onlSub === 1) {
         h += `<div class="card"><h2>ДОБАВИТЬ В ДРУЗЬЯ</h2><div class="row"><input class="text-input" id="fr-in" placeholder="Ник игрока (@username или имя)"><button class="b go" data-a="fradd">ДОБАВИТЬ</button></div></div>`;
         if (reqCnt) {
-          h += `<div class="card" style="border-color:var(--acc)"><h2>ВХОДЯЩИЕ ЗАЯВКИ (${reqCnt})</h2>${ost.friendRequests.map(r => `<div class="row"><span class="m mono"><b style="color:#fff">${r.nick}</b> · LV${r.lvl || 1}</span><div class="row"><button class="b go" style="padding:5px 8px;font-size:9.5px" data-a="frok" data-v="${r.ukey}">✓</button><button class="b crim" style="padding:5px 8px;font-size:9.5px" data-a="frno" data-v="${r.ukey}">✕</button></div></div>`).join('')}</div>`;
+          h += `<div class="card" style="border-color:var(--acc)"><h2>ВХОДЯЩИЕ ЗАЯВКИ (${reqCnt})</h2>${ost.friendRequests.map(r => `<div class="row"><span class="m mono"><b style="color:#fff">${r.nick}</b> · LV${r.lvl || 1}</span><div class="row"><button class="b go" style="padding:5px 8px;font-size:9.5px" data-a="frok" data-v="${r.ukey}"><i class="si ok"></i></button><button class="b crim" style="padding:5px 8px;font-size:9.5px" data-a="frno" data-v="${r.ukey}"><i class="si x"></i></button></div></div>`).join('')}</div>`;
         }
         h += `<div class="card"><h2>МОИ ДРУЗЬЯ (${(ost.friends || []).length})</h2>
           ${(ost.friends || []).length ? ost.friends.map(f => `<div class="row m mono">
@@ -1760,7 +1769,7 @@
               ${f.online ? `<button class="b crim" style="padding:5px 7px;font-size:9px" data-a="chal" data-v="${f.id}" data-n="${f.nick}">1v1</button>` : ''}
               ${f.online && ost.room ? `<button class="b on" style="padding:5px 7px;font-size:9px" data-a="rminv" data-v="${f.id}">ЗВАТЬ</button>` : ''}
               ${f.online && f.roomCode && !ost.room ? `<button class="b go" style="padding:5px 7px;font-size:9px" data-a="rmjoin" data-v="${f.roomCode}">ВОЙТИ</button>` : ''}
-              <button class="b" style="padding:5px 6px;font-size:9px" data-a="frdel" data-v="${f.ukey}">✕</button>
+              <button class="b" style="padding:5px 6px;font-size:9px" data-a="frdel" data-v="${f.ukey}"><i class="si x"></i></button>
             </div>
           </div>`).join('') : '<div class="m">Список друзей пуст.</div>'}
         </div>`;
@@ -1772,7 +1781,7 @@
             <div class="row"><h2>КОМНАТА ${rm.code} · ${rm.kind === 'drift' ? '2.5D ДРИФТ' : 'ГОРОД'}</h2><span class="badge mono">${rm.members.length}/4</span></div>
             <div class="m">Режим: <b style="color:var(--acc)">${MODE_LABEL[rm.mode] || rm.mode}</b></div>
             ${rm.kind === 'city' && isHost ? `<div class="pills">${[['free', 'Своб.'], ['tag', 'Догонялки'], ['knockout', 'Вышибалы'], ['cops', 'Копы']].map(([mk, ml]) => `<button class="b ${rm.mode === mk ? 'on' : ''}" data-a="rmmode" data-v="${mk}">${ml}</button>`).join('')}</div>` : ''}
-            ${rm.members.map(mb => `<div class="row m mono"><span><span class="dot-on"></span> <b style="color:#fff">${mb.nick}</b>${mb.id === rm.host ? ' ★ХОСТ' : ''}</span><span>${carAt(clampCar(mb.car)).n.slice(0, 14)}</span></div>`).join('')}
+            ${rm.members.map(mb => `<div class="row m mono"><span><span class="dot-on"></span> <b style="color:#fff">${mb.nick}</b>${mb.id === rm.host ? ' <i class="si star"></i>ХОСТ' : ''}</span><span>${carAt(clampCar(mb.car)).n.slice(0, 14)}</span></div>`).join('')}
             <div class="grid2"><button class="b go" data-a="rmenter">ВЫЕХАТЬ ВМЕСТЕ ▸</button><button class="b crim" data-a="rmleave">ВЫЙТИ</button></div>
           </div>`;
         } else {
@@ -1791,7 +1800,7 @@
       const L = lvl(), a = 75 * (L - 1) ** 2, b = 75 * L * L, [lgN, lgC] = LEAGUE(S.elo), dn = today(), defCnt = Object.keys(S.bossDef).filter(k => S.bossDef[k]).length;
       const myMeta = calcBestCarMeta(), showCar = carAt(myMeta.bestCar), showSt = stats(myMeta.bestCar);
       h += `<div class="card"><div class="row">
-        <div class="row" style="gap:9px"><div class="ava-badge">${avatarSvg(S.avatar)}</div><div><h2>${S.clan ? `<span class="ctag" style="background:${S.clan.col}">[${S.clan.tag}]</span> ` : ''}${S.nick}</h2><div class="m mono">LV${L} · XP ${S.xp}/${b} · ★${S.rep}</div></div></div>
+        <div class="row" style="gap:9px"><div class="ava-badge">${avatarSvg(S.avatar)}</div><div><h2>${S.clan ? `<span class="ctag" style="background:${S.clan.col}">[${S.clan.tag}]</span> ` : ''}${S.nick}</h2><div class="m mono">LV${L} · XP ${S.xp}/${b} · <i class="si star"></i>${S.rep}</div></div></div>
         <span class="badge mono" style="color:${lgC}">${lgN} ${S.elo}</span>
       </div>
       <div class="tbar"><div style="width:${Math.max(2, 100 * (S.xp - a) / (b - a))}%;background:var(--acc)"></div></div>
@@ -1818,13 +1827,13 @@
         </div>
         ${mine.length > 1 ? `<div class="gar-dock">${mine.map(idx => {
           const mc = carAt(idx), ms = stats(idx), actShow = idx === myMeta.bestCar;
-          return `<div class="gar-car-slot ${actShow ? 'on' : ''}" data-a="setshow" data-v="${idx}"><img src="${carSrc(idx)}" alt=""><div class="gn">${mc.n}</div><div class="gp">${ms.hp} л.с.${actShow ? ' ★' : ''}</div></div>`;
+          return `<div class="gar-car-slot ${actShow ? 'on' : ''}" data-a="setshow" data-v="${idx}"><img src="${carSrc(idx)}" alt=""><div class="gn">${mc.n}</div><div class="gp">${ms.hp} л.с.${actShow ? ' <i class="si star"></i>' : ''}</div></div>`;
         }).join('')}</div>` : ''}
       </div>
 
       <div class="card"><h2>ПОДАРОК ИЛИ КОД ДОСТУПА</h2><div class="row"><input class="text-input" id="code-in" placeholder="Код GFT-... или код доступа"><button class="b on" data-a="code">ВВОД</button></div>${S.adm ? '<button class="b crim" data-a="admopen">АДМИН-ПАНЕЛЬ</button>' : ''}</div>
       <div class="card"><div class="row"><div><h2>БОНУС ДНЯ</h2><div class="m">${S.lb && S.day === dn ? 'Получено: ' + fmt$(S.lb) : 'Раз в сутки (растёт с уровнем)'}</div></div><button class="b go" data-a="daily" ${S.day === dn ? 'disabled' : ''}>${S.day === dn ? 'ЗАВТРА' : 'ЗАБРАТЬ'}</button></div></div>
-      <div class="card"><h2>ЗАДАНИЯ</h2>${MIS.map((x, k) => { const v = Math.min(S[x[1]] || 0, x[2]), ok = v >= x[2] && !S.qc[k]; return `<div class="row"><span class="m">${x[0]} (${v}/${x[2]})</span><button class="b ${ok ? 'go' : ''}" style="padding:5px 8px;font-size:10px" data-a="claim" data-v="${k}" ${ok ? '' : 'disabled'}>${S.qc[k] ? '✓' : fmt$(x[3])}</button></div>`; }).join('')}</div>`;
+      <div class="card"><h2>ЗАДАНИЯ</h2>${MIS.map((x, k) => { const v = Math.min(S[x[1]] || 0, x[2]), ok = v >= x[2] && !S.qc[k]; return `<div class="row"><span class="m">${x[0]} (${v}/${x[2]})</span><button class="b ${ok ? 'go' : ''}" style="padding:5px 8px;font-size:10px" data-a="claim" data-v="${k}" ${ok ? '' : 'disabled'}>${S.qc[k] ? '<i class="si ok"></i>' : fmt$(x[3])}</button></div>`; }).join('')}</div>`;
     }
 
     if (RT.sheet === 'settings') {
@@ -2308,7 +2317,7 @@
     if (epN < STORY_EPISODES.length) {
       const ep = STORY_EPISODES[epN];
       if (S.rep >= ep.reqRep) openStoryEpisode(epN);
-      else { RT.bossTab = 0; openSheet('bosses'); say('НУЖНО ★' + ep.reqRep + ' РЕП', 1.3); }
+      else { RT.bossTab = 0; openSheet('bosses'); say('НУЖНА РЕПУТАЦИЯ: ' + ep.reqRep, 1.3); }
     } else { RT.bossTab = 1; openSheet('bosses'); }
   });
   onClick('#qRace', () => { window.NDAudio?.init?.(); if (S.o[S.cur]) startRace(null, null); else openStoryEpisode(0); });

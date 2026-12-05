@@ -303,12 +303,12 @@
         const recPi = Math.max(80, Number(picked.boss.recPi) || 110);
         const piRatio = myPi / recPi;
         const attempts = Math.min(6, Number(ND.S?.exp?.story?.bossAttempts?.[picked.boss.id]) || 1);
-        const chapterBase = [0.76, 0.79, 0.81, 0.83, 0.85][picked.boss.chapterId || 0] || 0.79;
+        const chapterBase = [0.57, 0.70, 0.77, 0.82, 0.85, 0.86, 0.87, 0.88, 0.89][picked.boss.chapterId || 0] || 0.79;
         const retryRelief = Math.max(0, attempts - 1) * 0.038;
         const tuneDelta = piRatio >= 1.0
           ? -Math.min(0.09, (piRatio - 1.0) * 0.14) - retryRelief
           : Math.min(0.07, (1.0 - piRatio) * 0.12) - retryRelief;
-        EXP_RT.aiPace = Math.max(0.68, Math.min(0.88, chapterBase + tuneDelta));
+        EXP_RT.aiPace = Math.max(0.5, Math.min(0.92, chapterBase + tuneDelta));
         EXP_RT.aiReactSec = 0.24;
         EXP_RT.aiObMax = picked.boss.mechanic === 'overboost_burst' ? 1 : 0;
         EXP_RT.aiErrAt = [0.38, 0.72];
