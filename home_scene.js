@@ -1156,6 +1156,8 @@
     );
     handPhone.position.set(-0.02, -0.45, 0.09);
     handPhone.rotation.x = -0.35;
+    Object.defineProperty(handPhone, 'visible', { get() { return false; }, set() {} });
+    armR.rotation.x = -0.08;
     armR.add(handPhone);
     charBody.add(armR);
 
@@ -1218,6 +1220,25 @@
     ST.player.root = playerRoot;
     if (ST.player.builtInRig) playerRoot.add(ST.player.builtInRig.root);
 
+    // 2.5D-персонаж: многослойная кукла (char2d.js) вместо кубиков; при ошибке остаётся старая модель
+    try {
+      if (window.NDChar2D) {
+        const ch = window.NDChar2D.create();
+        const tex = new THREE.CanvasTexture(ch.canvas);
+        if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace; else if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+        tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
+        const K = 1.82 / 242;
+        const spMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.04, depthWrite: true });
+        spMat.color.set('#d9d3e6');
+        const spMesh = new THREE.Mesh(new THREE.PlaneGeometry(window.NDChar2D.W * K, window.NDChar2D.H * K), spMat);
+        spMesh.position.y = 119 * K; spMesh.renderOrder = 3;
+        playerRoot.add(spMesh);
+        ch.setOutfit(window.NDData?.getEquippedOutfit?.(getND()?.S));
+        ST.player.sprite = { ch, tex, mesh: spMesh, key: '', t0: 0, rev: 0, hx: 0, hz: 1 };
+        if (ST.player.builtInRig) ST.player.builtInRig.root.visible = false;
+      }
+    } catch (e) { ST.player.sprite = null; }
+
     const pShadow = new THREE.Mesh(
       new THREE.PlaneGeometry(0.85, 0.85),
       new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.78, depthWrite: false })
@@ -1227,7 +1248,7 @@
     playerRoot.add(pShadow);
 
     // Мягкий свет от экрана телефона в руке персонажа
-    const phoneGlow = new THREE.PointLight('#6ec4ff', 1.45, 1.9, 2);
+    const phoneGlow = new THREE.PointLight('#6ec4ff', 0, 1.9, 2); phoneGlow.visible = false;
     phoneGlow.position.set(0.22, 1.12, 0.24);
     playerRoot.add(phoneGlow);
     ST.player.phoneLight = phoneGlow;
@@ -1261,7 +1282,7 @@
       ST.player.handBone = handBone;
 
       // Прикрепляем смартфон к кисти персонажа
-      if (ST.player.phoneNode && handBone) {
+      if (false && ST.player.phoneNode && handBone) { // телефон в руке убран
         handBone.add(ST.player.phoneNode);
         ST.player.phoneNode.position.set(0.03, 0.08, 0.02);
       }
@@ -1294,6 +1315,7 @@
     // 1. Обновляем 3D-гардероб персонажа
     const rig = ST.player?.builtInRig;
     const outfit = window.NDData?.getEquippedOutfit?.(ND.S);
+    if (ST.player?.sprite && outfit) { ST.player.sprite.ch.setOutfit(outfit); ST.player.sprite.rev++; }
     if (rig && outfit) {
       const { mats, parts } = rig;
       if (outfit.top?.col) mats.jacketMat.color.set(outfit.top.col);
@@ -1944,6 +1966,23 @@
     if (p.root) {
       p.root.position.set(p.x, 0, p.z);
       p.root.rotation.y = p.yaw;
+    }
+    if (p.sprite) {
+      try {
+        const sp = p.sprite;
+        sp.mesh.rotation.y = -p.yaw;
+        const dx = p.x - (sp.px ?? p.x), dz = p.z - (sp.pz ?? p.z);
+        sp.px = p.x; sp.pz = p.z;
+        if (Math.hypot(dx, dz) > 0.0008) { sp.hx = dx; sp.hz = dz; }
+        const view = Math.abs(sp.hx) > Math.abs(sp.hz) * 1.1 ? (sp.hx > 0 ? 'right' : 'left') : (sp.hz > 0 ? 'front' : 'back');
+        const poseId = window.NDData?.getEquippedOutfit?.(getND()?.S)?.pose?.id || 'ps_chill';
+        const nowMs = performance.now();
+        const key = view + '|' + (p.walking ? Math.round((p.stepPhase || 0) * 5) : 'i') + '|' + poseId + '|' + sp.rev;
+        if (key !== sp.key || (!p.walking && nowMs - sp.t0 > 90)) {
+          sp.ch.draw({ view, phase: p.stepPhase || 0, walking: !!p.walking, pose: poseId, t: nowMs });
+          sp.tex.needsUpdate = true; sp.key = key; sp.t0 = nowMs;
+        }
+      } catch (e) { p.sprite = null; if (p.builtInRig) p.builtInRig.root.visible = true; }
     }
     if (p.mixer) p.mixer.update(dt);
     if (p.builtInRig && p.builtInRig.root.visible) {

@@ -308,7 +308,8 @@
         const tuneDelta = piRatio >= 1.0
           ? -Math.min(0.09, (piRatio - 1.0) * 0.14) - retryRelief
           : Math.min(0.07, (1.0 - piRatio) * 0.12) - retryRelief;
-        EXP_RT.aiPace = Math.max(0.5, Math.min(0.92, chapterBase + tuneDelta));
+        const powerRelief = piRatio >= 2 ? Math.min(0.32, (piRatio - 1) * 0.05) : 0;
+        EXP_RT.aiPace = Math.max(0.38, Math.min(0.92, chapterBase + tuneDelta - powerRelief));
         EXP_RT.aiReactSec = 0.24;
         EXP_RT.aiObMax = picked.boss.mechanic === 'overboost_burst' ? 1 : 0;
         EXP_RT.aiErrAt = [0.38, 0.72];

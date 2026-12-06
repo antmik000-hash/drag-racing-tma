@@ -462,8 +462,6 @@
     const list = [], defeated = S.bossDef || {};
     const carCount = (CARS || []).filter(c => !c.bike).length || 91;
 
-    list.push({ id: 'poi_garage', kind: 'garage', cat: 'place', x: 785 * K, y: 565 * KY, col: '#d99a38', title: 'Главный Гараж', sub: 'Тюнинг, диски, винилы, КПП и наклейки', dk: 0 });
-    list.push({ id: 'poi_shop', kind: 'shop', cat: 'place', x: 985 * K, y: 565 * KY, col: '#52a5e0', title: 'Автосалон и Порт', sub: `${carCount} авто · Контейнеры и кейсы`, dk: 0 });
     list.push({ id: 'poi_online', kind: 'online', cat: 'race', x: 1225 * K, y: 830 * KY, col: '#3fb977', title: 'Онлайн-лига', sub: 'Автоподбор соперников и комнаты', dk: 3 });
 
     const curEpIdx = S.storyEp || 0;

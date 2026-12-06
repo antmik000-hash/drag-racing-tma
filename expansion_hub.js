@@ -596,31 +596,25 @@
       }
       .ph-homebar i{width:132px;height:5px;border-radius:3px;background:rgba(240,243,250,.78);display:block}
 
-      /* ===== Оболочка телефона: техно-нуар (угловые срезы, неоновая кромка, сканлайны) ===== */
-      :root{--os-cut:12px;--os-neon:#f2c04a;--os-neon2:#35d0ff}
-      .nd-phone-ov{background:radial-gradient(120% 70% at 80% -10%,rgba(53,208,255,.10),transparent 55%),radial-gradient(90% 60% at 0% 100%,rgba(242,192,74,.10),transparent 60%),#07090f}
-      .nd-phone-ov::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:30;opacity:.07;background:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
-      .ph-card{border:none;border-left:3px solid var(--os-neon);border-radius:0;
-        background:linear-gradient(135deg,rgba(27,35,53,.96),rgba(15,20,32,.96));
-        clip-path:polygon(0 0,calc(100% - var(--os-cut)) 0,100% var(--os-cut),100% 100%,var(--os-cut) 100%,0 calc(100% - var(--os-cut)));
-        box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
-      .ph-card.is-active{border-left-color:var(--os-neon2)}
-      .ph-btn{border-radius:0;text-transform:uppercase;letter-spacing:.6px;font-weight:700;font-size:12.5px;
-        clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,9px 100%,0 calc(100% - 9px))}
-      .ph-btn.primary{background:linear-gradient(135deg,#f2c04a,#c98a1c);color:#14100a;border-color:transparent}
-      .ph-pill{border-radius:0;letter-spacing:.5px;text-transform:uppercase;font-size:11px;
-        clip-path:polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,6px 100%,0 calc(100% - 6px))}
-      .ph-app-hdr{background:linear-gradient(180deg,#121a2a,#0c121e);border-bottom:none;position:relative}
-      .ph-app-hdr::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,var(--os-neon),var(--os-neon2) 60%,transparent)}
-      .ph-app-hdr h2{text-transform:uppercase;letter-spacing:1.4px;font-size:16px}
-      .ph-icon-btn{border-radius:0;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
-      .ph-app-icon{border-radius:0!important;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),inset 0 -14px 22px rgba(0,0,0,.35)}
-      .ph-app-tile span:last-child{text-transform:uppercase;letter-spacing:.8px;font-size:11px}
-      .ph-sec{text-transform:uppercase;letter-spacing:1.6px;font-size:12px;color:var(--os-neon2)}
-      .ph-meter{border-radius:0;height:6px}
-      .ph-meter>i{background:linear-gradient(90deg,var(--os-neon2),var(--os-neon))}
-      .ph-lock-time{font-weight:200;text-shadow:0 0 24px rgba(53,208,255,.35)}
-      .ph-notif{border-radius:0;border-left:3px solid var(--os-neon2);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%)}
+      /* ===== Оболочка телефона: liquid glass ===== */
+      :root{--lg-bg:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.05));--lg-br:rgba(255,255,255,.22);--lg-sh:0 10px 30px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(255,255,255,.06);--lg-blur:blur(22px) saturate(180%)}
+      .nd-phone-ov{background:radial-gradient(120% 70% at 15% 0%,#33497f 0%,transparent 60%),radial-gradient(90% 60% at 95% 100%,#5a3a6e 0%,transparent 60%),#0b0f1a}
+      .ph-card,.ph-notif,.ph-btn,.ph-pill,.ph-icon-btn,.ph-btab,.ph-swatch-box{border:1px solid var(--lg-br);border-left-width:1px;border-radius:20px;clip-path:none;background:var(--lg-bg);-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);box-shadow:var(--lg-sh)}
+      .ph-pill{border-radius:999px;text-transform:none;letter-spacing:0}
+      .ph-btn{text-transform:none;letter-spacing:.2px;font-weight:600;font-size:13.5px;color:#fff}
+      .ph-btn.primary{background:linear-gradient(145deg,rgba(255,214,150,.55),rgba(255,176,80,.30));border-color:rgba(255,226,180,.55);color:#fff}
+      .ph-btn.good{background:linear-gradient(145deg,rgba(130,235,170,.40),rgba(60,180,110,.22));border-color:rgba(160,240,190,.45)}
+      .ph-card.is-active{border-color:rgba(255,255,255,.4)}
+      .ph-app-hdr{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.02));-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);border-bottom:1px solid rgba(255,255,255,.14)}
+      .ph-app-hdr::after{display:none}
+      .ph-app-hdr h2{text-transform:none;letter-spacing:.2px;font-size:17px;font-weight:700}
+      .ph-app-icon{border-radius:18px!important;clip-path:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -10px 18px rgba(0,0,0,.25),0 8px 18px rgba(0,0,0,.35)}
+      .ph-app-tile span:last-child{text-transform:none;letter-spacing:.2px;font-size:11.5px}
+      .ph-sec{text-transform:none;letter-spacing:.3px;font-size:13px;color:#cfd8ee}
+      .ph-meter{border-radius:999px;height:7px;background:rgba(255,255,255,.12)}
+      .ph-meter>i{background:linear-gradient(90deg,rgba(255,255,255,.85),rgba(255,206,130,.9));border-radius:999px}
+      .ph-lock-time{font-weight:200;text-shadow:none}
+      .ph-outfit-prev{clip-path:none;border-radius:22px;background:radial-gradient(70% 60% at 50% 40%,rgba(255,255,255,.14),rgba(255,255,255,.02));border:1px solid var(--lg-br)}
     `;
     document.head.appendChild(st);
   }
@@ -1043,13 +1037,8 @@
 
     // Сразу очищаем белый фон спрайта, чтобы и тень, и сама машина были идеально прозрачными
     const imgEl = ov.querySelector('#phRevCarImg');
-    if (window.NDDoorFlow?.prepareCarCutout) {
-      window.NDDoorFlow.prepareCarCutout(drop.carIdx).then(cut => {
-        if (cut?.bodyCanvas && imgEl) {
-          try { imgEl.src = cut.bodyCanvas.toDataURL('image/png'); } catch {}
-        }
-      });
-    } else if (carImgSrc(drop.carIdx).includes('cars/custom/')) {
+    if (imgEl) imgEl.src = carImgSrc(drop.carIdx);
+    if (carImgSrc(drop.carIdx).includes('cars/custom/')) {
       cleanWhiteBgDataUrl(carImgSrc(drop.carIdx), url => { if (imgEl) imgEl.src = url; });
     }
 

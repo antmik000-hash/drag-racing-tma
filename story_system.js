@@ -646,12 +646,8 @@
 
   async function hydrateCarPreviewImg(imgEl, carIdx) {
     if (!imgEl) return;
-    if (window.NDDoorFlow?.prepareCarCutout) {
-      const cut = await window.NDDoorFlow.prepareCarCutout(carIdx);
-      if (cut?.bodyCanvas) {
-        try { imgEl.src = cut.bodyCanvas.toDataURL('image/png'); } catch {}
-      }
-    }
+    const c = window.NDData?.CARS?.[carIdx];
+    imgEl.src = c?.src || ('cars/car_' + String(carIdx + 1).padStart(2, '0') + '.webp');
   }
 
   // =========================================================================

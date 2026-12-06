@@ -1228,6 +1228,83 @@
       x.lineWidth = 1.6;
       x.beginPath(); x.ellipse(w * 0.5, h * 0.835, w * 0.39, h * 0.08, 0, 0, 7); x.stroke();
     }
+    // ===== Реалистичный слой: бетон, стеновые панели, светильники, глянцевый пол с отражениями, оборудование =====
+    {
+      let sd = 4242;
+      const rnd = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
+      const LC = { box: '222,234,255', loft: '255,200,125', club: '140,210,255', bunker: '255,115,135' }[themeId] || '222,234,255';
+      const wallTop = h * 0.085;
+      // бетонная фактура
+      for (let i = 0, n = lowQuality ? 700 : 2600; i < n; i++) {
+        const px = rnd() * w, py = wallTop + rnd() * (flY - wallTop), s2 = 0.6 + rnd() * 1.5;
+        x.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.08)';
+        x.fillRect(px, py, s2, s2);
+      }
+      // панели стены: вертикальные швы с фаской
+      const pw = w / 6;
+      for (let i = 0; i <= 6; i++) {
+        const px = i * pw, g = x.createLinearGradient(px - 2.5, 0, px + 2.5, 0);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.45, 'rgba(0,0,0,.38)'); g.addColorStop(0.55, 'rgba(255,255,255,.07)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        x.fillStyle = g; x.fillRect(px - 2.5, wallTop, 5, flY - wallTop);
+      }
+      // цоколь и потолочная балка
+      x.fillStyle = 'rgba(0,0,0,.30)'; x.fillRect(0, flY - h * 0.055, w, h * 0.055);
+      x.fillStyle = 'rgba(255,255,255,.07)'; x.fillRect(0, flY - h * 0.055, w, 1);
+      const beam2 = x.createLinearGradient(0, 0, 0, wallTop);
+      beam2.addColorStop(0, '#05060a'); beam2.addColorStop(1, '#10131b'); x.fillStyle = beam2; x.fillRect(0, 0, w, wallTop);
+      x.strokeStyle = 'rgba(150,162,184,.28)'; x.lineWidth = 2.2;
+      x.beginPath(); x.moveTo(0, wallTop * 0.35); x.lineTo(w, wallTop * 0.35); x.stroke();
+      x.beginPath(); x.moveTo(0, wallTop * 0.7); x.lineTo(w, wallTop * 0.7); x.stroke();
+      // роллета слева
+      const sx0 = w * 0.02, sw0 = w * 0.115, sy0 = h * 0.22;
+      const rg = x.createLinearGradient(sx0, 0, sx0 + sw0, 0);
+      rg.addColorStop(0, '#151a25'); rg.addColorStop(0.5, '#222a3a'); rg.addColorStop(1, '#141924');
+      x.fillStyle = rg; x.fillRect(sx0, sy0, sw0, flY - sy0 - h * 0.055);
+      x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 1;
+      for (let yy = sy0 + 4; yy < flY - h * 0.06; yy += 5) { x.beginPath(); x.moveTo(sx0, yy); x.lineTo(sx0 + sw0, yy); x.stroke(); }
+      x.strokeStyle = 'rgba(255,255,255,.08)'; x.strokeRect(sx0, sy0, sw0, flY - sy0 - h * 0.055);
+      x.fillStyle = '#6a7285'; x.fillRect(sx0 + sw0 * 0.42, flY - h * 0.1, sw0 * 0.16, 3);
+      // перфорированная панель с инструментами справа
+      const px0 = w * 0.865, pw0 = w * 0.12, py0 = h * 0.17, ph0 = h * 0.26;
+      x.fillStyle = 'rgba(20,24,34,.85)'; rrect(x, px0, py0, pw0, ph0, 3); x.fill();
+      x.fillStyle = 'rgba(255,255,255,.05)';
+      for (let gx = 0; gx < 7; gx++) for (let gy = 0; gy < 9; gy++) x.fillRect(px0 + 5 + gx * (pw0 - 10) / 6, py0 + 5 + gy * (ph0 - 10) / 8, 1.2, 1.2);
+      x.strokeStyle = '#aab3c4'; x.lineWidth = 1.6;
+      x.beginPath(); x.moveTo(px0 + pw0 * 0.2, py0 + 8); x.lineTo(px0 + pw0 * 0.2, py0 + ph0 * 0.5);
+      x.moveTo(px0 + pw0 * 0.42, py0 + 8); x.lineTo(px0 + pw0 * 0.42, py0 + ph0 * 0.4); x.stroke();
+      x.fillStyle = '#b8323f'; x.fillRect(px0 + pw0 * 0.58, py0 + 8, 5, ph0 * 0.46);
+      x.fillStyle = '#d99a38'; x.fillRect(px0 + pw0 * 0.76, py0 + 8, 5, ph0 * 0.34);
+      // светильники и конусы света
+      for (const fx of [0.22, 0.5, 0.78]) {
+        const cx = w * fx, cone = x.createLinearGradient(0, wallTop, 0, flY);
+        cone.addColorStop(0, `rgba(${LC},.20)`); cone.addColorStop(1, `rgba(${LC},0)`);
+        x.fillStyle = cone; x.beginPath(); x.moveTo(cx - w * 0.07, wallTop); x.lineTo(cx + w * 0.07, wallTop); x.lineTo(cx + w * 0.2, flY); x.lineTo(cx - w * 0.2, flY); x.closePath(); x.fill();
+        const gl2 = x.createRadialGradient(cx, wallTop * 0.9, 1, cx, wallTop * 0.9, w * 0.09);
+        gl2.addColorStop(0, `rgba(${LC},.55)`); gl2.addColorStop(1, `rgba(${LC},0)`); x.fillStyle = gl2; x.fillRect(cx - w * 0.1, 0, w * 0.2, wallTop * 3.2);
+        x.fillStyle = '#f2f7ff'; rrect(x, cx - w * 0.07, wallTop * 0.62, w * 0.14, 3.5, 1.6); x.fill();
+      }
+      // пол: глянцевое покрытие, отражения ламп, швы плит
+      const fh = h - flY;
+      for (const fx of [0.22, 0.5, 0.78]) {
+        const cx = w * fx, rf = x.createRadialGradient(cx, flY + fh * 0.30, 1, cx, flY + fh * 0.30, w * 0.2);
+        rf.addColorStop(0, `rgba(${LC},.20)`); rf.addColorStop(1, `rgba(${LC},0)`);
+        x.save(); x.translate(cx, flY + fh * 0.30); x.scale(1, 0.32); x.translate(-cx, -(flY + fh * 0.30));
+        x.fillStyle = rf; x.fillRect(cx - w * 0.2, flY - fh * 2, w * 0.4, fh * 6); x.restore();
+      }
+      x.strokeStyle = 'rgba(0,0,0,.30)'; x.lineWidth = 1;
+      const vx = w * 0.5, vy = flY - h * 0.22;
+      for (let i = -6; i <= 6; i++) { x.beginPath(); x.moveTo(vx + i * w * 0.012, flY); x.lineTo(vx + i * w * 0.2, h); x.stroke(); }
+      for (let j = 1; j <= 4; j++) { const yy = flY + fh * Math.pow(j / 4, 1.6); x.strokeStyle = 'rgba(0,0,0,.22)'; x.beginPath(); x.moveTo(0, yy); x.lineTo(w, yy); x.stroke(); }
+      // предупреждающая полоса у стены
+      for (let sx = 0; sx < w; sx += 14) { x.fillStyle = (sx / 14) % 2 ? 'rgba(217,170,50,.38)' : 'rgba(10,10,10,.5)'; x.beginPath(); x.moveTo(sx, flY + 2.5); x.lineTo(sx + 8, flY + 2.5); x.lineTo(sx + 6, flY + 5.5); x.lineTo(sx - 2, flY + 5.5); x.closePath(); x.fill(); }
+      // затемнение в стыке стены и пола
+      const ao = x.createLinearGradient(0, flY - h * 0.07, 0, flY + h * 0.03);
+      ao.addColorStop(0, 'rgba(0,0,0,0)'); ao.addColorStop(0.7, 'rgba(0,0,0,.40)'); ao.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = ao; x.fillRect(0, flY - h * 0.07, w, h * 0.10);
+      // виньетка
+      const vg = x.createRadialGradient(w * 0.5, h * 0.55, w * 0.2, w * 0.5, h * 0.55, w * 0.78);
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.50)'); x.fillStyle = vg; x.fillRect(0, 0, w, h);
+    }
     return oc;
   }
 
@@ -2330,6 +2407,7 @@
     drawHomeStage,
     drawUndergroundStage,
     drawTopCar: carTop,
+    buildStageCanvas,
     rrect,
     getCityAsphalt,
     SMOKE_PUFFS,
